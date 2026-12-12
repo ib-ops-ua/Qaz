@@ -2,6 +2,7 @@
 ## A tray pick changes only presentation until Board validates the drop.
 extends Node2D
 
+const Layout = preload("res://src/layout.gd")
 const Board = preload("res://src/board.gd")
 const Generator = preload("res://src/generator.gd")
 const Saves = preload("res://src/saves.gd")
@@ -31,7 +32,30 @@ func _process(delta):
 		pop = maxf(0,pop-delta)
 		queue_redraw()
 
+var wide := false
+var fold := 0
+
+## Use unscaled viewport pixels for safe insets and invert the same transform
+## for input. Rotation discards the in-flight drag, never the saved board.
+func resize_board():
+	var area := get_viewport_rect()
+	if OS.has_feature("android"):
+		var safe := Rect2(DisplayServer.get_display_safe_area()).intersection(area)
+		if safe.has_area():
+			area = safe
+	if not area.has_area():
+		return
+	var view := Layout.fit(area,fold)
+	wide = view.wide
+	scale = Vector2.ONE*view.scale
+	position = view.offset
+	dragging = false
+	queue_redraw()
+
 func _ready():
+	get_viewport().size_changed.connect(resize_board)
+	resize_board()
+	Engine.max_fps = 30 if OS.get_processor_count()<=4 else 60
 	add_child(sound)
 	var saved = store_game.read()
 	if saved.is_empty():
@@ -110,11 +134,16 @@ func cell_at(pos: Vector2) -> int:
 
 func _input(event):
 	if event is InputEventMouseMotion and dragging:
-		pointer = event.position
+		pointer = to_local(event.position)
 		queue_redraw()
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var pos: Vector2 = event.position
+	var raw := to_local(event.position)
+	if not Rect2(Vector2.ZERO,Vector2(800,500) if wide else Vector2(400,1040 if fold==2 else 760)).has_point(raw):
+		dragging = false
+		queue_redraw()
+		return
+	var pos := Layout.logical(raw,wide,page>=0,fold)
 	var cell := cell_at(pos)
 	if not event.pressed:
 		if dragging and cell>=0 and selected>=0:
@@ -125,7 +154,10 @@ func _input(event):
 	message = ""
 	suggestion = -1
 	queue_redraw()
-	if page>=0:
+	if page<0 and pos.y<65 and pos.x>=105 and pos.x<=320:
+		fold = (fold+1)%3
+		resize_board()
+	elif page>=0:
 		if pos.y<85:
 			page = -1
 		elif pos.y>=680:
@@ -152,7 +184,7 @@ func _input(event):
 		if moves[i]<0:
 			turned = not turned if selected==i else false
 			selected = i
-			pointer = pos
+			pointer = raw
 			dragging = true
 	elif pos.y>=675:
 		if pos.x<140 and selected>=0:
@@ -222,23 +254,31 @@ func piece(i: int, pos: Vector2, turn: bool, scale_px: float):
 
 func _draw():
 	var t = COPY.data[language]
-	draw_rect(Rect2(0,0,400,760),Color("b7e2d7") if level.theme==0 else Color("c1d7eb"))
+	draw_rect(Rect2(Vector2.ZERO,Vector2(800,500) if wide else Vector2(400,1040 if fold==2 else 760)),Color("b7e2d7") if level.theme==0 else Color("c1d7eb"))
 	if page>=0:
-		label(t.name,180,55,24,INK,280)
-		label("×",360,55,32)
+		label(t.name,200 if wide else 180,55,24,INK,280)
+		label("×",754 if wide else 360,55,32)
 		for i in 14:
 			var n := page*14+i
 			var entry = COPY.data[n]
-			var x := 105+190*(i%2)
-			var y := 130+82*(i/2)
+			var x := 100+200*(i%4) if wide else 105+190*(i%2)
+			var y := 126+82*(i/4) if wide else 130+82*(i/2)
+			if fold==2 and i>=8:
+				y += 160
 			box(Rect2(x-90,y-36,180,72),Color("ffce60") if n==language else Color.WHITE)
 			label(entry.name,x,y-3,17,INK,166)
 			label(entry.id,x,y+20,13)
-		label("‹",70,720,35)
-		label("›",330,720,35)
-		label(str(page+1)+" / 5",200,717,20)
+		label("‹",70,465 if wide else (880 if fold==2 else 720),35)
+		label("›",730 if wide else 330,465 if wide else (880 if fold==2 else 720),35)
+		label(str(page+1)+" / 5",600 if wide else 200,462 if wide else (877 if fold==2 else 717),20)
 		return
-	label(t.title[level.theme],215,43,28,210)
+	label(t.title[level.theme],199,43,26,158)
+	box(Rect2(288,21,29,23),INK,4)
+	box(Rect2(291,24,23,17),Color.WHITE,2)
+	if fold==1:
+		draw_line(Vector2(302,23),Vector2(302,42),INK,2)
+	elif fold==2:
+		draw_line(Vector2(290,32),Vector2(315,32),INK,2)
 	label(t.level+" "+str(level.stage),55,39,15,INK,100)
 	label(t.lang,361,39,16)
 	label(t.win if won() else (t.pack if level.stage<3 else t.sort),200,80,16)
@@ -255,6 +295,10 @@ func _draw():
 			label("▲" if c<8 else "■",p.x+40,p.y+46,17)
 	for i in 6:
 		var p := Vector2(80+120*(i%3),530+90*(i/3))
+		if wide:
+			p += Vector2(400,-380)
+		elif fold==2:
+			p.y += 160
 		box(Rect2(p-Vector2(56,41),Vector2(112,82)),INK if i==selected else Color("efdfc5"))
 		var item = level.items[i]
 		if moves[i]<0:
@@ -262,11 +306,13 @@ func _draw():
 		else:
 			var turn: int = moves[i]/16
 			piece(i,anchor_pos(moves[i])+Vector2(item[turn],item[1-turn])*40,turn==1,80)
-	label(t[message] if message else t.remove,200,475,14)
+	label(t[message] if message else t.remove,600 if wide else 200,75 if wide else 475,14)
 	for i in (1 if won() else 3):
 		var x := 200 if won() else 80+i*120
-		box(Rect2(x-56,680,112,56),INK)
-		label(t.next if won() else [t.rotate,t.undo,t.hint][i],x,714,16,Color.WHITE,102)
+		if wide:
+			x += 400
+		box(Rect2(x-56,300 if wide else (840 if fold==2 else 680),112,56),INK)
+		label(t.next if won() else [t.rotate,t.undo,t.hint][i],x,334 if wide else (874 if fold==2 else 714),16,Color.WHITE,102)
 	if pop>0:
 		draw_arc(Vector2(200,474),12+(0.22-pop)*120,0,TAU,32,Color(1,1,1,pop*3),3)
 	if dragging and selected>=0:

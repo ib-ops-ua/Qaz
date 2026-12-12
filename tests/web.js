@@ -5,11 +5,11 @@ const html=fs.readFileSync('build/PerfectOrder.html','utf8');
 const graphics=process.argv.includes('--frames');
 const canvas=graphics?require('@napi-rs/canvas').createCanvas(800,1520):null;
 const callbacks={},cache=new Map();
-const surface={getContext:()=>canvas?canvas.getContext('2d'):new Proxy({},{get:()=>()=>{}}),
-  getBoundingClientRect:()=>({width:400,height:760,left:0,top:0}),setPointerCapture(){},
+const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get width(){return this.w},set height(v){if(canvas)canvas.height=v;this.h=v},get height(){return this.h},getContext:()=>canvas?canvas.getContext('2d'):new Proxy({},{get:()=>()=>{}}),
+  getBoundingClientRect:()=>({width:env.document.body.clientWidth,height:env.document.body.clientHeight,left:0,top:0}),setPointerCapture(){},
   addEventListener:(k,v)=>callbacks[k]=v};
-const env={document:{querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
-  window:{},cancelAnimationFrame(){},performance,matchMedia:()=>({matches:true})};
+const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
+  window:{devicePixelRatio:2,addEventListener:(k,v)=>callbacks[k]=v},cancelAnimationFrame(){},performance,matchMedia:()=>({matches:true})};
 const game=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+';game',env);
 function shot(name){if(canvas)fs.writeFileSync('screenshots/'+name+'.png',canvas.toBuffer('image/png'));}
 function tap(x,y,endX=x,endY=y) {
@@ -55,3 +55,33 @@ for(let n=1;n<=240;n++) {
 }
 assert.equal(game.state.stage,1);
 console.log('PASS 240 preview levels, drag, undo, rotation, win, replay');
+
+// Rotate after the first move, then place from the side tray and rotate back.
+tap(80,545,50,155);
+Object.assign(env.document.body,{clientWidth:800,clientHeight:500});
+callbacks.resize();
+tap(600,165,205,155);
+assert.equal(game.state.moves[1],2);
+shot('landscape');
+tap(360,35);tap(300,126);
+assert.equal(game.state.lang,1);
+Object.assign(env.document.body,{clientWidth:400,clientHeight:760});
+callbacks.resize();assert.equal(game.state.moves[0],0);
+for(const [w,h] of [[240,320],[320,568],[360,800],[390,844],[430,932],[768,1024],[800,1280],[1440,3200],[1024,1024],[1768,2208]]) {
+  for(const [x,y] of [[w,h],[h,w],[w,h],[h,w]]) {
+    const v=vm.runInNewContext('layout('+x+','+y+',3,true)',env);
+    assert(v.width*v.scale<=x+.01 && v.height*v.scale<=y+.01 && v.density<=1);
+  }
+}
+console.log('PASS 40 sizing cases, rotate during play and side tray input');
+// Force each hinge axis even when the OS does not expose posture information.
+tap(302,35);
+assert.equal(surface.width,800); // 400px container fits half scale at 2x DPR.
+Object.assign(env.document.body,{clientWidth:800,clientHeight:500});
+callbacks.resize();tap(302,35);
+Object.assign(env.document.body,{clientWidth:400,clientHeight:1040});
+callbacks.resize();shot('flip');
+tap(320,705,80,247);
+assert.equal(game.state.moves[2],4);
+tap(302,35);assert.equal(game.state.moves[2],4);
+console.log('PASS book, flip and normal transitions');

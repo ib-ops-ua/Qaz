@@ -1,6 +1,6 @@
 // Canvas renderer for the portable build and reproducible offscreen QA frames.
 // Coordinates are logical portrait pixels, independent of device pixel ratio.
-function render(ctx,game,strings,time=0) {
+function render(ctx,game,strings,time=0,wide=false,fold=0) {
   const {state:s,ui:u}=game, level=game.level(), t=strings[s.lang];
   const ink='#183e46', milk='#fffbeb', done=game.won();
   const colors=['#ffa566','#8bd1f4','#abb0fa','#f8cc54','#76d8af','#fe918b'];
@@ -10,7 +10,7 @@ function render(ctx,game,strings,time=0) {
   function dot(x,y,r,c) {ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
   function text(str,x,y,size,c=ink,max=390) {
     ctx.fillStyle=c;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold '+size+'px "DejaVu Sans",Arial,sans-serif';ctx.fillText(str,x,y,max);
+    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Georgian","Noto Sans Armenian",Arial,sans-serif';ctx.fillText(str,x,y,max);
   }
   function key(x,y,w,h,c) {
     box(x,y+5,w,h,17,'#163c46');box(x,y,w,h,17,c);
@@ -55,20 +55,23 @@ function render(ctx,game,strings,time=0) {
       dot(x+5,y+5,9,ink);text(a[2]?'■':'▲',x+5,y+5,10,milk);
     }
   }
+  if(fold===2)box(0,0,400,1040,0,"#bde6d8");
+  if(wide)box(0,0,800,500,0,'#bde6d8');
   ctx.direction=t.rtl?'rtl':'ltr';
   if(u.page>=0) {
     box(0,0,400,760,0,'#bde6d8');
-    text(t.name,180,45,25,ink,280);text('×',360,45,32);
+    text(t.name,wide?200:180,45,25,ink,280);text('×',wide?754:360,45,32);
     for(let i=0;i<14;i++) {
-      const n=u.page*14+i,entry=strings[n],x=105+190*(i%2),y=130+82*(i>>1);
+      const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):130+82*(i>>1)+(fold===2 && i>=8?160:0);
       box(x-90,y-36,180,72,15,n===s.lang?'#ffce60':milk);
       ctx.direction=entry.rtl?'rtl':'ltr';
       text(entry.name,x,y-9,17,ink,166);
       ctx.direction='ltr';text(entry.id,x,y+16,13);
     }
+    ctx.save();if(wide)ctx.translate(200,-254);else if(fold===2)ctx.translate(0,160);
     key(16,683,110,54,ink);key(274,683,110,54,ink);
-    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / 5',200,710,20);
-    return;
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / 5',wide?285:200,710,20);
+    ctx.restore();return;
   }
   // Gingham tablecloth, folded handle and double rim.
   box(0,0,400,760,0,level.theme?'#b7cfe4':'#a5d9c9');
@@ -76,7 +79,10 @@ function render(ctx,game,strings,time=0) {
   key(20,15,45,40,ink);text(u.sound?'♫':'×',42,36,22,milk);
   key(335,15,45,40,ink);text(t.lang,357,36,15,milk);
   text(t.level.toUpperCase()+'  '+String(s.stage).padStart(2,'0'),200,20,13);
-  text(t.title[level.theme],200,52,30,256);
+  text(t.title[level.theme],190,52,28,188);
+  box(290,25,28,22,4,ink);box(293,28,22,16,2,milk);
+  if(fold===1)box(303,26,2,19,1,ink);
+  if(fold===2)box(291,35,26,2,1,ink);
   text(done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':'sort')],200,92,15,u.note?'#93291b':ink,372);
   box(145,110,110,40,18,'#945132');box(157,119,86,24,10,'#bde6d8');
   box(23,130,354,354,34,'#18464b46');box(23,124,354,354,32,'#874429');
@@ -99,7 +105,12 @@ function render(ctx,game,strings,time=0) {
     if(s.stage>=3)text(c<8?'▲':'■',x+39,y+39,19,'#835e46');
     else dot(x+39,y+39,3,'#d7ad82');
   }
+  if(wide) {
+    box(400,0,400,500,0,level.theme?'#b7cfe4':'#a5d9c9');
+    text(t.remove,600,73,16,ink,364);
+  }
   for(let i=0;i<6;i++) {
+    ctx.save();if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
     const x=80+i%3*120,y=545+Math.floor(i/3)*86,a=level.items[i],m=s.moves[i];
     box(x-56,y-38,112,78,15,'#20505b36');
     box(x-56,y-40,112,77,15,i===u.pick?ink:'#fff8e9');
@@ -107,13 +118,16 @@ function render(ctx,game,strings,time=0) {
       const turn=i===u.pick?u.turn:0;
       piece(i,x,y,turn,Math.min(44,98/a[turn],65/a[1-turn]));
     } else {
+      text('✓',x,y,25,'#559887');
+      if(wide)ctx.translate(-400,380);else if(fold===2)ctx.translate(0,-160);
       const turn=m>>4;
       piece(i,44+(m%4+a[turn]/2)*78,145+(((m%16)>>2)+a[1-turn]/2)*78,turn,78);
-      text('✓',x,y,25,'#559887');
       if(u.pick<0 && u.hint===m && i===u.conflict)text('×',44+(m%4)*78+18,145+((m%16)>>2)*78+18,24,'#a32c24');
     }
+    ctx.restore();
   }
   for(let i=0;i<6;i++)dot(160+i*16,492,4,s.moves[i]>=0?ink:'#fff9');
+  ctx.save();if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
   if(done) {
     key(24,687,352,53,ink);text(s.stage===240?t.again:t.next,200,714,21,milk);
     for(let n=0;n<38;n++)box(n*73%396,(n*163+time*.08)%760,7,9,3,colors[n%6]);
@@ -124,5 +138,6 @@ function render(ctx,game,strings,time=0) {
       text(str,80+120*i,724,14,i===2?ink:milk,103);
     });
   }
+  ctx.restore();
   if(u.drag && u.drag.y<500)piece(u.pick,u.drag.x,u.drag.y-40,u.turn,35);
 }

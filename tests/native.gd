@@ -10,7 +10,7 @@ func click(game, point: Vector2, release: Vector2):
 	for pressed in [true,false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point if pressed else release
+		event.position = game.to_global(point if pressed else release)
 		event.pressed = pressed
 		game._input(event)
 
@@ -20,6 +20,28 @@ func run():
 	root.add_child(game)
 	game.begin(1)
 	game.language = 0
+	for size in [Vector2(240,320),Vector2(320,568),Vector2(360,800),Vector2(390,844),
+			Vector2(430,932),Vector2(768,1024),Vector2(800,1280),Vector2(1440,3200),
+			Vector2(1024,1024),Vector2(1768,2208)]:
+		for rotation in 4:
+			var rect := Rect2(Vector2(4,12),size if rotation%2==0 else Vector2(size.y,size.x))
+			var view = Game.Layout.fit(rect)
+			assert(view.offset.x>=3.99 and view.offset.y>=11.99)
+			assert(view.scale>0)
+	game.wide = true
+	click(game,Vector2(480,150),Vector2(80,154))
+	assert(game.moves[0]==0)
+	game.wide = false
+	click(game,Vector2(80,154),Vector2(80,154))
+	assert(game.moves[0]==-1)
+	for mode in [1,2,0]:
+		click(game,Vector2(302,35),Vector2(302,35))
+		assert(game.fold==mode)
+		if mode==2:
+			click(game,Vector2(80,690),Vector2(80,154))
+			assert(game.moves[0]==0)
+			click(game,Vector2(80,154),Vector2(80,154))
+	print("PASS native 40 safe-area layouts and landscape drag")
 	for n in 70:
 		click(game,Vector2(360,35),Vector2(360,35))
 		if n>0 and n%14==0:

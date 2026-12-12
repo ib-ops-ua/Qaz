@@ -6,8 +6,8 @@ run/main_scene="res://game.tscn"
 [display]
 window/size/viewport_width=400
 window/size/viewport_height=760
-window/stretch/mode="canvas_items"
-window/handheld/orientation=1
+window/stretch/mode="disabled"
+window/handheld/orientation=6
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
