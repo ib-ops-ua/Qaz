@@ -1,0 +1,31 @@
+name: Puzzle QA
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  puzzle:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify and install Godot
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          editor=Godot_v4.7.2-stable_linux.x86_64
+          cd "$RUNNER_TEMP"
+          curl -fsSL "$base/$editor.zip" -o "$editor.zip"
+          curl -fsSL "$base/SHA512-SUMS.txt" | grep -F "$editor.zip" | sha512sum -c -
+          unzip -q "$editor.zip"
+          mv "$editor" godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Validate core, saves and clients
+        run: |
+          test -s ASSET_LICENSES.md
+          test -s BUILD_INSTRUCTIONS.md
+          bash tools/check.sh
+          cat build/check.log build/native.log >> "$GITHUB_STEP_SUMMARY"
