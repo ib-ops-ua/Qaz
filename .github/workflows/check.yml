@@ -41,7 +41,7 @@ jobs:
           unzip -jq "$archive" 'templates/android*' -d "$dest"
           popd
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          sdkmanager "platform-tools" "build-tools;36.1.0" "platforms;android-36"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;36.1.0" "platforms;android-36"
           cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
           [resource]
