@@ -1,0 +1,2 @@
+# Asset register
+All shapes, color palettes and synthesized tones originate in src/game.gd and web/draw.js, web/start.js. No imported character art, samples or fonts. Canvas requests system glyphs, without redistribution. Godot includes a fallback font. Preserve the engine and third-party notices before distributing an executable. See https://godotengine.org/license/ and https://godotengine.org/license/third-party/. No license for the project itself is selected on behalf of the owner.
