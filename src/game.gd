@@ -15,6 +15,7 @@ var level: Dictionary
 var moves := []
 var history := []
 var language := 0
+var page := -1
 var selected := -1
 var turned := false
 var dragging := false
@@ -124,9 +125,17 @@ func _input(event):
 	message = ""
 	suggestion = -1
 	queue_redraw()
-	if pos.y<65 and pos.x>330:
-		language = 1-language
-		persist()
+	if page>=0:
+		if pos.y<85:
+			page = -1
+		elif pos.y>=680:
+			page = (page+(4 if pos.x<200 else 1))%5
+		elif pos.y>=90 and pos.y<664:
+			language = page*14+int((pos.y-90)/82)*2+int(pos.x>=200)
+			page = -1
+			persist()
+	elif pos.y<65 and pos.x>330:
+		page = language/14
 	elif won():
 		if pos.y>=675:
 			begin(level.stage+1)
@@ -162,10 +171,13 @@ func box(rect: Rect2, color: Color, radius := 12):
 	style.set_corner_radius_all(radius)
 	draw_style_box(style,rect)
 
-func label(value: String, x: float, y: float, size: int, color := INK):
+func label(value: String, x: float, y: float, size: int, color := INK, limit := 374):
 	var font := ThemeDB.fallback_font
 	var width := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-	draw_string(font,Vector2(x-width/2,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+	var factor := minf(1.0,limit/maxf(width,1))
+	draw_set_transform(Vector2(x,y),0,Vector2(factor,1))
+	draw_string(font,Vector2(-width/2,0),value,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+	draw_set_transform(Vector2.ZERO)
 
 func anchor_pos(cell: int) -> Vector2:
 	return ORIGIN+Vector2(cell%4,(cell%16)/4)*CELL
@@ -211,8 +223,23 @@ func piece(i: int, pos: Vector2, turn: bool, scale_px: float):
 func _draw():
 	var t = COPY.data[language]
 	draw_rect(Rect2(0,0,400,760),Color("b7e2d7") if level.theme==0 else Color("c1d7eb"))
-	label(t.title[level.theme],200,43,28)
-	label(t.level+" "+str(level.stage),62,39,15)
+	if page>=0:
+		label(t.name,180,55,24,INK,280)
+		label("×",360,55,32)
+		for i in 14:
+			var n := page*14+i
+			var entry = COPY.data[n]
+			var x := 105+190*(i%2)
+			var y := 130+82*(i/2)
+			box(Rect2(x-90,y-36,180,72),Color("ffce60") if n==language else Color.WHITE)
+			label(entry.name,x,y-3,17,INK,166)
+			label(entry.id,x,y+20,13)
+		label("‹",70,720,35)
+		label("›",330,720,35)
+		label(str(page+1)+" / 5",200,717,20)
+		return
+	label(t.title[level.theme],215,43,28,210)
+	label(t.level+" "+str(level.stage),55,39,15,INK,100)
 	label(t.lang,361,39,16)
 	label(t.win if won() else (t.pack if level.stage<3 else t.sort),200,80,16)
 	box(Rect2(19,94,362,362),Color("9b5b35"),26)
@@ -239,7 +266,7 @@ func _draw():
 	for i in (1 if won() else 3):
 		var x := 200 if won() else 80+i*120
 		box(Rect2(x-56,680,112,56),INK)
-		label(t.next if won() else [t.rotate,t.undo,t.hint][i],x,714,16,Color.WHITE)
+		label(t.next if won() else [t.rotate,t.undo,t.hint][i],x,714,16,Color.WHITE,102)
 	if pop>0:
 		draw_arc(Vector2(200,474),12+(0.22-pop)*120,0,TAU,32,Color(1,1,1,pop*3),3)
 	if dragging and selected>=0:

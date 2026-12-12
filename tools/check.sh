@@ -2,6 +2,8 @@
 # Same fail-closed path for a local checkout and a public Linux runner.
 set -euo pipefail
 mkdir -p build
+node tools/locales.js
+git diff --exit-code -- strings.json
 git diff --check
 for file in web/*.js tests/*.js; do node --check "$file"; done
 if grep -nE '[[:blank:]]+$' src/*.gd tests/*.gd web/*.js; then exit 1; fi

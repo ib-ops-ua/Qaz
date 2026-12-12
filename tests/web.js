@@ -18,6 +18,19 @@ function tap(x,y,endX=x,endY=y) {
 }
 assert.equal(game.ui.note,'');
 shot('start');
+// Page through the entire selector and reconstruct the client after each choice.
+for(let n=0;n<70;n++) {
+  tap(360,35);
+  if(n%14===0 && n)tap(330,710);
+  if(n===56)shot('languages');
+  tap(105+190*(n%2),130+82*Math.floor((n%14)/2));
+  assert.equal(game.state.lang,n);
+  const restored=vm.runInNewContext('createGame(levels,localStorage,()=>{})',env);
+  assert.equal(restored.state.lang,n);
+}
+tap(360,35);tap(330,710);tap(105,130);
+assert.equal(game.state.lang,0);
+console.log('PASS 70 locale choices and reloads');
 tap(80,545,50,155);assert.equal(game.state.moves[0],0);
 tap(200,710);assert.equal(game.state.moves[0],-1);
 for(let n=1;n<=240;n++) {

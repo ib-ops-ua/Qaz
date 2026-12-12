@@ -19,6 +19,15 @@ func run():
 	game.store_game.prefix = "user://ui-check-"
 	root.add_child(game)
 	game.begin(1)
+	game.language = 0
+	for n in 70:
+		click(game,Vector2(360,35),Vector2(360,35))
+		if n>0 and n%14==0:
+			click(game,Vector2(330,710),Vector2(330,710))
+		var slot := Vector2(105+190*(n%2),130+82*((n%14)/2))
+		click(game,slot,slot)
+		assert(game.language==n and game.store_game.read().language==n)
+	print("PASS native 70 locale choices and reloads")
 	for stage in range(1,241):
 		assert(game.level.stage==stage)
 		for i in 6:

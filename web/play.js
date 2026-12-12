@@ -3,7 +3,7 @@
 function createGame(levels, storage, tone) {
   const empty = () => Array(6).fill(-1);
   let state = {stage:1, moves:empty(), lang:0, rev:0};
-  const ui = {pick:-1, turn:0, hint:-1, note:'', drag:null, sound:true};
+  const ui = {page:-1,pick:-1, turn:0, hint:-1, note:'', drag:null, sound:true};
   const history = [];
   function occupancy(s) {
     if (!Number.isInteger(s.stage) || !levels[s.stage-1] ||
@@ -22,7 +22,7 @@ function createGame(levels, storage, tone) {
     try {
       const s=JSON.parse(storage.getItem('picnic-v1-'+i) ?? 'null');
       if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev &&
-          [0,1].includes(s.lang) && occupancy(s)>=0) state=s;
+          Number.isInteger(s.lang) && s.lang>=0 && s.lang<70 && occupancy(s)>=0) state=s;
     } catch { ui.note='error'; }
   }
   const level=()=>levels[state.stage-1];
@@ -52,8 +52,17 @@ function createGame(levels, storage, tone) {
   }
   function down(x,y) {
     ui.note=''; ui.hint=-1;
+    if(ui.page>=0) {
+      if(y<85) ui.page=-1;
+      else if(y>=680) ui.page=(ui.page+(x<200?4:1))%5;
+      else if(y>=90 && y<664) {
+        state.lang=ui.page*14+Math.floor((y-90)/82)*2+Number(x>=200);
+        ui.page=-1;save();
+      }
+      return;
+    }
     if (y<65) {
-      if (x>330) { state.lang=1-state.lang; save(); }
+      if (x>330) { ui.page=Math.floor(state.lang/14); }
       if (x<70) { ui.sound=!ui.sound; if(ui.sound) tone(550); }
       return;
     }

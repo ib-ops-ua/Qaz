@@ -27,7 +27,7 @@ func read() -> Dictionary:
 			continue
 		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and v==int(v)):
 			continue
-		if data[0]!=1 or data[1]<=revision or data[2]<1 or data[2]>100000000 or int(data[3]) not in [0,1]:
+		if data[0]!=1 or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<0 or data[3]>=70:
 			continue
 		var moves = data.slice(4).map(func(v): return int(v))
 		var level = Generator.make(int(data[2]))

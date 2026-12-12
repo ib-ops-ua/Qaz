@@ -55,13 +55,28 @@ function render(ctx,game,strings,time=0) {
       dot(x+5,y+5,9,ink);text(a[2]?'■':'▲',x+5,y+5,10,milk);
     }
   }
+  ctx.direction=t.rtl?'rtl':'ltr';
+  if(u.page>=0) {
+    box(0,0,400,760,0,'#bde6d8');
+    text(t.name,180,45,25,ink,280);text('×',360,45,32);
+    for(let i=0;i<14;i++) {
+      const n=u.page*14+i,entry=strings[n],x=105+190*(i%2),y=130+82*(i>>1);
+      box(x-90,y-36,180,72,15,n===s.lang?'#ffce60':milk);
+      ctx.direction=entry.rtl?'rtl':'ltr';
+      text(entry.name,x,y-9,17,ink,166);
+      ctx.direction='ltr';text(entry.id,x,y+16,13);
+    }
+    key(16,683,110,54,ink);key(274,683,110,54,ink);
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / 5',200,710,20);
+    return;
+  }
   // Gingham tablecloth, folded handle and double rim.
   box(0,0,400,760,0,level.theme?'#b7cfe4':'#a5d9c9');
   for(let i=0;i<760;i+=40){box(0,i,400,20,0,'#fff2');box(i,0,20,760,0,'#fff2');}
   key(20,15,45,40,ink);text(u.sound?'♫':'×',42,36,22,milk);
   key(335,15,45,40,ink);text(t.lang,357,36,15,milk);
   text(t.level.toUpperCase()+'  '+String(s.stage).padStart(2,'0'),200,20,13);
-  text(t.title[level.theme],200,52,30);
+  text(t.title[level.theme],200,52,30,256);
   text(done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':'sort')],200,92,15,u.note?'#93291b':ink,372);
   box(145,110,110,40,18,'#945132');box(157,119,86,24,10,'#bde6d8');
   box(23,130,354,354,34,'#18464b46');box(23,124,354,354,32,'#874429');
