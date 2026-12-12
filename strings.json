@@ -1,0 +1,4 @@
+[
+{"title":["Пікнік","Майстерня"],"level":"Рівень","pack":"Вибери предмет і торкнися клітинки","sort":"Зістав позначки на предметах і полицях","rotate":"Обернути","undo":"Назад","hint":"Підказка","next":"Далі","win":"Усе на місці!","bad":"Тут не поміститься","remove":"Торкнися предмета, щоб забрати","blocked":"Спробуй повернути предмет на тацю","error":"Не вдалося зберегти","lang":"UA","done":"Усі 240 рівнів пройдено","again":"Знову"},
+{"title":["Picnic","Workshop"],"level":"Level","pack":"Pick an item, then tap a square","sort":"Match the symbols on items and shelves","rotate":"Rotate","undo":"Undo","hint":"Hint","next":"Next","win":"All packed!","bad":"It won’t fit here","remove":"Tap a packed item to take it out","blocked":"Try taking an item out first","error":"Could not save","lang":"EN","done":"All 240 levels complete","again":"Replay"}
+]
