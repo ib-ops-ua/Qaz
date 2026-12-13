@@ -17,7 +17,9 @@ for(let i=0;i<240;i++){
   const order=boltOrder(day);
   for(let n=1;n<=6;n++){
     if(!game.ui.panel)tap(45,32);
-    tap(200,355);
+    tap(133,355);
+    assert.equal(game.ui.panel,'');
+    tap(45,32);tap(313,355);
     assert.equal(game.ui.panel,'bolts');
     function bolt(num){const k=order.indexOf(num);tap(100+k%3*100,152+Math.floor(k/3)*98)}
     if(n===1)bolt(3);

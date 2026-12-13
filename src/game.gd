@@ -55,6 +55,11 @@ func _process(delta):
 
 var wide := false
 var fold := 0
+var stacked := false
+var flip := false
+var close_until := 0
+var resume_until := 0
+var resume_point := Vector2.ZERO
 
 ## Use unscaled viewport pixels for safe insets and invert the same transform
 ## for input. Rotation discards the in-flight drag, never the saved board.
@@ -68,6 +73,8 @@ func resize_board():
 		return
 	var view := Layout.fit(area,fold)
 	wide = view.wide
+	stacked = view.stacked
+	flip = view.flip
 	compact = view.compact
 	scale = Vector2.ONE*view.scale
 	position = view.offset
@@ -120,6 +127,8 @@ func _ready():
 		garden = saved.daily
 		level = saved.level
 		moves = saved.moves
+		if not saved.undo.is_empty() and not won():
+			history.append(saved.undo)
 		follow_device = saved.language == -1
 		language = Language.choose(OS.get_locale(),COPY.data) if follow_device else saved.language
 	refresh_day()
@@ -166,7 +175,7 @@ func chime():
 	sound.play()
 
 func persist():
-	if not store_game.write(level,-1 if follow_device else language,moves,garden):
+	if not store_game.write(level,-1 if follow_device else language,moves,garden,history.back() if history and not won() else []):
 		message = "error"
 	queue_redraw()
 
@@ -231,10 +240,10 @@ func destination(cell: int) -> int:
 	return cell+16*int(turned)
 
 func origin() -> Vector2:
-	return Vector2(92,115) if compact else ORIGIN
+	return Vector2(92,115) if compact or stacked else ORIGIN
 
 func cell_size() -> int:
-	return 54 if compact else CELL
+	return 54 if compact or stacked else CELL
 
 func cell_at(pos: Vector2) -> int:
 	if not Rect2(origin(),Vector2.ONE*cell_size()*4).has_point(pos):
@@ -250,7 +259,9 @@ func tray_box(i: int) -> Rect2:
 	var center := Vector2(80+120*column(i),530+90*(i/3))
 	if wide:
 		center += Vector2(400,-380)
-	elif fold==2:
+	elif stacked:
+		center.y -= 80
+	elif flip:
 		center.y += 160
 	elif compact:
 		center.y = 377+65*(i/3)
@@ -259,23 +270,25 @@ func tray_box(i: int) -> Rect2:
 
 func action_box(i: int) -> Rect2:
 	var x := (200 if won() else 80+120*column(i))+(400 if wide else 0)
-	var y := 300 if wide else (840 if fold==2 else (483 if compact else 680))
+	var y := 300 if wide else (840 if flip else (480 if compact else (600 if stacked else 680)))
 	var width := 352 if won() else 112
-	return Rect2(x-width/2,y,width,56)
+	return Rect2(x-width/2,y,width,72 if compact else (64 if scale.x<0.85 else 56))
 
 func menu_box(i: int) -> Rect2:
 	var x := 100+200*(i%4) if wide else 105+190*(i%2)
 	var y := 126+82*(i/4) if wide else 130+82*(i/2)
-	if fold==2 and i>=8:
+	if stacked:
+		y = 104+68*(i/2) if i<8 else 410+78*((i-8)/2)
+	if flip and i>=8:
 		y += 160
 	if compact:
 		y = 93+58*(i/2)
-	var h := 52 if compact else 72
+	var h := 52 if compact else (60 if stacked else 72)
 	return Rect2(x-90,y-h/2,180,h)
 
 func nav_box(right: bool) -> Rect2:
 	var x := (730 if wide else 330) if right else 70
-	var y := 457 if wide else (870 if fold==2 else (512 if compact else 710))
+	var y := 457 if wide else (870 if flip else (512 if compact else (660 if stacked else 710)))
 	return Rect2(x-55,y-27,110,54)
 
 func device_box() -> Rect2:
@@ -303,7 +316,7 @@ func target(pos: Vector2) -> String:
 	if GIFT_BUTTON.has_point(pos):
 		return "tree"
 	if LANGUAGE_BUTTON.has_point(pos):
-		return "settings"
+		return "" if Time.get_ticks_msec()<close_until else "settings"
 	if won():
 		return "advance" if action_box(0).has_point(pos) else ""
 	var c := cell_at(pos)
@@ -362,6 +375,10 @@ func _input(event):
 	var pos := to_local(event.position)
 	if event.pressed:
 		cancel_press()
+		# A second tap at the same point must not pick up the item under the panel.
+		if Time.get_ticks_msec()<resume_until and pos.distance_to(resume_point)<32:
+			return
+		resume_until = 0
 		pressed_key = target(pos)
 		start_pos = pos
 		if pressed_key.begins_with("tray"):
@@ -401,7 +418,10 @@ func _input(event):
 
 ## Rotation has its own button. Picking up a parcel twice never rotates it.
 func activate(key: String, cell: int):
-	if key=="back":
+	if key in ["back","resume"]:
+		if key=="resume":
+			resume_point = start_pos
+			resume_until = Time.get_ticks_msec()+REPEAT_MS
 		overlay = ""
 		intro = 0
 	elif key in ["tree","settings"]:
@@ -425,6 +445,8 @@ func activate(key: String, cell: int):
 		fold = (fold+1)%3
 		resize_board()
 	elif key=="close":
+		# The menu cross shares coordinates with the settings button underneath.
+		close_until = Time.get_ticks_msec()+REPEAT_MS
 		page = -1
 	elif key=="next" or key=="prev":
 		var pages := ceili(COPY.data.size()/14.0)
@@ -598,7 +620,7 @@ func draw_menu(t: Dictionary):
 
 func _draw():
 	var t = COPY.data[language]
-	var height := 1040 if fold==2 else (560 if compact else 760)
+	var height := 1040 if flip else (560 if compact else (720 if stacked else 760))
 	var bounds := Rect2(Vector2.ZERO,Vector2(800,500) if wide else Vector2(400,height))
 	panel(Rect2(0,0,400,460),bounds)
 	if page>=0:
@@ -742,7 +764,7 @@ func _draw():
 
 ## Keep the full overlay on one side of the hinge, using the same local coordinates for input.
 func panel_top() -> int:
-	return 44 if wide else (4 if fold==2 else (70 if compact else 158))
+	return 44 if wide else (4 if flip or stacked else (70 if compact else 158))
 
 func overlay_target(p: Vector2) -> String:
 	if Rect2(332,8,56,55).has_point(p):
@@ -755,7 +777,10 @@ func overlay_target(p: Vector2) -> String:
 		if Rect2(212,186,152,80).has_point(p):
 			return "fold"
 	else:
-		if Rect2(26,330,348,58).has_point(p):
+		var row := 410 if stacked else 330
+		if overlay=="tree" and Rect2(26,row,214,58).has_point(p):
+			return "resume"
+		if Rect2(252 if overlay=="tree" else 26,row,122 if overlay=="tree" else 348,58).has_point(p):
 			return "switch"
 		if overlay=="bolts":
 			for i in 6:
@@ -766,8 +791,9 @@ func overlay_target(p: Vector2) -> String:
 func draw_overlay(t: Dictionary,bounds: Rect2):
 	var y := panel_top()
 	draw_rect(bounds,Color("10394188"))
-	box(Rect2(9,y+10,382,399),Color("125257"),30)
-	box(Rect2(9,y+3,382,399),Color("fff5dc"),30)
+	var gap := 80 if stacked else 0
+	box(Rect2(9,y+10,382,399+gap),Color("125257"),30)
+	box(Rect2(9,y+3,382,399+gap),Color("fff5dc"),30)
 	label(t.name if overlay=="settings" else t.daily,171,y+42,22,INK,298)
 	button(Rect2(332,y+9,53,46))
 	label("×",359,y+42,29,Color.WHITE)
@@ -779,7 +805,7 @@ func draw_overlay(t: Dictionary,bounds: Rect2):
 		label("♫  ✓" if garden[4] else "♫  ×",112,y+235,28,INK if garden[4] else Color.WHITE)
 		button(Rect2(212,y+186,152,80))
 		draw_rect(Rect2(265,y+206,46,36),Color.WHITE,false,4)
-		if fold==2:
+		if flip or stacked:
 			draw_line(Vector2(265,y+224),Vector2(311,y+224),Color.WHITE,3)
 		else:
 			draw_line(Vector2(288,y+206),Vector2(288,y+242),Color.WHITE,3)
@@ -788,11 +814,11 @@ func draw_overlay(t: Dictionary,bounds: Rect2):
 		for j in 6:
 			var x := 65+j*54
 			var goal := 50*(j+1)
-			draw_circle(Vector2(x,y+351),25,Color("ffe0a0"))
+			draw_circle(Vector2(x,y+gap+351),25,Color("ffe0a0"))
 			if garden[2]>=goal:
-				draw_texture_rect_region(objects[0],Rect2(x-22,y+329,44,44),Rect2(j%4*180,j/4*180,180,180))
+				draw_texture_rect_region(objects[0],Rect2(x-22,y+gap+329,44,44),Rect2(j%4*180,j/4*180,180,180))
 			else:
-				label(str(goal),x,y+356,15)
+				label(str(goal),x,y+gap+356,15)
 		return
 	box(Rect2(25,y+68,350,244),Color("b6e8e5"),24)
 	draw_circle(Vector2(303,y+121),32,Color("fff4ac"))
@@ -808,12 +834,15 @@ func draw_overlay(t: Dictionary,bounds: Rect2):
 		label("♛ "+str(garden[6]),308,y+293,18)
 		if garden[7]:
 			label("× "+str(garden[7]),79,y+194,16)
-		button(Rect2(26,y+330,348,58),true)
-		label("✓  6 / 6    ★ 15" if garden[3]==6 else "⚙   1 → 6     +15 ★",200,y+367,22)
+		button(Rect2(26,y+gap+330,214,58),true)
+		label("▶",49,y+gap+366,19)
+		label(t.level+" "+str(level.stage),146,y+gap+366,21,INK,166)
+		button(Rect2(252,y+gap+330,122,58))
+		label("✓ 6/6" if garden[3]==6 else "⚙ +15 ★",313,y+gap+366,18,Color.WHITE,110)
 	else:
 		draw_bolts(y)
-		button(Rect2(26,y+330,348,58))
-		label("♣   "+str(garden[5])+" / 99     ★ "+str(garden[2]),200,y+367,21,Color.WHITE,315)
+		button(Rect2(26,y+gap+330,348,58))
+		label("♣   "+str(garden[5])+" / 99     ★ "+str(garden[2]),200,y+gap+367,21,Color.WHITE,315)
 
 func leaf_position(j: int,age: float,h: float,y: int) -> Vector2:
 	var x := sin(j*2.4)*minf(94,13+age*0.94)*(0.55+j%4*0.15)

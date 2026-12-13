@@ -2227,20 +2227,36 @@ function suggest(level,moves,budget=20000) {
 
 // Compact portrait reserves the full width for controls. Only the board shrinks.
 // These transforms are inverted on input so visual margins never select a cell.
-function panelTop(wide,compact,fold){return wide?44:fold===2?4:compact?70:158}
+function panelTop(wide,compact,fold){return wide?44:fold>=2?4:compact?70:158}
 function layout(w,h,dpr=1,low=false,fold=0) {
-  const wide=fold===1 || (!fold && w/h>=1.18);
+  // Derive a hinge axis on every resize, keeping the manual preference intact.
+  const wide=fold?w>=h:w/h>=1.18;
+  const mode=!fold?0:wide?1:h/w<1.64?3:2;
   const compact=!fold && !wide && h/w<1.64;
-  const width=wide?800:400, height=wide?500:fold===2?1040:compact?560:760;
+  const width=wide?800:400, height=wide?500:mode===2?1040:mode===3?720:compact?560:760;
   const scale=Math.min(w/width,h/height);
   const density=Math.min(low?1:2,Math.max(.5,scale*dpr));
-  return {wide,compact,width,height,scale,density};
+  return {mode,wide,compact,width,height,scale,density};
 }
 function logical(x,y,wide,menu,fold=0,compact=false) {
   const miss=[-1,-1];
+  if(fold===3){
+    if(menu){
+      if(y<70)return [x,y];
+      if(y>=620)return [x,y+50];
+      for(let row=0;row<7;row++){
+        const mid=row<4?104+68*row:410+78*(row-4);
+        if(Math.abs(y-mid)<30)return [x,130+82*row];
+      }
+      return miss;
+    }
+    if(y>=422)return [x,y+80];
+    if(y>=348)return miss;
+    if(y>=110)return [200+(x-200)/.61,110+(y-110)/.61];
+  }
   if(compact) {
     if(menu)y*=760/560;
-    else if(y>=480)y+=200;
+    else if(y>=480)y=687+(y-480)*52/72;
     else if(y>=344)y=502+(y-344)/.78;
     else if(y>=110){x=200+(x-200)/.61;y=110+(y-110)/.61}
   }
@@ -2299,6 +2315,7 @@ function createGame(levels, storage, tone, lang=0) {
     return original.get(s.stage);
   }
   function occupancy(s) {
+    if (s.catalog!==21 && !legacyItems[s.stage-1])return -1;
     if (!Number.isInteger(s.stage) || !levels[s.stage-1] ||
         !Array.isArray(s.moves) || s.moves.length!==6) return -1;
     let used=0;
@@ -2310,14 +2327,35 @@ function createGame(levels, storage, tone, lang=0) {
     }
     return used;
   }
-  // Malformed or stale generations never take precedence over verified progress.
-  for (let i=0;i<2;i++) {
-    try {
-      const s=JSON.parse(storage.getItem('picnic-v1-'+i) ?? 'null');
-      if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev && (s.garden===undefined||validGarden(s.garden)) &&
-          Number.isInteger(s.lang) && s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) && occupancy(s)>=0) state=s;
-    } catch { ui.note='error'; }
+  // Compare the exact saved generation, including ties from an older tab.
+  function newest(){
+    let best=null;
+    for(let i=0;i<2;i++){
+      const raw=storage.getItem('picnic-v1-'+i);
+      if(!raw)continue;
+      let s;
+      try {s=JSON.parse(raw)} catch {continue}
+      if(s && Number.isSafeInteger(s.rev) && s.rev>(best?.s.rev||0) &&
+         (s.garden===undefined||validGarden(s.garden)) && Number.isInteger(s.lang) &&
+         s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) &&
+         occupancy(s)>=0)best={s,raw};
+    }
+    return best;
   }
+  function restoreUndo(s){
+    const prev=s.undo;
+    history.length=0;
+    if(!Array.isArray(prev)||occupancy(s)===65535)return;
+    const bits=occupancy({...s,moves:prev});
+    const changes=prev.filter((m,i)=>m!==s.moves[i]);
+    if(bits>=0&&bits<65535&&changes.length===1&&prev.every((m,i)=>m===s.moves[i]||m===-1||s.moves[i]===-1))
+      history.push(prev.slice());
+  }
+  let base=null,pending=0,epoch=0;
+  try{
+    const record=newest();
+    if(record){state=record.s;base=record.raw;restoreUndo(state)}
+  }catch{ui.note='error'}
   // Old profiles cannot distinguish a prior manual selection. Respect it.
   state.auto=state.auto===true;
   if(state.auto)state.lang=lang;
@@ -2333,16 +2371,58 @@ function createGame(levels, storage, tone, lang=0) {
   const g=state.garden;
   ui.sound=g.sound;ui.panel='';
   function refresh(day=today()){
+    reconcile();
     if(!visit(g,day))return false;
     cancel();ui.page=-1;ui.panel='tree';ui.intro=true;
     save();return true;
   }
   const level=()=>puzzle(state);
   const won=()=>occupancy(state)===65535;
-  function save() {
-    state.rev++;
-    try { storage.setItem('picnic-v1-'+(state.rev%2),JSON.stringify(state)); }
-    catch { ui.note='error'; }
+  // A remote move invalidates any drag that started on the previous board.
+  function adopt(record){
+    cancel();clear();
+    const s=record.s;
+    Object.assign(g,s.garden||newGarden());
+    Object.assign(state,s,{catalog:s.catalog,auto:s.auto===true,lang:s.auto===true?lang:s.lang,garden:g,undo:s.undo});
+    ui.sound=g.sound;
+    if(ui.page>=0)ui.page=Math.floor(state.lang/14);
+    recent=-1;ui.until=0;ui.twist=-1;
+    restoreUndo(state);base=record.raw;
+  }
+  function reconcile(){
+    if(pending)return false;
+    try{
+      const record=newest();
+      if(record && record.raw!==base && record.s.rev>=(base?JSON.parse(base).rev:0)){
+        adopt(record);return true;
+      }
+    }catch{ui.note='error'}
+    return false;
+  }
+  function save(){
+    const ticket=epoch,rev=state.rev+1;
+    state.undo=!won()&&history.length?history[history.length-1].slice():undefined;
+    const raw=JSON.stringify({...state,rev});
+    state.rev=rev;
+    const commit=()=>{
+      if(ticket!==epoch)return;
+      const latest=newest();
+      if(latest && latest.raw!==base && latest.s.rev>=(base?JSON.parse(base).rev:0)){
+        // Never replay a stale board on top of another tab's progress.
+        epoch++;adopt(latest);ui.note='error';return;
+      }
+      storage.setItem('picnic-v1-'+(rev%2),raw);
+      base=raw;
+    };
+    const failed=()=>{epoch++;ui.note='error'};
+    if(storage.serialize){
+      pending++;
+      storage.serialize(commit).catch(failed).finally(()=>{
+        pending--;if(!pending){reconcile();storage.repaint()}
+      });
+    }else{
+      try{commit()}catch{failed()}
+    }
   }
   function clear() {
     Object.assign(ui,{pick:-1,turn:0,hint:-1,drag:null,note:''});
@@ -2365,7 +2445,7 @@ function createGame(levels, storage, tone, lang=0) {
       Math.floor((x-44)/78)+4*Math.floor((y-145)/78) : -1;
   }
   // Resolve only painted targets. Pressing a gap, heading or empty tray is inert.
-  let press=null,recent=-1,protectedUntil=0;
+  let press=null,recent=-1,protectedUntil=0,closeUntil=0;
   function target(x,y){
     const inside=(l,t,w,h)=>x>=l&&x<l+w&&y>=t&&y<t+h;
     if(ui.panel){
@@ -2375,7 +2455,10 @@ function createGame(levels, storage, tone, lang=0) {
         if(inside(36,186,152,80))return 'sound';
         if(inside(212,186,152,80))return 'fold';
       }else{
-        if(inside(26,330,348,58))return 'switch';
+        if(ui.panel==='tree'){
+          if(inside(26,330,214,58))return 'resume';
+          if(inside(252,330,122,58))return 'switch';
+        }else if(inside(26,330,348,58))return 'switch';
         if(ui.panel==='bolts')for(let i=0;i<6;i++)
           if(Math.hypot(x-100-i%3*100,y-152-Math.floor(i/3)*98)<41)return 'bolt'+i;
       }
@@ -2389,13 +2472,13 @@ function createGame(levels, storage, tone, lang=0) {
       for(let i=0;i<14 && ui.page*14+i<strings.length;i++)if(inside(15+190*(i%2),94+82*(i>>1),180,72))return 'lang'+i;
       return '';
     }
-    if(inside(315,7,78,50))return 'settings';
+    if(inside(315,7,78,50))return performance.now()<closeUntil?'':'settings';
     if(inside(7,7,85,50))return 'tree';
-    if(won())return inside(24,687,352,53)?'advance':'';
+    if(won())return inside(24,687,352,ui.tallActions?64:52)?'advance':'';
     const c=cell(x,y);
     if(c>=0)return 'cell'+c;
     for(let i=0;i<6;i++)if(state.moves[i]<0&&inside(24+120*(i%3),505+86*Math.floor(i/3),112,77))return 'tray'+i;
-    for(let i=0;i<3;i++)if(inside(24+120*i,687,112,52))return ['rotate','undo','hint'][i];
+    for(let i=0;i<3;i++)if(inside(24+120*i,687,112,ui.tallActions?64:52))return ['rotate','undo','hint'][i];
     return '';
   }
   // Hit every square of an active placement hint. Removal advice has
@@ -2406,6 +2489,7 @@ function createGame(levels, storage, tone, lang=0) {
     return c+16*ui.turn;
   }
   function down(x,y){
+    if(reconcile() && !ui.panel && ui.page<0 && y>=100)return;
     const key=target(x,y);
     press={key,before:{...ui},x,y};
     if(key.startsWith('tray')){
@@ -2425,6 +2509,7 @@ function createGame(levels, storage, tone, lang=0) {
   }
   // Commit taps on release only. Only tray drags may end on a different target.
   function up(x,y){
+    if(reconcile())return;
     if(!press)return;
     const {key}=press, c=cell(x,y);
     if(ui.drag&&c>=0){
@@ -2435,7 +2520,7 @@ function createGame(levels, storage, tone, lang=0) {
     const deselect=key.startsWith('tray') && press.before.pick===ui.pick;
     press=null;ui.drag=null;
     if(deselect)clear();
-    if(key==='back'){ui.panel='';ui.intro=false;return}
+    if(key==='back'||key==='resume'){ui.panel='';ui.intro=false;return key}
     if(key==='tree'||key==='settings'){ui.panel=key;return}
     if(key==='switch'){ui.panel=ui.panel==='tree'?'bolts':'tree';ui.intro=false;return}
     if(key.startsWith('bolt')){
@@ -2445,7 +2530,7 @@ function createGame(levels, storage, tone, lang=0) {
     }
     if(key==='fold'){ui.panel='';return 'fold'}
     const wasMenu=ui.page>=0;
-    if(key==='close')ui.page=-1;
+    if(key==='close'){ui.page=-1;closeUntil=performance.now()+350}
     if(key==='prev'||key==='next')ui.page=(ui.page+(key==='next'?1:pages-1))%pages;
     if(key==='device'){state.auto=true;state.lang=lang;ui.page=-1;save()}
     if(key.startsWith('lang')){state.auto=false;state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
@@ -2477,7 +2562,7 @@ function createGame(levels, storage, tone, lang=0) {
       }
     }
   }
-  return {state,ui,refresh,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
+  return {state,ui,reconcile,refresh,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
 }
 
 // Canvas renderer for the portable build and reproducible offscreen QA frames.
@@ -2572,27 +2657,28 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }else dot(0,0,10,ink);
     ctx.restore();
   }
+  const stacked=fold===3,gap=stacked?80:0;
   const motion=Math.max(0,Math.min(1,(u.until-time)/u.duration||0));
   if(fold===2)box(0,0,400,1040,0,"#bde6d8");
   if(wide)box(0,0,800,500,0,'#bde6d8');
   ctx.direction=t.rtl?'rtl':'ltr';
   if(u.page>=0) {
     ctx.save();if(compact)ctx.scale(1,560/760);
-    box(0,0,400,760,0,'#bde6d8');
+    box(0,0,400,stacked?720:760,0,'#bde6d8');
     const ax=wide?420:12;
     box(ax,8,294,48,15,s.auto?'#ffce60':ink);
     text(t.device+' · '+strings[game.device()].lang,ax+147,32,17,s.auto?ink:milk,278);
     text('×',wide?754:360,45,32);
     for(let i=0;i<14 && u.page*14+i<strings.length;i++) {
-      const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):130+82*(i>>1)+(fold===2 && i>=8?160:0);
-      box(x-90,y-36,180,72,15,!s.auto&&n===s.lang?'#ffce60':milk);
+      const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):stacked?(i<8?104+68*(i>>1):410+78*((i-8)>>1)):130+82*(i>>1)+(fold===2 && i>=8?160:0);
+      box(x-90,y-(stacked?30:36),180,stacked?60:72,15,!s.auto&&n===s.lang?'#ffce60':milk);
       ctx.direction=entry.rtl?'rtl':'ltr';
       text(entry.name,x,y-9,17,ink,166);
       ctx.direction='ltr';text(entry.id,x,y+16,13);
     }
-    ctx.save();if(wide)ctx.translate(200,-254);else if(fold===2)ctx.translate(0,160);
+    ctx.save();if(wide)ctx.translate(200,-254);else if(stacked)ctx.translate(0,-50);else if(fold===2)ctx.translate(0,160);
     key(16,683,110,54,ink);key(274,683,110,54,ink);
-    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),200,710,20);
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),wide?415:200,710,20);
     ctx.restore();ctx.restore();return;
   }
   function progress(x,y){
@@ -2603,7 +2689,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     box(x-132,y+7,202*step/20,12,6,'#008377');
     ctx.save();ctx.direction='ltr';text(step+' / 20',x+106,y+13,14);ctx.restore();
   }
-  const width=wide?800:400,height=wide?500:compact?560:fold===2?1040:760;
+  const width=wide?800:400,height=wide?500:compact?560:stacked?720:fold===2?1040:760;
   box(0,0,width,height,0,'#bde6d8');
   skin(0,0,400,460,0,0,width,height);
   // The modal fits a single hinge pane. All day counts and puzzle numbers are LTR.
@@ -2611,7 +2697,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   if(u.panel){
     box(0,0,width,height,0,'#10394188');
     ctx.save();ctx.translate(0,panelTop(wide,compact,fold));
-    box(9,10,382,399,30,'#125257');box(9,3,382,399,30,'#fff5dc');
+    box(9,10,382,399+gap,30,'#125257');box(9,3,382,399+gap,30,'#fff5dc');
     const settings=u.panel==='settings',tree=u.panel==='tree';
     text(settings?t.name:t.daily,171,35,22,ink,298);
     key(332,9,53,46,ink);text('×',359,32,29,milk);
@@ -2620,13 +2706,13 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
       key(36,90,328,72,ink);text(t.device,200,110,18,milk,300);text(t.name,200,141,20,milk,300);
       key(36,186,152,80,g.sound?'#ffce60':ink);text(g.sound?'♫  ✓':'♫  ×',112,225,28,g.sound?ink:milk);
       key(212,186,152,80,ink);box(265,206,46,36,6,milk);box(269,210,38,28,3,ink);
-      if(fold!==2)box(286,210,4,28,1,milk);else box(269,222,38,4,1,milk);
+      if(fold<2)box(286,210,4,28,1,milk);else box(269,222,38,4,1,milk);
       text('↻',331,224,22,milk);text('★ '+g.stars,200,297,22);
       for(let j=0;j<6;j++){
         const x=65+j*54,goal=50*(j+1);
-        dot(x,351,25,'#ffe0a0');
-        if(g.stars>=goal&&sheets[2])ctx.drawImage(sheets[2],j%4*180,Math.floor(j/4)*180,180,180,x-22,329,44,44);
-        else text(String(goal),x,351,15);
+        dot(x,351+gap,25,'#ffe0a0');
+        if(g.stars>=goal&&sheets[2])ctx.drawImage(sheets[2],j%4*180,Math.floor(j/4)*180,180,180,x-22,329+gap,44,44);
+        else text(String(goal),x,351+gap,15);
       }
     }else{
       box(25,68,350,244,24,'#b6e8e5');
@@ -2683,7 +2769,9 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
         box(34,76,103,32,16,ink);text(age+' / 99',85,92,17,milk);
         text('★ '+g.stars,90,286,20,ink,115);text('+'+(10+5*((g.visits-1)%7)),200,294,17);
         text('♛ '+g.best,308,286,18);if(g.trees)text('× '+g.trees,79,188,16);
-        key(26,330,348,58,'#ffce60');text(g.bolts===6?'✓  6 / 6    ★ 15':'⚙   1 → 6     +15 ★',200,359,22);
+        key(26,330+gap,214,58,'#ffce60');text('▶',49,359+gap,19);
+        text(t.level+' '+s.stage,146,359+gap,21,ink,166);
+        key(252,330+gap,122,58,ink);text(g.bolts===6?'✓ 6/6':'⚙ +15 ★',313,359+gap,18,milk,110);
       }else{
         box(46,104,308,191,28,'#944629');box(46,97,308,191,28,'#dd7441');
         box(53,103,294,176,24,'#faab5b');
@@ -2702,7 +2790,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
           text(String(n),0,-3,28);ctx.restore();
         });
         text(g.bolts===6?'✓ +15 ★':'1 → 6',200,82,20);
-        key(26,330,348,58,ink);text('♣   '+g.growth+' / 99     ★ '+g.stars,200,359,21,milk,315);
+        key(26,330+gap,348,58,ink);text('♣   '+g.growth+' / 99     ★ '+g.stars,200,359+gap,21,milk,315);
       }
     }
     ctx.restore();return;
@@ -2715,7 +2803,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   text(t.title[level.theme],202,41,24,ink,192);
   prompt(u.hint>=0 && u.pick>=0 && !u.note?t.hint+'  ↓':done?(s.stage===480?t.done:t.win):t[u.note || (s.stage<3?'pack':level.items.some(a=>a[2]===-1)?'mixed':'sort')],u.note?'#93291b':ink);
   function boardTransform(){
-    if(compact){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
+    if(compact||stacked){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
   }
   ctx.save();boardTransform();
   if(!level.theme && sheets[4]){
@@ -2768,7 +2856,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   for(let i=0;i<6;i++) {
     ctx.save();
 
-    if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
+    if(wide)ctx.translate(400,-380);else if(stacked)ctx.translate(0,-80);else if(fold===2)ctx.translate(0,160);
     const x=80+(t.rtl?2-i%3:i%3)*120,y=compact?377+Math.floor(i/3)*67:545+Math.floor(i/3)*86,a=level.items[i],m=s.moves[i];
     const half=compact?30:39;
     if(i===u.pick){
@@ -2786,7 +2874,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }
     ctx.restore();
   }
-  if(!compact && !wide && !done){
+  if(!compact && !stacked && !wide && !done){
     ctx.save();ctx.direction='ltr';
     box(170,479,60,23,11,milk);text((6-s.moves.filter(m=>m<0).length)+' / 6',200,491,14);ctx.restore();
   }
@@ -2812,16 +2900,17 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }
     ctx.restore();
   }
-  ctx.save();if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
+  ctx.save();if(wide)ctx.translate(400,-380);else if(stacked)ctx.translate(0,-80);else if(fold===2)ctx.translate(0,160);
+  const buttonY=compact?680:687,buttonH=compact?72:u.tallActions?64:52;
   if(compact)ctx.translate(0,-200);
   if(done) {
     progress(200,compact?608:586);
-    key(24,687,352,53,ink);text(s.stage===480?t.again:t.next,200,714,21,milk);
+    key(24,buttonY,352,buttonH,ink);text(s.stage===480?t.again:t.next,200,714,21,milk);
     if(motion)for(let n=0;n<38;n++)box(n*73%396,(n*163+(1-motion)*350)%675,7,9,3,colors[n%6]);
   } else {
     [t.rotate,t.undo,t.hint].forEach((str,i)=>{
       const col=t.rtl?2-i:i;
-      key(24+col*120,687,112,52,i===2?'#ffce60':ink);
+      key(24+col*120,buttonY,112,buttonH,i===2?'#ffce60':ink);
       if(i===2 && sheets[0])stamp(32,80+120*col,scale<.67?713:700,scale<.67?44:30);
       else text(['↻','↶','✦'][i],80+120*col,scale<.67?713:701,scale<.67?32:20,i===2?ink:milk);
       if(scale>=.67)text(str,80+120*col,725,17,i===2?ink:milk,103);
@@ -2843,7 +2932,7 @@ if(window.Image)atlasURLs.forEach((url,i)=>{
   image.src=url;
 });
 let view,fold=0;
-let audio,active=null;
+let audio,active=null,resume=null;
 function tone(hz) {
   if (!window.AudioContext) return;
   audio ||= new AudioContext();
@@ -2861,6 +2950,9 @@ function deviceLocale(){
   return 1;
 }
 const game=createGame(levels,{
+  // Serialize the read/compare/write across same-origin tabs where available.
+  serialize:navigator.locks?fn=>navigator.locks.request('perfect-order-profile',fn):null,
+  repaint:()=>paint(),
   getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
 },tone,deviceLocale());
 let frame;
@@ -2878,7 +2970,7 @@ if(window.setInterval)window.setInterval(()=>{if(!document.hidden){checkDay();if
 function paint() {
   if(document.documentElement)document.documentElement.lang=strings[game.state.lang].id;
   cancelAnimationFrame(frame);
-  render(ctx,game,strings,performance.now(),view.wide,fold,view.compact,view.scale);
+  render(ctx,game,strings,performance.now(),view.wide,view.mode,view.compact,view.scale);
   if(game.ui.until>performance.now()) frame=requestAnimationFrame(paint);
 }
 // Resizing cancels capture only. The selected item and all prior moves survive.
@@ -2893,24 +2985,32 @@ function resize() {
   canvas.style.width=view.width*view.scale+'px';
   canvas.style.height=view.height*view.scale+'px';
   ctx.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
-  game.cancel();active=null;paint();
+  game.cancel();active=null;game.ui.tallActions=view.scale<.85&&!view.compact;paint();
 }
 window.addEventListener('resize',resize);
 for(const event of ['languagechange','focus','pageshow'])window.addEventListener(event,()=>{
   game.syncLanguage(deviceLocale());checkDay();
   paint();
 });
+window.addEventListener('storage',event=>{
+  if(event.key?.startsWith('picnic-v1-') && game.reconcile()){
+    active=null;paint();
+  }
+});
 window.addEventListener('blur',()=>{active=null;game.cancel();paint()});
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) {
   canvas.addEventListener(type,e=>{
     const rect=canvas.getBoundingClientRect();
     const px=(e.clientX-rect.left)*view.width/rect.width,py=(e.clientY-rect.top)*view.height/rect.height;
-    let [x,y]=logical(px,py,view.wide,game.ui.page>=0,fold,view.compact);
+    let [x,y]=logical(px,py,view.wide,game.ui.page>=0,view.mode,view.compact);
     // Mirror the tray and toolbar only. The puzzle itself keeps its anchors.
-    if(game.ui.panel){x=px;y=py-panelTop(view.wide,view.compact,fold)}
+    if(game.ui.panel){x=px;y=py-panelTop(view.wide,view.compact,view.mode);if(view.mode===3&&y>=400)y-=80;else if(view.mode===3&&y>=320)y=-1}
     else if(game.ui.page<0 && strings[game.state.lang].rtl && y>=502)x=400-x;
     if(type==='pointerdown'){
       if(active!==null || e.isPrimary===false || (e.button!==undefined && e.button!==0))return;
+      // Compare raw coordinates before the modal and board transforms diverge.
+      if(resume && performance.now()<resume.until && Math.hypot(px-resume.x,py-resume.y)<32)return;
+      resume=null;
       active=e.pointerId;canvas.setPointerCapture(active);game.down(x,y);
     }else if(active!==e.pointerId)return;
     else if(type==='pointermove')game.move(x,y);
@@ -2918,7 +3018,11 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
       active=null;
       const u=game.ui, before=game.state.moves,turn=u.turn;
       if(type!=='pointerup')game.cancel();
-      else if(game.up(x,y)==='fold'){fold=(fold+1)%3;resize();return}
+      else {
+        const action=game.up(x,y);
+        if(action==='fold'){fold=(fold+1)%3;resize();return}
+        if(action==='resume')resume={x:px,y:py,until:performance.now()+350};
+      }
       if(type==='pointerup' && !matchMedia('(prefers-reduced-motion: reduce)').matches){
         u.spin=turn!==u.turn && u.pick>=0;
         u.land=game.state.moves.findIndex((m,i)=>m>=0 && m!==before[i]);

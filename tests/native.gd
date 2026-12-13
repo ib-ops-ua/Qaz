@@ -29,7 +29,7 @@ func run():
 		var total = game.garden[2]
 		click(game,Vector2(45,30),Vector2(45,30))
 		assert(game.overlay=="tree")
-		click(game,Vector2(200,516),Vector2(200,516))
+		click(game,Vector2(313,516),Vector2(313,516))
 		assert(game.overlay=="bolts")
 		for num in range(1,7):
 			var slot := Game.Daily.order(day).find(num)
@@ -117,6 +117,38 @@ func run():
 		game.sync_language("zz")
 		assert(not game.follow_device and game.language==index)
 	print("PASS native 240 auto/manual switches and OS locale changes")
+	game.begin(1)
+	game.wide = false
+	game.compact = false
+	for n in 240:
+		var mode = 1+n%2
+		assert(Game.Layout.fit(Rect2(0,0,915+n,412),mode).wide)
+		assert(Game.Layout.fit(Rect2(0,0,740,884+n),mode).stacked)
+		assert(Game.Layout.fit(Rect2(0,0,412,915+n),mode).flip)
+		game.activate("tree",-1)
+		click(game,Vector2(100,517),Vector2(100,517))
+		click(game,Vector2(100,517),Vector2(100,517))
+		assert(game.overlay=="" and game.selected==-1)
+		game.activate("locale",-1)
+		click(game,Vector2(360,40),Vector2(360,40))
+		click(game,Vector2(360,40),Vector2(360,40))
+		assert(game.overlay=="" and game.page==-1)
+		var empty = game.moves.duplicate()
+		game.move_item(0,game.level.solution[0])
+		var restored = game.store_game.read()
+		assert(restored.undo==empty and restored.moves==game.moves)
+		assert(not game.store_game.valid_undo(game.level,game.moves,[99,-1,-1,-1,-1,-1]))
+		game.activate("undo",-1)
+		assert(game.moves==empty and game.store_game.read().undo.is_empty())
+	game.move_item(0,game.level.solution[0])
+	var fresh = Game.new()
+	fresh.store_game.prefix = game.store_game.prefix
+	root.add_child(fresh)
+	assert(fresh.moves==game.moves and fresh.history.size()==1)
+	fresh.activate("undo",-1)
+	assert(fresh.moves[0]==-1)
+	fresh.queue_free()
+	print("PASS native 240 fold rotations, close guards, undo snapshots and node restart")
 	game.sound.stop()
 	game.queue_free()
 	await create_timer(0.25).timeout

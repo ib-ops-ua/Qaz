@@ -24,6 +24,7 @@ function createGame(levels, storage, tone, lang=0) {
     return original.get(s.stage);
   }
   function occupancy(s) {
+    if (s.catalog!==21 && !legacyItems[s.stage-1])return -1;
     if (!Number.isInteger(s.stage) || !levels[s.stage-1] ||
         !Array.isArray(s.moves) || s.moves.length!==6) return -1;
     let used=0;
@@ -35,14 +36,35 @@ function createGame(levels, storage, tone, lang=0) {
     }
     return used;
   }
-  // Malformed or stale generations never take precedence over verified progress.
-  for (let i=0;i<2;i++) {
-    try {
-      const s=JSON.parse(storage.getItem('picnic-v1-'+i) ?? 'null');
-      if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev && (s.garden===undefined||validGarden(s.garden)) &&
-          Number.isInteger(s.lang) && s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) && occupancy(s)>=0) state=s;
-    } catch { ui.note='error'; }
+  // Compare the exact saved generation, including ties from an older tab.
+  function newest(){
+    let best=null;
+    for(let i=0;i<2;i++){
+      const raw=storage.getItem('picnic-v1-'+i);
+      if(!raw)continue;
+      let s;
+      try {s=JSON.parse(raw)} catch {continue}
+      if(s && Number.isSafeInteger(s.rev) && s.rev>(best?.s.rev||0) &&
+         (s.garden===undefined||validGarden(s.garden)) && Number.isInteger(s.lang) &&
+         s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) &&
+         occupancy(s)>=0)best={s,raw};
+    }
+    return best;
   }
+  function restoreUndo(s){
+    const prev=s.undo;
+    history.length=0;
+    if(!Array.isArray(prev)||occupancy(s)===65535)return;
+    const bits=occupancy({...s,moves:prev});
+    const changes=prev.filter((m,i)=>m!==s.moves[i]);
+    if(bits>=0&&bits<65535&&changes.length===1&&prev.every((m,i)=>m===s.moves[i]||m===-1||s.moves[i]===-1))
+      history.push(prev.slice());
+  }
+  let base=null,pending=0,epoch=0;
+  try{
+    const record=newest();
+    if(record){state=record.s;base=record.raw;restoreUndo(state)}
+  }catch{ui.note='error'}
   // Old profiles cannot distinguish a prior manual selection. Respect it.
   state.auto=state.auto===true;
   if(state.auto)state.lang=lang;
@@ -58,16 +80,58 @@ function createGame(levels, storage, tone, lang=0) {
   const g=state.garden;
   ui.sound=g.sound;ui.panel='';
   function refresh(day=today()){
+    reconcile();
     if(!visit(g,day))return false;
     cancel();ui.page=-1;ui.panel='tree';ui.intro=true;
     save();return true;
   }
   const level=()=>puzzle(state);
   const won=()=>occupancy(state)===65535;
-  function save() {
-    state.rev++;
-    try { storage.setItem('picnic-v1-'+(state.rev%2),JSON.stringify(state)); }
-    catch { ui.note='error'; }
+  // A remote move invalidates any drag that started on the previous board.
+  function adopt(record){
+    cancel();clear();
+    const s=record.s;
+    Object.assign(g,s.garden||newGarden());
+    Object.assign(state,s,{catalog:s.catalog,auto:s.auto===true,lang:s.auto===true?lang:s.lang,garden:g,undo:s.undo});
+    ui.sound=g.sound;
+    if(ui.page>=0)ui.page=Math.floor(state.lang/14);
+    recent=-1;ui.until=0;ui.twist=-1;
+    restoreUndo(state);base=record.raw;
+  }
+  function reconcile(){
+    if(pending)return false;
+    try{
+      const record=newest();
+      if(record && record.raw!==base && record.s.rev>=(base?JSON.parse(base).rev:0)){
+        adopt(record);return true;
+      }
+    }catch{ui.note='error'}
+    return false;
+  }
+  function save(){
+    const ticket=epoch,rev=state.rev+1;
+    state.undo=!won()&&history.length?history[history.length-1].slice():undefined;
+    const raw=JSON.stringify({...state,rev});
+    state.rev=rev;
+    const commit=()=>{
+      if(ticket!==epoch)return;
+      const latest=newest();
+      if(latest && latest.raw!==base && latest.s.rev>=(base?JSON.parse(base).rev:0)){
+        // Never replay a stale board on top of another tab's progress.
+        epoch++;adopt(latest);ui.note='error';return;
+      }
+      storage.setItem('picnic-v1-'+(rev%2),raw);
+      base=raw;
+    };
+    const failed=()=>{epoch++;ui.note='error'};
+    if(storage.serialize){
+      pending++;
+      storage.serialize(commit).catch(failed).finally(()=>{
+        pending--;if(!pending){reconcile();storage.repaint()}
+      });
+    }else{
+      try{commit()}catch{failed()}
+    }
   }
   function clear() {
     Object.assign(ui,{pick:-1,turn:0,hint:-1,drag:null,note:''});
@@ -90,7 +154,7 @@ function createGame(levels, storage, tone, lang=0) {
       Math.floor((x-44)/78)+4*Math.floor((y-145)/78) : -1;
   }
   // Resolve only painted targets. Pressing a gap, heading or empty tray is inert.
-  let press=null,recent=-1,protectedUntil=0;
+  let press=null,recent=-1,protectedUntil=0,closeUntil=0;
   function target(x,y){
     const inside=(l,t,w,h)=>x>=l&&x<l+w&&y>=t&&y<t+h;
     if(ui.panel){
@@ -100,7 +164,10 @@ function createGame(levels, storage, tone, lang=0) {
         if(inside(36,186,152,80))return 'sound';
         if(inside(212,186,152,80))return 'fold';
       }else{
-        if(inside(26,330,348,58))return 'switch';
+        if(ui.panel==='tree'){
+          if(inside(26,330,214,58))return 'resume';
+          if(inside(252,330,122,58))return 'switch';
+        }else if(inside(26,330,348,58))return 'switch';
         if(ui.panel==='bolts')for(let i=0;i<6;i++)
           if(Math.hypot(x-100-i%3*100,y-152-Math.floor(i/3)*98)<41)return 'bolt'+i;
       }
@@ -114,13 +181,13 @@ function createGame(levels, storage, tone, lang=0) {
       for(let i=0;i<14 && ui.page*14+i<strings.length;i++)if(inside(15+190*(i%2),94+82*(i>>1),180,72))return 'lang'+i;
       return '';
     }
-    if(inside(315,7,78,50))return 'settings';
+    if(inside(315,7,78,50))return performance.now()<closeUntil?'':'settings';
     if(inside(7,7,85,50))return 'tree';
-    if(won())return inside(24,687,352,53)?'advance':'';
+    if(won())return inside(24,687,352,ui.tallActions?64:52)?'advance':'';
     const c=cell(x,y);
     if(c>=0)return 'cell'+c;
     for(let i=0;i<6;i++)if(state.moves[i]<0&&inside(24+120*(i%3),505+86*Math.floor(i/3),112,77))return 'tray'+i;
-    for(let i=0;i<3;i++)if(inside(24+120*i,687,112,52))return ['rotate','undo','hint'][i];
+    for(let i=0;i<3;i++)if(inside(24+120*i,687,112,ui.tallActions?64:52))return ['rotate','undo','hint'][i];
     return '';
   }
   // Hit every square of an active placement hint. Removal advice has
@@ -131,6 +198,7 @@ function createGame(levels, storage, tone, lang=0) {
     return c+16*ui.turn;
   }
   function down(x,y){
+    if(reconcile() && !ui.panel && ui.page<0 && y>=100)return;
     const key=target(x,y);
     press={key,before:{...ui},x,y};
     if(key.startsWith('tray')){
@@ -150,6 +218,7 @@ function createGame(levels, storage, tone, lang=0) {
   }
   // Commit taps on release only. Only tray drags may end on a different target.
   function up(x,y){
+    if(reconcile())return;
     if(!press)return;
     const {key}=press, c=cell(x,y);
     if(ui.drag&&c>=0){
@@ -160,7 +229,7 @@ function createGame(levels, storage, tone, lang=0) {
     const deselect=key.startsWith('tray') && press.before.pick===ui.pick;
     press=null;ui.drag=null;
     if(deselect)clear();
-    if(key==='back'){ui.panel='';ui.intro=false;return}
+    if(key==='back'||key==='resume'){ui.panel='';ui.intro=false;return key}
     if(key==='tree'||key==='settings'){ui.panel=key;return}
     if(key==='switch'){ui.panel=ui.panel==='tree'?'bolts':'tree';ui.intro=false;return}
     if(key.startsWith('bolt')){
@@ -170,7 +239,7 @@ function createGame(levels, storage, tone, lang=0) {
     }
     if(key==='fold'){ui.panel='';return 'fold'}
     const wasMenu=ui.page>=0;
-    if(key==='close')ui.page=-1;
+    if(key==='close'){ui.page=-1;closeUntil=performance.now()+350}
     if(key==='prev'||key==='next')ui.page=(ui.page+(key==='next'?1:pages-1))%pages;
     if(key==='device'){state.auto=true;state.lang=lang;ui.page=-1;save()}
     if(key.startsWith('lang')){state.auto=false;state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
@@ -202,5 +271,5 @@ function createGame(levels, storage, tone, lang=0) {
       }
     }
   }
-  return {state,ui,refresh,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
+  return {state,ui,reconcile,refresh,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
 }

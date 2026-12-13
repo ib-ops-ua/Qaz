@@ -18,3 +18,4 @@ node tests/web.js
 node tests/balance.js
 node tests/purchase_model.js
 node tests/garden.js
+node tests/regression.js

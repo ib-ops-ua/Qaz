@@ -1,19 +1,35 @@
 // Compact portrait reserves the full width for controls. Only the board shrinks.
 // These transforms are inverted on input so visual margins never select a cell.
-function panelTop(wide,compact,fold){return wide?44:fold===2?4:compact?70:158}
+function panelTop(wide,compact,fold){return wide?44:fold>=2?4:compact?70:158}
 function layout(w,h,dpr=1,low=false,fold=0) {
-  const wide=fold===1 || (!fold && w/h>=1.18);
+  // Derive a hinge axis on every resize, keeping the manual preference intact.
+  const wide=fold?w>=h:w/h>=1.18;
+  const mode=!fold?0:wide?1:h/w<1.64?3:2;
   const compact=!fold && !wide && h/w<1.64;
-  const width=wide?800:400, height=wide?500:fold===2?1040:compact?560:760;
+  const width=wide?800:400, height=wide?500:mode===2?1040:mode===3?720:compact?560:760;
   const scale=Math.min(w/width,h/height);
   const density=Math.min(low?1:2,Math.max(.5,scale*dpr));
-  return {wide,compact,width,height,scale,density};
+  return {mode,wide,compact,width,height,scale,density};
 }
 function logical(x,y,wide,menu,fold=0,compact=false) {
   const miss=[-1,-1];
+  if(fold===3){
+    if(menu){
+      if(y<70)return [x,y];
+      if(y>=620)return [x,y+50];
+      for(let row=0;row<7;row++){
+        const mid=row<4?104+68*row:410+78*(row-4);
+        if(Math.abs(y-mid)<30)return [x,130+82*row];
+      }
+      return miss;
+    }
+    if(y>=422)return [x,y+80];
+    if(y>=348)return miss;
+    if(y>=110)return [200+(x-200)/.61,110+(y-110)/.61];
+  }
   if(compact) {
     if(menu)y*=760/560;
-    else if(y>=480)y+=200;
+    else if(y>=480)y=687+(y-480)*52/72;
     else if(y>=344)y=502+(y-344)/.78;
     else if(y>=110){x=200+(x-200)/.61;y=110+(y-110)/.61}
   }

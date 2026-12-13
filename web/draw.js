@@ -90,27 +90,28 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }else dot(0,0,10,ink);
     ctx.restore();
   }
+  const stacked=fold===3,gap=stacked?80:0;
   const motion=Math.max(0,Math.min(1,(u.until-time)/u.duration||0));
   if(fold===2)box(0,0,400,1040,0,"#bde6d8");
   if(wide)box(0,0,800,500,0,'#bde6d8');
   ctx.direction=t.rtl?'rtl':'ltr';
   if(u.page>=0) {
     ctx.save();if(compact)ctx.scale(1,560/760);
-    box(0,0,400,760,0,'#bde6d8');
+    box(0,0,400,stacked?720:760,0,'#bde6d8');
     const ax=wide?420:12;
     box(ax,8,294,48,15,s.auto?'#ffce60':ink);
     text(t.device+' · '+strings[game.device()].lang,ax+147,32,17,s.auto?ink:milk,278);
     text('×',wide?754:360,45,32);
     for(let i=0;i<14 && u.page*14+i<strings.length;i++) {
-      const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):130+82*(i>>1)+(fold===2 && i>=8?160:0);
-      box(x-90,y-36,180,72,15,!s.auto&&n===s.lang?'#ffce60':milk);
+      const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):stacked?(i<8?104+68*(i>>1):410+78*((i-8)>>1)):130+82*(i>>1)+(fold===2 && i>=8?160:0);
+      box(x-90,y-(stacked?30:36),180,stacked?60:72,15,!s.auto&&n===s.lang?'#ffce60':milk);
       ctx.direction=entry.rtl?'rtl':'ltr';
       text(entry.name,x,y-9,17,ink,166);
       ctx.direction='ltr';text(entry.id,x,y+16,13);
     }
-    ctx.save();if(wide)ctx.translate(200,-254);else if(fold===2)ctx.translate(0,160);
+    ctx.save();if(wide)ctx.translate(200,-254);else if(stacked)ctx.translate(0,-50);else if(fold===2)ctx.translate(0,160);
     key(16,683,110,54,ink);key(274,683,110,54,ink);
-    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),200,710,20);
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),wide?415:200,710,20);
     ctx.restore();ctx.restore();return;
   }
   function progress(x,y){
@@ -121,7 +122,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     box(x-132,y+7,202*step/20,12,6,'#008377');
     ctx.save();ctx.direction='ltr';text(step+' / 20',x+106,y+13,14);ctx.restore();
   }
-  const width=wide?800:400,height=wide?500:compact?560:fold===2?1040:760;
+  const width=wide?800:400,height=wide?500:compact?560:stacked?720:fold===2?1040:760;
   box(0,0,width,height,0,'#bde6d8');
   skin(0,0,400,460,0,0,width,height);
   // The modal fits a single hinge pane. All day counts and puzzle numbers are LTR.
@@ -129,7 +130,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   if(u.panel){
     box(0,0,width,height,0,'#10394188');
     ctx.save();ctx.translate(0,panelTop(wide,compact,fold));
-    box(9,10,382,399,30,'#125257');box(9,3,382,399,30,'#fff5dc');
+    box(9,10,382,399+gap,30,'#125257');box(9,3,382,399+gap,30,'#fff5dc');
     const settings=u.panel==='settings',tree=u.panel==='tree';
     text(settings?t.name:t.daily,171,35,22,ink,298);
     key(332,9,53,46,ink);text('×',359,32,29,milk);
@@ -138,13 +139,13 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
       key(36,90,328,72,ink);text(t.device,200,110,18,milk,300);text(t.name,200,141,20,milk,300);
       key(36,186,152,80,g.sound?'#ffce60':ink);text(g.sound?'♫  ✓':'♫  ×',112,225,28,g.sound?ink:milk);
       key(212,186,152,80,ink);box(265,206,46,36,6,milk);box(269,210,38,28,3,ink);
-      if(fold!==2)box(286,210,4,28,1,milk);else box(269,222,38,4,1,milk);
+      if(fold<2)box(286,210,4,28,1,milk);else box(269,222,38,4,1,milk);
       text('↻',331,224,22,milk);text('★ '+g.stars,200,297,22);
       for(let j=0;j<6;j++){
         const x=65+j*54,goal=50*(j+1);
-        dot(x,351,25,'#ffe0a0');
-        if(g.stars>=goal&&sheets[2])ctx.drawImage(sheets[2],j%4*180,Math.floor(j/4)*180,180,180,x-22,329,44,44);
-        else text(String(goal),x,351,15);
+        dot(x,351+gap,25,'#ffe0a0');
+        if(g.stars>=goal&&sheets[2])ctx.drawImage(sheets[2],j%4*180,Math.floor(j/4)*180,180,180,x-22,329+gap,44,44);
+        else text(String(goal),x,351+gap,15);
       }
     }else{
       box(25,68,350,244,24,'#b6e8e5');
@@ -201,7 +202,9 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
         box(34,76,103,32,16,ink);text(age+' / 99',85,92,17,milk);
         text('★ '+g.stars,90,286,20,ink,115);text('+'+(10+5*((g.visits-1)%7)),200,294,17);
         text('♛ '+g.best,308,286,18);if(g.trees)text('× '+g.trees,79,188,16);
-        key(26,330,348,58,'#ffce60');text(g.bolts===6?'✓  6 / 6    ★ 15':'⚙   1 → 6     +15 ★',200,359,22);
+        key(26,330+gap,214,58,'#ffce60');text('▶',49,359+gap,19);
+        text(t.level+' '+s.stage,146,359+gap,21,ink,166);
+        key(252,330+gap,122,58,ink);text(g.bolts===6?'✓ 6/6':'⚙ +15 ★',313,359+gap,18,milk,110);
       }else{
         box(46,104,308,191,28,'#944629');box(46,97,308,191,28,'#dd7441');
         box(53,103,294,176,24,'#faab5b');
@@ -220,7 +223,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
           text(String(n),0,-3,28);ctx.restore();
         });
         text(g.bolts===6?'✓ +15 ★':'1 → 6',200,82,20);
-        key(26,330,348,58,ink);text('♣   '+g.growth+' / 99     ★ '+g.stars,200,359,21,milk,315);
+        key(26,330+gap,348,58,ink);text('♣   '+g.growth+' / 99     ★ '+g.stars,200,359+gap,21,milk,315);
       }
     }
     ctx.restore();return;
@@ -233,7 +236,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   text(t.title[level.theme],202,41,24,ink,192);
   prompt(u.hint>=0 && u.pick>=0 && !u.note?t.hint+'  ↓':done?(s.stage===480?t.done:t.win):t[u.note || (s.stage<3?'pack':level.items.some(a=>a[2]===-1)?'mixed':'sort')],u.note?'#93291b':ink);
   function boardTransform(){
-    if(compact){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
+    if(compact||stacked){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
   }
   ctx.save();boardTransform();
   if(!level.theme && sheets[4]){
@@ -286,7 +289,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   for(let i=0;i<6;i++) {
     ctx.save();
 
-    if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
+    if(wide)ctx.translate(400,-380);else if(stacked)ctx.translate(0,-80);else if(fold===2)ctx.translate(0,160);
     const x=80+(t.rtl?2-i%3:i%3)*120,y=compact?377+Math.floor(i/3)*67:545+Math.floor(i/3)*86,a=level.items[i],m=s.moves[i];
     const half=compact?30:39;
     if(i===u.pick){
@@ -304,7 +307,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }
     ctx.restore();
   }
-  if(!compact && !wide && !done){
+  if(!compact && !stacked && !wide && !done){
     ctx.save();ctx.direction='ltr';
     box(170,479,60,23,11,milk);text((6-s.moves.filter(m=>m<0).length)+' / 6',200,491,14);ctx.restore();
   }
@@ -330,16 +333,17 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }
     ctx.restore();
   }
-  ctx.save();if(wide)ctx.translate(400,-380);else if(fold===2)ctx.translate(0,160);
+  ctx.save();if(wide)ctx.translate(400,-380);else if(stacked)ctx.translate(0,-80);else if(fold===2)ctx.translate(0,160);
+  const buttonY=compact?680:687,buttonH=compact?72:u.tallActions?64:52;
   if(compact)ctx.translate(0,-200);
   if(done) {
     progress(200,compact?608:586);
-    key(24,687,352,53,ink);text(s.stage===480?t.again:t.next,200,714,21,milk);
+    key(24,buttonY,352,buttonH,ink);text(s.stage===480?t.again:t.next,200,714,21,milk);
     if(motion)for(let n=0;n<38;n++)box(n*73%396,(n*163+(1-motion)*350)%675,7,9,3,colors[n%6]);
   } else {
     [t.rotate,t.undo,t.hint].forEach((str,i)=>{
       const col=t.rtl?2-i:i;
-      key(24+col*120,687,112,52,i===2?'#ffce60':ink);
+      key(24+col*120,buttonY,112,buttonH,i===2?'#ffce60':ink);
       if(i===2 && sheets[0])stamp(32,80+120*col,scale<.67?713:700,scale<.67?44:30);
       else text(['↻','↶','✦'][i],80+120*col,scale<.67?713:701,scale<.67?32:20,i===2?ink:milk);
       if(scale>=.67)text(str,80+120*col,725,17,i===2?ink:milk,103);

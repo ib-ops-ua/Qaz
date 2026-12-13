@@ -22,7 +22,8 @@ function tap(x,y,endX=x,endY=y) {
 assert.equal(game.ui.note,'');
 assert.equal(game.ui.panel,'tree');
 assert.equal(game.state.garden.stars,10);
-tap(359,190);
+tap(100,517);tap(100,517);
+assert.equal(game.ui.panel,'');assert.equal(game.ui.pick,-1);
 shot('start');
 // Page through the entire selector and reconstruct the client after each choice.
 for(let n=0;n<74;n++) {
@@ -82,7 +83,7 @@ for(const [w,h] of [[240,320],[320,568],[360,800],[390,844],[430,932],[768,1024]
 console.log('PASS 40 sizing cases, rotate during play and side tray input');
 // Force each hinge axis even when the OS does not expose posture information.
 tap(360,35);tap(288,383);
-assert.equal(surface.width,800); // 400px container fits half scale at 2x DPR.
+assert.equal(surface.width,Math.round(400*760/1040*2)); // Portrait stays on two stacked panes.
 Object.assign(env.document.body,{clientWidth:800,clientHeight:500});
 callbacks.resize();tap(360,35);tap(288,269);
 Object.assign(env.document.body,{clientWidth:400,clientHeight:1040});
