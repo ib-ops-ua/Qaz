@@ -11,3 +11,5 @@
 * src/hints.gd and web/hints.js — solve the current position and minimize removals.
 * src/language.gd and web/layout.js — first-launch locale matching with a fallback to en-US.
 * tests/hints.gd, tests/audit_input.gd and tests/web.js — regression coverage. Run bash tools/check.sh.
+
+tools/miniatures.py creates art/miniatures.webp (6 columns, 160 px per cell, IDs 0–14 picnic, 15–29 workshop, then decoration). tools/skin.js creates art/skin.webp (two 600 px columns with backdrop, case and four cells). Both clients select a region from these textures at draw time.

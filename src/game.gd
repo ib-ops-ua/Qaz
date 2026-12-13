@@ -9,8 +9,8 @@ const Board = preload("res://src/board.gd")
 const Generator = preload("res://src/generator.gd")
 const Saves = preload("res://src/saves.gd")
 const COPY = preload("res://strings.json")
-const INK = Color("243650")
-const COLORS = ["ff9966","8cbbff","ffd25e","5fd4b9","ff8c9c","bca2ff"]
+const INK = Color("183e46")
+const COLORS = ["ffa566","8bd1f4","abb0fa","f8cc54","76d8af","fe918b"]
 const ORIGIN = Vector2(40,114)
 const CELL = 80
 var store_game = Saves.new()
@@ -54,7 +54,32 @@ func resize_board():
 	position = view.offset
 	cancel_press()
 
+# Clean CLI checkouts have raw images. Exported projects use the imported textures.
+var miniatures: Texture2D
+var skin: Texture2D
+
+func atlas(path: String) -> Texture2D:
+	if OS.has_feature("editor") and FileAccess.file_exists(path):
+		return ImageTexture.create_from_image(Image.load_from_file(path))
+	return load(path)
+
+func stamp(id: int, center: Vector2, diameter: float):
+	var size := Vector2.ONE*diameter
+	draw_texture_rect_region(miniatures,Rect2(center-size/2,size),Rect2(id%6*160,id/6*160,160,160))
+
+func panel(source: Rect2, target: Rect2):
+	source.position.x += 400*level.theme
+	draw_texture_rect_region(skin,target,Rect2(source.position*1.5,source.size*1.5))
+
+func button(rect: Rect2, gold := false):
+	box(Rect2(rect.position+Vector2(0,5),rect.size),Color("a8532b" if gold else "112943"),16)
+	box(rect,Color("ffce60") if gold else INK,16)
+	box(rect.grow(-2),Color("ffdc7a" if gold else "216077"),14)
+	box(Rect2(rect.position+Vector2(9,3),Vector2(rect.size.x-18,2)),Color("ffffff60"),1)
+
 func _ready():
+	miniatures = atlas("res://art/miniatures.webp")
+	skin = atlas("res://art/skin.webp")
 	get_viewport().size_changed.connect(resize_board)
 	resize_board()
 	Engine.max_fps = 30 if OS.get_processor_count()<=4 else 60
@@ -364,41 +389,25 @@ func label(value: String, x: float, y: float, size: int, color := INK, limit := 
 func anchor_pos(cell: int) -> Vector2:
 	return origin()+Vector2(cell%4,(cell%16)/4)*cell_size()
 
-func piece(i: int, pos: Vector2, turn: bool, scale_px: float):
+func piece(i: int, pos: Vector2, turn: bool, scale_px: float, on_board := false):
 	var item = level.items[i]
 	var size := Vector2(item[int(turn)],item[1-int(turn)])*scale_px
 	var rect := Rect2(pos-size/2,size).grow(-2)
 	var color := Color(COLORS[i])
-	box(rect,color.darkened(0.3))
-	rect.size.y -= 4
+	box(Rect2(rect.position+Vector2(0,2),rect.size),color.darkened(0.36))
 	box(rect,color)
-	var center := rect.get_center()
-	var radius := minf(22,scale_px*0.38)
-	draw_circle(center,radius,Color("fff5dc"))
-	var design: int = item[3]
-	var stamp := Color(["e34c41","ff961f","d95683","8ec246","8b63cf"][design%5])
-	if level.theme==0:
-		if design<5:
-			for side in [-1,1]:
-				draw_circle(center+Vector2(side*0.2,0.1)*radius,radius*0.47,stamp)
-			draw_line(center+Vector2.UP*radius*0.28,center+Vector2(0.4,-0.7)*radius,Color("398854"),3)
-		elif design<10:
-			draw_circle(center,radius*0.76,stamp)
-			for n in 8:
-				draw_line(center,center+Vector2.RIGHT.rotated(n*TAU/8)*radius*0.7,Color.WHITE,1)
-		else:
-			for offset in [Vector2(-0.3,0),Vector2(0.3,0),Vector2(0,-0.35),Vector2(0,0.35)]:
-				draw_circle(center+offset*radius,radius*0.3,stamp)
-	else:
-		# Geometric workshop stamps vary by sides and inset.
-		var points := PackedVector2Array()
-		var sides := 3+design%5
-		for n in sides:
-			points.append(center+Vector2.UP.rotated(n*TAU/sides)*radius*0.78)
-		draw_colored_polygon(points,stamp)
-		draw_circle(center,radius*(0.12+0.15*(design/5)),INK)
+	box(rect.grow(-1).grow_side(SIDE_BOTTOM,-3),Color("ffffff4a"))
+	for k in range(1,item[int(turn)]):
+		var x := rect.position.x+k*scale_px-2
+		draw_line(Vector2(x,rect.position.y+3),Vector2(x,rect.end.y-3),Color("70402f44"),1.5)
+	for k in range(1,item[1-int(turn)]):
+		var y := rect.position.y+k*scale_px-2
+		draw_line(Vector2(rect.position.x+3,y),Vector2(rect.end.x-3,y),Color("70402f44"),1.5)
+	var d := minf(minf(rect.size.x,rect.size.y)+6,scale_px*1.48)
+	box(Rect2(pos+Vector2(-0.35,0.21)*d,Vector2(0.7,0.2)*d),Color("51224133"))
+	stamp(item[3]+15*level.theme,pos-Vector2(0,2),d)
 	if item[2]>=0:
-		var tag := rect.position+Vector2(14,14) if scale_px>=50 else pos+Vector2(-39,-15 if compact else -22)
+		var tag := rect.position+Vector2(14,14) if on_board else pos+Vector2(-39,-15 if compact else -22)
 		draw_circle(tag,14,INK)
 		label(["▲","■"][item[2]],tag.x,tag.y+6,16,Color.WHITE)
 
@@ -444,12 +453,17 @@ func draw_menu(t: Dictionary):
 func _draw():
 	var t = COPY.data[language]
 	var height := 1040 if fold==2 else (560 if compact else 760)
-	draw_rect(Rect2(Vector2.ZERO,Vector2(800,500) if wide else Vector2(400,height)),
-		Color("b7e2d7") if level.theme==0 else Color("c1d7eb"))
+	var bounds := Rect2(Vector2.ZERO,Vector2(800,500) if wide else Vector2(400,height))
+	panel(Rect2(0,0,400,460),bounds)
 	if page>=0:
 		draw_menu(t)
 		return
-	label(t.title[level.theme],190,40,25,INK,163)
+	for x in [5,395]:
+		stamp(21 if level.theme else 30,Vector2(x,174),50)
+		stamp(22 if level.theme else 31,Vector2(x,216),44)
+		stamp(20 if level.theme else 30,Vector2(x,417),40)
+	box(Rect2(8,5,262,52),Color("fffdf2be"),22)
+	label(t.title[level.theme],139,49,24,INK,247)
 	box(FOLD_BUTTON,Color.WHITE)
 	box(Rect2(288,21,29,23),INK,4)
 	box(Rect2(291,24,23,17),Color.WHITE,2)
@@ -457,16 +471,18 @@ func _draw():
 		draw_line(Vector2(302,23),Vector2(302,42),INK,2)
 	elif fold==2:
 		draw_line(Vector2(290,32),Vector2(315,32),INK,2)
-	label(t.level+" "+str(level.stage),55,39,16,INK,100)
-	box(LANGUAGE_BUTTON,INK)
+	label(t.level+" "+str(level.stage),139,23,15,INK,235)
+	button(LANGUAGE_BUTTON)
 	label(t.lang,362,39,17,Color.WHITE,55)
 	var prompt = t.win if won() else (t.pack if level.stage<3 else t.sort)
 	instruction(t[message] if message else prompt,Color("922b1c") if message else INK)
 	var side := cell_size()
 	var board := Rect2(origin(),Vector2.ONE*side*4)
-	box(board.grow(12),Color("9b5b35"),19)
-	box(board.grow(9),Color("ffce84"),18)
-	box(board.grow(4),Color("684338"),15)
+	# The inner grid in the baked case starts at (40,35) in a 400-unit square.
+	# Compress only the lid so two-line instructions clear the latches.
+	var left := board.position.x-side/2.0
+	panel(Rect2(0,460,400,35),Rect2(left,board.position.y-16,side*5,16))
+	panel(Rect2(0,495,400,365),Rect2(left,board.position.y,side*5,365*side/80.0))
 	var hover := cell_at(pointer) if dragging else -1
 	var mask := 0
 	var valid := true
@@ -479,36 +495,52 @@ func _draw():
 		mask = level.tables[selected][suggestion]
 	for c in 16:
 		var p := anchor_pos(c)
-		var color := Color("ffe3ab") if c<8 or level.stage<3 else Color("b8e5eb")
+		var tile := 0 if c<8 or level.stage<3 else 1
 		if mask & (1<<c):
-			color = Color("9beb89") if valid else Color("ff9180")
-		box(Rect2(p,Vector2.ONE*side).grow(-2),color)
+			tile = 2 if valid else 3
+		panel(Rect2(tile*100,860,100,100),Rect2(p,Vector2.ONE*side).grow(-1.5))
+		if level.stage<3:
+			draw_circle(p+Vector2.ONE*side/2,3,Color("52344a35"))
 		if level.stage>=3:
 			label("▲" if c<8 else "■",p.x+side/2,p.y+side/2+7,21)
 	for i in 6:
 		var tray := tray_box(i)
 		var p := tray.get_center()
-		box(tray,INK if i==selected else Color("fff6df"))
+		box(Rect2(tray.position+Vector2(0,4),tray.size),Color("15426466"),17)
+		box(tray,INK if i==selected else Color("fffaf0" if moves[i]<0 else "ffffff77"),17)
+		if i==selected:
+			box(tray.grow(-3),Color("fff49f"),15)
 		var item = level.items[i]
 		if moves[i]<0:
-			var unit := minf(36,(tray.size.y-6)/maxi(item[0],item[1]))
-			piece(i,p,i==selected and turned,unit)
+			var rotation := int(i==selected and turned)
+			var unit := minf(54,minf(103.0/item[rotation],(tray.size.y-7)/item[1-rotation]))
+			piece(i,p,rotation==1,unit)
 		else:
+			stamp(33,p,43)
 			var turn: int = moves[i]/16
 			var anchor := anchor_pos(moves[i])
-			piece(i,anchor+Vector2(item[turn],item[1-turn])*side/2,turn==1,side)
+			piece(i,anchor+Vector2(item[turn],item[1-turn])*side/2,turn==1,side,true)
 			if conflict==i:
 				label("×",anchor.x+side-15,anchor.y+24,25,Color("921a14"))
 	if wide:
 		label(t.remove,600,75,16)
+		for i in 6:
+			draw_circle(Vector2(540+i*24,405),6,INK if moves[i]>=0 else Color("ffffffaa"))
 	for i in (1 if won() else 3):
 		var rect := action_box(i)
 		var p := rect.get_center()
-		box(rect,INK)
-		var icons := scale.x<0.67 and not won()
-		var caption = t.next if won() else [t.rotate,t.undo,t.hint][i]
-		label(["↻","↶","✦"][i] if icons else caption,p.x,p.y+(10 if icons else 6),
-			30 if icons else 17,Color.WHITE,rect.size.x-8)
+		button(rect,i==2)
+		if won():
+			label(t.next,p.x,p.y+7,21,Color.WHITE,rect.size.x-8)
+			continue
+		var icons := scale.x<0.67
+		var y := p.y if icons else p.y-11
+		if i==2:
+			stamp(32,Vector2(p.x,y),44 if icons else 30)
+		else:
+			label(["↻","↶"][i],p.x,y+(10 if icons else 7),30 if icons else 22,Color.WHITE)
+		if not icons:
+			label([t.rotate,t.undo,t.hint][i],p.x,p.y+19,17,INK if i==2 else Color.WHITE,rect.size.x-8)
 	if pop>0:
 		draw_arc(board.get_center(),12+(0.22-pop)*120,0,TAU,32,Color(1,1,1,pop*3),3)
 	if dragging and selected>=0:

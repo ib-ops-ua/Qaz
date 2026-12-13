@@ -10,6 +10,9 @@ const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get widt
   addEventListener:(k,v)=>callbacks[k]=v};
 const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
   window:{devicePixelRatio:2,addEventListener:(k,v)=>callbacks[k]=v},cancelAnimationFrame(){},performance,matchMedia:()=>({matches:true})};
+async function run(){
+if(canvas)env.window.sheets=await Promise.all(['miniatures','skin'].map(id=>
+  require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const game=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+';game',env);
 function shot(name){if(canvas)fs.writeFileSync('screenshots/'+name+'.png',canvas.toBuffer('image/png'));}
 function tap(x,y,endX=x,endY=y) {
@@ -126,3 +129,5 @@ Object.assign(env.document.body,{clientWidth:400,clientHeight:560});
 callbacks.resize();tap(80,377,129,155);assert.equal(game.state.moves[0],0);
 tap(200,512);assert.equal(game.state.moves[0],-1);
 console.log('PASS compact and RTL gesture targets');
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

@@ -13,6 +13,9 @@ let clock=0;
 const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>'0'}),document:{body,querySelector:()=>surface},
  localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},window:{devicePixelRatio:1,addEventListener:(k,v)=>callbacks[k]=v},
  cancelAnimationFrame(){},performance:{now:()=>clock},matchMedia:()=>({matches:true})};
+async function run(){
+if(canvas)env.window.sheets=await Promise.all(['miniatures','skin'].map(id=>
+  require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const {game,paint,strings}=vm.runInNewContext(src+';({game,paint,strings})',env);
 const {state:s,ui:u}=game;
 const log=[];
@@ -76,3 +79,5 @@ for(let n=1;n<=240;n++){
 fs.writeFileSync(out+'repeats.json',JSON.stringify(totals,null,2));
 console.log(totals);
 if(Object.values(totals).some(Boolean))throw Error('Accidental action detected');
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

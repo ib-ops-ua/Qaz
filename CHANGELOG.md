@@ -6,3 +6,6 @@ Restore exact item descriptors and witness after a search timeout. Migrate v1 af
 
 # 0.1.2
 Current-position hints, reversible press handling, explicit rotation, compact layouts, locale detection, distinct language badges, wrapped prompts and mirrored RTL trays and toolbars. Android version code 2. No save schema change.
+
+# 0.1.3
+30 Blender miniatures, separate picnic and workshop cases, bevelled controls, selection border, progress stars and undistorted compact tray. Android version code 3. Same save schema and gameplay.

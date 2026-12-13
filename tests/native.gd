@@ -19,6 +19,8 @@ func run():
 	var game = Game.new()
 	game.store_game.prefix = "user://ui-check-"
 	root.add_child(game)
+	assert(game.miniatures.get_size()==Vector2(960,960))
+	assert(game.skin.get_size()==Vector2(1200,1440))
 	game.begin(1)
 	game.language = 0
 	for size in [Vector2(240,320),Vector2(320,568),Vector2(360,800),Vector2(390,844),

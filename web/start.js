@@ -1,5 +1,12 @@
 // Browser-only input/audio adapter. Ignore secondary fingers and cancelled drags.
 const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+// Decode once, including offline file:// launches. Headless tests inject decoded sheets.
+const sheets=window.sheets||[];
+if(window.Image)atlasURLs.forEach((url,i)=>{
+  const image=new window.Image();
+  image.onload=()=>{sheets[i]=image;if(view)paint()};
+  image.src=url;
+});
 let view,fold=0;
 let audio,active=null;
 function tone(hz) {

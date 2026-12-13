@@ -21,3 +21,6 @@ Local regression run on Godot 4.7.2 and Node. Baseline tests passed again. Both 
 Four controlled actions repeated across 240 stages no longer triggered the unintended effects in the audit. The second tap, cancelled removal swipe, press below Undo and off-button advance each changed the wrong state 0 times. No claim about real-world error rates. See reports/0.1.2 for the new logs and reports/audit for the 0.1.1 baseline.
 
 Captured 95 Canvas frames. Measured labels before Canvas width limiting in 70 locales at stages 1, 3 and 4. All 210 screens fit the configured bounds after wrapping and font sizing in the local environment. Check on actual devices before release.
+
+## 0.1.3 • 13 December 2026
+Local tools/check.sh passed including 10,000 seeds, 240 playable levels per client, both atlas dimensions in Godot, 70 locale choices and 40 sizing cases. tests/web.js --frames and tests/audit_canvas.js ran with decoded sheets. 95 Canvas frames including compact, book, flip and RTL. Zero unexpected actions in each of four 240-seed input trials. Inspected representative screenshots. Screenshots represent HTML Canvas, not native Android. No retention, GPU or physical foldable measurements. Check tiny three-cell items and hinge clearance on device next.

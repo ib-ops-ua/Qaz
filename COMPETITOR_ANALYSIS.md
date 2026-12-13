@@ -34,3 +34,18 @@
 | Block Blast Lite | [Block Blast Lite - Apps on Google Play](https://play.google.com/store/apps/details?id=com.blockblast.lite) | Пам’ять на слабкому телефоні |
 
 Наступний зріз — запис перших 10 секунд і 5 хвилин кожної підтвердженої гри. Зібрати окремо оцінки інтерфейсу, затримку вводу, типи нагород, рекламні паузи та повторювані скарги з датами і версіями. Не приписувати зміни утримання конкретній механіці без контрольної групи.
+
+## 0.1.3 • Мініатюри на сітці
+
+Вибірка від 13.12.2026. Чарти змінюються. Місце гри в чарті не доводить вплив оформлення на утримання.
+
+| Джерела | Спостереження і рішення для Perfect Order |
+|---|---|
+| [Pack Master](https://www.niusnews.com/%3DP26ccd60) | Валіза відразу показує мету. У нас рамка з двома засувками об’єднує 16 клітинок в один контейнер. |
+| [Goods Sort](https://www.51wma.com/en/games/120865), [Goods Puzzle](https://play.google.com/store/apps/details?id=sorting.games.goods.sort.triple.match3d.puzzle.stuff) | Знайомі предмети легко впізнати. Залишили шість окремих місць на таці, щоб предмети не закривали один одного. |
+| [Royal Match](https://apptipper.com/royal-match-tips-tricks-and-cheats/) | У кольорових фішок видно краї. Виділили вибір темною рамкою й світлою підкладкою. |
+| [Block Blast](https://play.google.com/store/apps/details?id=com.block.juggle) і чарти iPhone [США](https://apps.apple.com/us/iphone/charts/6014?chart=top-free), [Японія](https://apps.apple.com/jp/iphone/charts/7012?chart=top-free), [Бразилія](https://apps.apple.com/br/iphone/charts/7012?chart=top-free), [Індія](https://apps.apple.com/in/iphone/charts/7012?chart=top-free) | Для блокових головоломок важлива геометрія. Промалювали поділ довгих фігур на клітинки в обох версіях. |
+| A Little to the Left — [опис огляду DayOne](https://www.youtube.com/watch?v=PKb0CVcXgLY), [The Guardian](https://www.theguardian.com/games/2022/nov/07/a-little-to-the-left-review-a-supremely-rewarding-ode-to-neatness) | Зрозуміле місце побутового предмета важливіше за приховане правило. Зберегли знаки зон та підказку без додаткової панелі. Відео не відтворювалося. |
+| [InventoryTetris-Unity](https://github.com/DavidSouzaLD/InventoryTetris-Unity), [TetrisInventorySystem](https://github.com/SinlessDevil/TetrisInventorySystem) | Переглянули README із прикладами сітки, розміру й повороту. У першому перевірено MIT. Код і ресурси обох проєктів не запозичували. |
+
+Наступна перевірка з гравцями — чи можуть вони передбачити розмір фігури до першого дотику. Порівняти час до першого вдалого ходу й помилкові розміщення на старій і новій версіях.
