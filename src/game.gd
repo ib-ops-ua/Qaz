@@ -18,6 +18,7 @@ var level: Dictionary
 var moves := []
 var history := []
 var language := 0
+var follow_device := true
 var page := -1
 var selected := -1
 var turned := false
@@ -101,7 +102,8 @@ func _ready():
 	else:
 		level = saved.level
 		moves = saved.moves
-		language = saved.language
+		follow_device = saved.language == -1
+		language = Language.choose(OS.get_locale(),COPY.data) if follow_device else saved.language
 	queue_redraw()
 
 ## Stage number doubles as seed. Never carry undo history across levels.
@@ -135,7 +137,7 @@ func chime():
 	sound.play()
 
 func persist():
-	if not store_game.write(level,language,moves):
+	if not store_game.write(level,-1 if follow_device else language,moves):
 		message = "error"
 	queue_redraw()
 
@@ -245,12 +247,17 @@ func nav_box(right: bool) -> Rect2:
 	var y := 457 if wide else (870 if fold==2 else (512 if compact else 710))
 	return Rect2(x-55,y-27,110,54)
 
+func device_box() -> Rect2:
+	return Rect2(420 if wide else 12,8,294,48)
+
 func close_box() -> Rect2:
 	return Rect2(730 if wide else 336,12,48,48)
 
 ## Hit-testing and rendering share geometry, including both hinge layouts.
 func target(pos: Vector2) -> String:
 	if page>=0:
+		if device_box().has_point(pos):
+			return "device"
 		if close_box().has_point(pos):
 			return "close"
 		for right in [false,true]:
@@ -289,7 +296,21 @@ func cancel_press():
 	saved_pick.clear()
 	queue_redraw()
 
+## Re-read on resume as settings may change while the game is backgrounded.
+func sync_language(tag: String):
+	if not follow_device:
+		return
+	var updated := Language.choose(tag,COPY.data)
+	if language!=updated:
+		cancel_press()
+		language = updated
+		if page>=0:
+			page = language/14
+		queue_redraw()
+
 func _notification(what):
+	if is_node_ready() and what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		sync_language(OS.get_locale())
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		cancel_press()
 
@@ -353,7 +374,13 @@ func activate(key: String, cell: int):
 	elif key=="next" or key=="prev":
 		var pages := ceili(COPY.data.size()/14.0)
 		page = posmod(page+(1 if key=="next" else -1),pages)
+	elif key=="device":
+		follow_device = true
+		sync_language(OS.get_locale())
+		page = -1
+		persist()
 	elif key.begins_with("lang"):
+		follow_device = false
 		language = page*14+int(key.substr(4))
 		page = -1
 		persist()
@@ -492,7 +519,9 @@ func instruction(value: String, color: Color):
 	label(lines[1],200,92,size,color)
 
 func draw_menu(t: Dictionary):
-	label(t.name,200 if wide else 180,46,23,INK,280)
+	var auto_rect := device_box()
+	box(auto_rect,Color("ffce60") if follow_device else INK)
+	label(t.device+" · "+COPY.data[Language.choose(OS.get_locale(),COPY.data)].lang,auto_rect.get_center().x,38,17,INK if follow_device else Color.WHITE,278)
 	box(close_box(),INK)
 	label("×",close_box().get_center().x,46,29,Color.WHITE)
 	for i in mini(14,COPY.data.size()-page*14):
@@ -500,7 +529,7 @@ func draw_menu(t: Dictionary):
 		var entry = COPY.data[n]
 		var rect := menu_box(i)
 		var p := rect.get_center()
-		box(rect,Color("ffce60") if n==language else Color.WHITE)
+		box(rect,Color("ffce60") if n==language and not follow_device else Color.WHITE)
 		label(entry.name,p.x,p.y-3,17,INK,166)
 		label(entry.id,p.x,p.y+18,14)
 	for right in [false,true]:
@@ -533,6 +562,8 @@ func _draw():
 	button(LANGUAGE_BUTTON)
 	label(t.lang,362,39,17,Color.WHITE,55)
 	var prompt = t.win if won() else (t.pack if level.stage<3 else t.sort)
+	if not won() and level.stage>=3 and level.items.any(func(a): return a[2]==-1):
+		prompt = t.mixed
 	if suggestion>=0 and selected>=0:
 		prompt = t.hint+"  ↓"
 	instruction(t[message] if message else prompt,Color("922b1c") if message else INK)

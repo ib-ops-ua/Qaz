@@ -10,7 +10,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   function dot(x,y,r,c) {ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
   function text(str,x,y,size,c=ink,max=390) {
     ctx.fillStyle=c;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Gujarati","Noto Sans Gurmukhi","Noto Sans Telugu","Noto Sans Georgian","Noto Sans Armenian",Arial,sans-serif';if((y===725 || y===43) && ctx.measureText(str).width>max) {
+    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Gujarati","Noto Sans Gurmukhi","Noto Sans Telugu","Noto Sans Georgian","Noto Sans Armenian",Arial,sans-serif';if(size>14 && ctx.measureText(str).width>max) {
       const fitted=Math.max(14,Math.floor(size*max/ctx.measureText(str).width));
       ctx.font=ctx.font.replace(size+'px',fitted+'px');
     }
@@ -63,7 +63,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
         const tagY=cy-(compact?16:24);
         if(a[2]<0){
           box(cx-55,tagY-10,30,20,8,ink);
-          text('▲■',cx-40,tagY,12,milk);
+          text('\u200e▲■\u200e',cx-40,tagY,12,milk);
         }else{
           dot(cx-43,tagY,12,ink);
           text(a[2]?'■':'▲',cx-43,tagY,14,milk);
@@ -96,17 +96,20 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   if(u.page>=0) {
     ctx.save();if(compact)ctx.scale(1,560/760);
     box(0,0,400,760,0,'#bde6d8');
-    text(t.name,wide?200:180,45,25,ink,280);text('×',wide?754:360,45,32);
+    const ax=wide?420:12;
+    box(ax,8,294,48,15,s.auto?'#ffce60':ink);
+    text(t.device+' · '+strings[game.device()].lang,ax+147,32,17,s.auto?ink:milk,278);
+    text('×',wide?754:360,45,32);
     for(let i=0;i<14 && u.page*14+i<strings.length;i++) {
       const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):130+82*(i>>1)+(fold===2 && i>=8?160:0);
-      box(x-90,y-36,180,72,15,n===s.lang?'#ffce60':milk);
+      box(x-90,y-36,180,72,15,!s.auto&&n===s.lang?'#ffce60':milk);
       ctx.direction=entry.rtl?'rtl':'ltr';
       text(entry.name,x,y-9,17,ink,166);
       ctx.direction='ltr';text(entry.id,x,y+16,13);
     }
     ctx.save();if(wide)ctx.translate(200,-254);else if(fold===2)ctx.translate(0,160);
     key(16,683,110,54,ink);key(274,683,110,54,ink);
-    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),wide?285:200,710,20);
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),200,710,20);
     ctx.restore();ctx.restore();return;
   }
   function progress(x,y){
@@ -130,7 +133,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   box(290,25,28,22,4,ink);box(293,28,22,16,2,milk);
   if(fold===1)box(303,26,2,19,1,ink);
   if(fold===2)box(291,35,26,2,1,ink);
-  prompt(u.hint>=0 && u.pick>=0 && !u.note?t.hint+'  ↓':done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':'sort')],u.note?'#93291b':ink);
+  prompt(u.hint>=0 && u.pick>=0 && !u.note?t.hint+'  ↓':done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':level.items.some(a=>a[2]===-1)?'mixed':'sort')],u.note?'#93291b':ink);
   function boardTransform(){
     if(compact){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
   }

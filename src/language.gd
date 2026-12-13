@@ -1,4 +1,4 @@
-## Resolve OS locale on a clean install. Manual profile selection wins.
+## Resolve OS locale at startup and resume. Manual profile selection wins.
 extends RefCounted
 
 static func choose(tag: String, catalog: Array) -> int:

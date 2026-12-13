@@ -2,7 +2,7 @@
 // Storing indexes alone prevents a saved profile from replacing the puzzle.
 function createGame(levels, storage, tone, lang=0) {
   const empty = () => Array(6).fill(-1);
-  let state = {catalog:21,stage:1, moves:empty(), lang, rev:0};
+  let state = {catalog:21,auto:true,stage:1, moves:empty(), lang, rev:0};
   const ui = {page:-1,pick:-1, turn:0, hint:-1, note:'', drag:null, sound:true};
   const history = [];
   const pages=Math.ceil(strings.length/14);
@@ -43,6 +43,17 @@ function createGame(levels, storage, tone, lang=0) {
           Number.isInteger(s.lang) && s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) && occupancy(s)>=0) state=s;
     } catch { ui.note='error'; }
   }
+  // Old profiles cannot distinguish a prior manual selection. Respect it.
+  state.auto=state.auto===true;
+  if(state.auto)state.lang=lang;
+  function syncLanguage(index){
+    lang=index;
+    if(state.auto && state.lang!==index){
+      cancel();
+      state.lang=index;
+      if(ui.page>=0)ui.page=Math.floor(index/14);
+    }
+  }
   const level=()=>puzzle(state);
   const won=()=>occupancy(state)===65535;
   function save() {
@@ -74,6 +85,7 @@ function createGame(levels, storage, tone, lang=0) {
   function target(x,y){
     const inside=(l,t,w,h)=>x>=l&&x<l+w&&y>=t&&y<t+h;
     if(ui.page>=0){
+      if(inside(12,8,294,48))return 'device';
       if(inside(336,20,48,50))return 'close';
       if(inside(16,683,110,54))return 'prev';
       if(inside(274,683,110,54))return 'next';
@@ -130,7 +142,8 @@ function createGame(levels, storage, tone, lang=0) {
     if(key==='fold')return 'fold';
     if(key==='close')ui.page=-1;
     if(key==='prev'||key==='next')ui.page=(ui.page+(key==='next'?1:pages-1))%pages;
-    if(key.startsWith('lang')){state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
+    if(key==='device'){state.auto=true;state.lang=lang;ui.page=-1;save()}
+    if(key.startsWith('lang')){state.auto=false;state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
     if(key==='locale')ui.page=Math.floor(state.lang/14);
     if(key==='sound'){ui.sound=!ui.sound;if(ui.sound)tone(550)}
     if(key==='advance'){
@@ -158,5 +171,5 @@ function createGame(levels, storage, tone, lang=0) {
       }
     }
   }
-  return {state,ui,level,won,destination,down,up,cell,cancel,move};
+  return {state,ui,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
 }

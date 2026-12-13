@@ -78,6 +78,21 @@ func run():
 		click(game,Vector2(200,710),Vector2(200,710))
 	assert(game.store_game.read().level.stage==241)
 	print("PASS native 240 stages with drag, turn, win, advance and reload")
+	game.sync_language("fr")
+	assert(game.language==73 and not game.follow_device)
+	for n in 240:
+		var index := n%74
+		game.activate("locale",-1)
+		var center = game.device_box().get_center()
+		click(game,center,center)
+		assert(game.follow_device and game.store_game.read().language==-1)
+		game.sync_language(Game.COPY.data[index].id)
+		assert(game.language==index and game.level.stage==241)
+		game.activate("locale",-1)
+		game.activate("lang"+str(index%14),-1)
+		game.sync_language("zz")
+		assert(not game.follow_device and game.language==index)
+	print("PASS native 240 auto/manual switches and OS locale changes")
 	game.sound.stop()
 	game.queue_free()
 	await create_timer(0.25).timeout

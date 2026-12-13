@@ -42,3 +42,7 @@ Reference 2.0.0 at bfe762a. Ran bash tools/check.sh, node tests/audit_canvas.js 
 | Short side below 8 px in 240×320 simulation |257/1440|0/1440|
 
 Inputs tested in headless Godot and portable client. Both passed 240 hint drags and the center and offset trials. Native and web passed 240 stages, 74 language selections, orientation and recovery tests. The 240 legacy item arrays matched the previous bundle. 10,000 generator seeds checked. All 15,702 distinct openings covered including 10,444 that admit completion. Four accidental-action scenarios each passed across 240 levels. Pixel counts use isolated artwork, alpha ≥128, integer-rounded display dimensions. They do not measure visual acuity. 102 Canvas frames, not device screenshots. Test physical phones, translated copy, actual learning and retention separately. Milestones currently decorate a reward shelf, not a full interactive room.
+
+## 2.1.1 • Device locale regression
+
+Run bash tools/check.sh, then node tests/locale_matrix.js with @napi-rs/canvas and Noto fonts. Both clients passed 240 auto/manual cycles each and 74 manual selections. The Canvas test covers 74 locales × 5 layouts × 5 states (1, 3, 5, victory on 20, menu). It saved 94 captures in build/i18n. After type fitting and shorter Armenian and Greek prompts, no measured text exceeded its supplied width by more than one logical pixel. Sampled RTL order visually. This does not validate glyph coverage on Android or translation accuracy. Retest with physical Android Settings changes and native readers.

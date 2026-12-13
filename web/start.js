@@ -17,11 +17,20 @@ function tone(hz) {
   gain.gain.value=.08;gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);
   osc.start();osc.stop(audio.currentTime+.2);
 }
+function deviceLocale(){
+  for(const tag of [navigator.language,...(navigator.languages||[])]){
+    if(!tag)continue;
+    const index=languageFor(tag,strings,-1);
+    if(index>=0)return index;
+  }
+  return 1;
+}
 const game=createGame(levels,{
   getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
-},tone,languageFor(navigator.language||'uk',strings));
+},tone,deviceLocale());
 let frame;
 function paint() {
+  if(document.documentElement)document.documentElement.lang=strings[game.state.lang].id;
   cancelAnimationFrame(frame);
   render(ctx,game,strings,performance.now(),view.wide,fold,view.compact,view.scale);
   if(game.ui.until>performance.now()) frame=requestAnimationFrame(paint);
@@ -41,6 +50,10 @@ function resize() {
   game.cancel();active=null;paint();
 }
 window.addEventListener('resize',resize);
+for(const event of ['languagechange','focus','pageshow'])window.addEventListener(event,()=>{
+  game.syncLanguage(deviceLocale());
+  paint();
+});
 window.addEventListener('blur',()=>{active=null;game.cancel();paint()});
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) {
   canvas.addEventListener(type,e=>{

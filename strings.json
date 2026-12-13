@@ -2,7 +2,7 @@
   {
     "level": "Рівень",
     "pack": "Вибери предмет і торкнися його верхньої лівої клітинки",
-    "sort": "Зістав позначки. ▲■ підходить усюди",
+    "sort": "Зістав позначки",
     "rotate": "Обернути",
     "undo": "Скасувати",
     "hint": "Підказка",
@@ -12,6 +12,8 @@
     "remove": "Торкнися предмета, щоб забрати",
     "error": "Не вдалося зберегти",
     "again": "Знову",
+    "device": "Мова пристрою",
+    "mixed": "Зістав знаки. ▲■ можна класти будь-де",
     "id": "uk",
     "name": "Українська",
     "title": [
@@ -25,8 +27,8 @@
   },
   {
     "level": "Level",
-    "pack": "Pick an item, then tap a square",
-    "sort": "Match symbols. ▲■ fits either side",
+    "pack": "Pick an item, then tap its top-left square",
+    "sort": "Match symbols.",
     "rotate": "Rotate",
     "undo": "Undo",
     "hint": "Hint",
@@ -36,6 +38,8 @@
     "remove": "Tap a packed item to take it out",
     "error": "Could not save",
     "again": "Replay",
+    "device": "Device language",
+    "mixed": "Match symbols. ▲■ fits anywhere",
     "id": "en-US",
     "name": "English (US)",
     "title": [
@@ -49,8 +53,8 @@
   },
   {
     "level": "Level",
-    "pack": "Choose an item, then tap a square",
-    "sort": "Match symbols. ▲■ fits either side",
+    "pack": "Pick an item, then tap its top-left square",
+    "sort": "Match symbols.",
     "rotate": "Rotate",
     "undo": "Undo",
     "hint": "Hint",
@@ -60,6 +64,8 @@
     "remove": "Tap a packed item to remove it",
     "error": "Could not save",
     "again": "Play again",
+    "device": "Device language",
+    "mixed": "Match symbols. ▲■ fits anywhere",
     "id": "en-GB",
     "name": "English (UK)",
     "title": [
@@ -76,7 +82,7 @@
     "pack": "Wähle ein Teil und tippe auf ein Feld",
     "sort": "Ordne die Symbole den Fächern zu",
     "rotate": "Drehen",
-    "undo": "Zurück",
+    "undo": "Rückgängig",
     "hint": "Tipp",
     "next": "Weiter",
     "win": "Alles verstaut!",
@@ -84,6 +90,8 @@
     "remove": "Antippen zum Herausnehmen",
     "error": "Speichern fehlgeschlagen",
     "again": "Nochmal",
+    "device": "Gerätesprache",
+    "mixed": "Symbole zuordnen. ▲■ passt überall",
     "id": "de",
     "name": "Deutsch",
     "title": [
@@ -108,6 +116,8 @@
     "remove": "Touche un objet pour le retirer",
     "error": "Échec de la sauvegarde",
     "again": "Rejouer",
+    "device": "Langue de l’appareil",
+    "mixed": "Associe les symboles. ▲■ va partout",
     "id": "fr",
     "name": "Français",
     "title": [
@@ -132,6 +142,8 @@
     "remove": "Tocca un oggetto per toglierlo",
     "error": "Salvataggio non riuscito",
     "again": "Rigioca",
+    "device": "Lingua del dispositivo",
+    "mixed": "Abbina i simboli. ▲■ va ovunque",
     "id": "it",
     "name": "Italiano",
     "title": [
@@ -156,6 +168,8 @@
     "remove": "Toca un objeto para quitarlo",
     "error": "No se pudo guardar",
     "again": "Repetir",
+    "device": "Idioma del dispositivo",
+    "mixed": "Une los símbolos. ▲■ cabe en cualquier zona",
     "id": "es",
     "name": "Español",
     "title": [
@@ -180,6 +194,8 @@
     "remove": "Toca num objeto para o retirar",
     "error": "Erro ao guardar",
     "again": "Repetir",
+    "device": "Idioma do dispositivo",
+    "mixed": "Combina os símbolos. ▲■ cabe em qualquer zona",
     "id": "pt-PT",
     "name": "Português",
     "title": [
@@ -204,6 +220,8 @@
     "remove": "Dotknij przedmiotu, aby go wyjąć",
     "error": "Błąd zapisu",
     "again": "Ponownie",
+    "device": "Język urządzenia",
+    "mixed": "Dopasuj znaki. ▲■ pasuje wszędzie",
     "id": "pl",
     "name": "Polski",
     "title": [
@@ -228,6 +246,8 @@
     "remove": "Tik om het voorwerp weg te halen",
     "error": "Opslaan mislukt",
     "again": "Opnieuw",
+    "device": "Apparaattaal",
+    "mixed": "Zoek dezelfde tekens. ▲■ past overal",
     "id": "nl",
     "name": "Nederlands",
     "title": [
@@ -252,6 +272,8 @@
     "remove": "Tryk på en ting for at fjerne den",
     "error": "Kunne ikke gemme",
     "again": "Igen",
+    "device": "Enhedens sprog",
+    "mixed": "Match tegnene. ▲■ passer overalt",
     "id": "da",
     "name": "Dansk",
     "title": [
@@ -276,6 +298,8 @@
     "remove": "Tryck på en sak för att ta bort den",
     "error": "Kunde inte spara",
     "again": "Spela igen",
+    "device": "Enhetens språk",
+    "mixed": "Matcha symbolerna. ▲■ passar överallt",
     "id": "sv",
     "name": "Svenska",
     "title": [
@@ -300,6 +324,8 @@
     "remove": "Trykk på en ting for å ta den ut",
     "error": "Kunne ikke lagre",
     "again": "Spill igjen",
+    "device": "Enhetens språk",
+    "mixed": "Match symbolene. ▲■ passer overalt",
     "id": "nb",
     "name": "Norsk bokmål",
     "title": [
@@ -324,6 +350,8 @@
     "remove": "Trykk på ein ting for å ta han ut",
     "error": "Klarte ikkje å lagre",
     "again": "Spel igjen",
+    "device": "Språk på eininga",
+    "mixed": "Finn like teikn. ▲■ passar overalt",
     "id": "nn",
     "name": "Norsk nynorsk",
     "title": [
@@ -348,6 +376,8 @@
     "remove": "Poista esine napauttamalla",
     "error": "Tallennus epäonnistui",
     "again": "Uudelleen",
+    "device": "Laitteen kieli",
+    "mixed": "Yhdistä merkit. ▲■ sopii kaikkialle",
     "id": "fi",
     "name": "Suomi",
     "title": [
@@ -372,6 +402,8 @@
     "remove": "Ýttu á hlut til að taka hann út",
     "error": "Vistun mistókst",
     "again": "Aftur",
+    "device": "Tungumál tækis",
+    "mixed": "Paraðu táknin. ▲■ passar alls staðar",
     "id": "is",
     "name": "Íslenska",
     "title": [
@@ -396,6 +428,8 @@
     "remove": "Trýst á ein lut fyri at taka hann út",
     "error": "Fekk ikki goymt",
     "again": "Aftur",
+    "device": "Mál á tólinum",
+    "mixed": "Para teknini. ▲■ passar allastaðni",
     "id": "fo",
     "name": "Føroyskt",
     "title": [
@@ -420,6 +454,8 @@
     "remove": "Eemaldamiseks puuduta eset",
     "error": "Salvestamine nurjus",
     "again": "Uuesti",
+    "device": "Seadme keel",
+    "mixed": "Sobita märgid. ▲■ sobib kõikjale",
     "id": "et",
     "name": "Eesti",
     "title": [
@@ -444,6 +480,8 @@
     "remove": "Pieskaries lietai, lai to izņemtu",
     "error": "Neizdevās saglabāt",
     "again": "Vēlreiz",
+    "device": "Ierīces valoda",
+    "mixed": "Savieno zīmes. ▲■ der visur",
     "id": "lv",
     "name": "Latviešu",
     "title": [
@@ -468,6 +506,8 @@
     "remove": "Paliesk daiktą, kad jį išimtum",
     "error": "Nepavyko išsaugoti",
     "again": "Dar kartą",
+    "device": "Įrenginio kalba",
+    "mixed": "Sutapatink ženklus. ▲■ tinka visur",
     "id": "lt",
     "name": "Lietuvių",
     "title": [
@@ -492,6 +532,8 @@
     "remove": "Klepnutím předmět odebereš",
     "error": "Uložení se nezdařilo",
     "again": "Znovu",
+    "device": "Jazyk zařízení",
+    "mixed": "Přiřaď symboly. ▲■ se hodí všude",
     "id": "cs",
     "name": "Čeština",
     "title": [
@@ -516,6 +558,8 @@
     "remove": "Ťuknutím predmet vyberieš",
     "error": "Uloženie zlyhalo",
     "again": "Znova",
+    "device": "Jazyk zariadenia",
+    "mixed": "Priraď symboly. ▲■ sa hodí všade",
     "id": "sk",
     "name": "Slovenčina",
     "title": [
@@ -540,6 +584,8 @@
     "remove": "Dotakni se predmeta za odstranitev",
     "error": "Shranjevanje ni uspelo",
     "again": "Ponovi",
+    "device": "Jezik naprave",
+    "mixed": "Poveži znake. ▲■ gre povsod",
     "id": "sl",
     "name": "Slovenščina",
     "title": [
@@ -564,6 +610,8 @@
     "remove": "Dodirni predmet za uklanjanje",
     "error": "Spremanje nije uspjelo",
     "again": "Ponovi",
+    "device": "Jezik uređaja",
+    "mixed": "Spoji oznake. ▲■ stane bilo gdje",
     "id": "hr",
     "name": "Hrvatski",
     "title": [
@@ -588,6 +636,8 @@
     "remove": "Dodirni predmet da ga ukloniš",
     "error": "Čuvanje nije uspjelo",
     "again": "Ponovi",
+    "device": "Jezik uređaja",
+    "mixed": "Upari oznake. ▲■ može bilo gdje",
     "id": "bs",
     "name": "Bosanski",
     "title": [
@@ -612,6 +662,8 @@
     "remove": "Dodirni predmet da ga izvadiš",
     "error": "Čuvanje nije uspjelo",
     "again": "Ponovo",
+    "device": "Jezik uređaja",
+    "mixed": "Upari oznake. ▲■ može bilo gdje",
     "id": "cnr",
     "name": "Crnogorski",
     "title": [
@@ -636,6 +688,8 @@
     "remove": "Додирни предмет да га извадиш",
     "error": "Чување није успело",
     "again": "Поново",
+    "device": "Језик уређаја",
+    "mixed": "Упари ознаке. ▲■ може било где",
     "id": "sr",
     "name": "Српски",
     "title": [
@@ -660,6 +714,8 @@
     "remove": "Допри предмет за да го извадиш",
     "error": "Неуспешно зачувување",
     "again": "Повторно",
+    "device": "Јазик на уредот",
+    "mixed": "Спои ги знаците. ▲■ може секаде",
     "id": "mk",
     "name": "Македонски",
     "title": [
@@ -684,6 +740,8 @@
     "remove": "Докосни предмет, за да го извадиш",
     "error": "Неуспешен запис",
     "again": "Отново",
+    "device": "Език на устройството",
+    "mixed": "Съчетай знаците. ▲■ пасва навсякъде",
     "id": "bg",
     "name": "Български",
     "title": [
@@ -708,6 +766,8 @@
     "remove": "Atinge un obiect pentru a-l scoate",
     "error": "Salvarea a eșuat",
     "again": "Repetă",
+    "device": "Limba dispozitivului",
+    "mixed": "Potrivește simbolurile. ▲■ încape oriunde",
     "id": "ro",
     "name": "Română",
     "title": [
@@ -732,6 +792,8 @@
     "remove": "Érintsd meg a tárgyat a kivételhez",
     "error": "Sikertelen mentés",
     "again": "Újra",
+    "device": "Eszköz nyelve",
+    "mixed": "Párosítsd a jeleket. ▲■ bárhová illik",
     "id": "hu",
     "name": "Magyar",
     "title": [
@@ -753,16 +815,18 @@
     "next": "Συνέχεια",
     "win": "Όλα στη θέση τους!",
     "bad": "Δεν χωράει εδώ",
-    "remove": "Άγγιξε ένα αντικείμενο για να το βγάλεις",
+    "remove": "Άγγιξε το αντικείμενο για αφαίρεση",
     "error": "Αποτυχία αποθήκευσης",
     "again": "Ξανά",
+    "device": "Γλώσσα συσκευής",
+    "mixed": "Ταίριαξε τα σύμβολα. ▲■ χωράει παντού",
     "id": "el",
     "name": "Ελληνικά",
     "title": [
       "Πικνίκ",
       "Εργαστήριο"
     ],
-    "blocked": "Άγγιξε ένα αντικείμενο για να το βγάλεις",
+    "blocked": "Άγγιξε το αντικείμενο για αφαίρεση",
     "done": "Όλα στη θέση τους!",
     "rtl": false,
     "lang": "EL"
@@ -780,6 +844,8 @@
     "remove": "Prek një send për ta hequr",
     "error": "Ruajtja dështoi",
     "again": "Përsëri",
+    "device": "Gjuha e pajisjes",
+    "mixed": "Përputh shenjat. ▲■ vendoset kudo",
     "id": "sq",
     "name": "Shqip",
     "title": [
@@ -804,6 +870,8 @@
     "remove": "Miss oġġett biex tneħħih",
     "error": "Ma setax jiġi ssejvjat",
     "again": "Erġa' lgħab",
+    "device": "Lingwa tal-apparat",
+    "mixed": "Qabbel is-sinjali. ▲■ joqgħod kullimkien",
     "id": "mt",
     "name": "Malti",
     "title": [
@@ -828,6 +896,8 @@
     "remove": "Tapáil rud chun é a bhaint",
     "error": "Theip ar shábháil",
     "again": "Arís",
+    "device": "Teanga an ghléis",
+    "mixed": "Meaitseáil na siombailí. Oireann ▲■ áit ar bith",
     "id": "ga",
     "name": "Gaeilge",
     "title": [
@@ -852,6 +922,8 @@
     "remove": "Tapia eitem i'w thynnu",
     "error": "Methwyd cadw",
     "again": "Eto",
+    "device": "Iaith y ddyfais",
+    "mixed": "Parwch y symbolau. Mae ▲■ yn ffitio unrhyw le",
     "id": "cy",
     "name": "Cymraeg",
     "title": [
@@ -876,6 +948,8 @@
     "remove": "Tip op en Objet fir en erauszehuelen",
     "error": "Späichere feelgeschloen",
     "again": "Nach eng Kéier",
+    "device": "Sprooch vum Apparat",
+    "mixed": "Paart d’Zeechen. ▲■ passt iwwerall",
     "id": "lb",
     "name": "Lëtzebuergesch",
     "title": [
@@ -900,6 +974,8 @@
     "remove": "Toca un objecte per treure'l",
     "error": "No s'ha pogut desar",
     "again": "Torna-hi",
+    "device": "Idioma del dispositiu",
+    "mixed": "Relaciona els símbols. ▲■ cap a tot arreu",
     "id": "ca",
     "name": "Català",
     "title": [
@@ -924,6 +1000,8 @@
     "remove": "Ukitu objektua ateratzeko",
     "error": "Ezin izan da gorde",
     "again": "Berriro",
+    "device": "Gailuaren hizkuntza",
+    "mixed": "Parekatu ikurrak. ▲■ edonon sar daiteke",
     "id": "eu",
     "name": "Euskara",
     "title": [
@@ -948,6 +1026,8 @@
     "remove": "Toca un obxecto para retiralo",
     "error": "Non se puido gardar",
     "again": "Repetir",
+    "device": "Idioma do dispositivo",
+    "mixed": "Une os símbolos. ▲■ cabe en calquera zona",
     "id": "gl",
     "name": "Galego",
     "title": [
@@ -972,6 +1052,8 @@
     "remove": "Дакраніся да прадмета, каб прыбраць",
     "error": "Не ўдалося захаваць",
     "again": "Зноў",
+    "device": "Мова прылады",
+    "mixed": "Супастаў знакі. ▲■ можна класці ўсюды",
     "id": "be",
     "name": "Беларуская",
     "title": [
@@ -996,6 +1078,8 @@
     "remove": "Коснись предмета, чтобы убрать",
     "error": "Не удалось сохранить",
     "again": "Заново",
+    "device": "Язык устройства",
+    "mixed": "Сопоставь знаки. ▲■ можно класть везде",
     "id": "ru",
     "name": "Русский",
     "title": [
@@ -1010,7 +1094,7 @@
   {
     "level": "Մակարդակ",
     "pack": "Ընտրիր առարկան և հպվիր վանդակին",
-    "sort": "Համապատասխանեցրու առարկաների և դարակների նշանները",
+    "sort": "Համադրիր առարկայի և բաժնի նշանները",
     "rotate": "Պտտել",
     "undo": "Հետարկել",
     "hint": "Հուշում",
@@ -1020,6 +1104,8 @@
     "remove": "Հպվիր առարկային՝ հանելու համար",
     "error": "Չհաջողվեց պահպանել",
     "again": "Կրկին",
+    "device": "Սարքի լեզու",
+    "mixed": "Համադրիր նշանները։ ▲■ տեղավորվում է ամենուր",
     "id": "hy",
     "name": "Հայերեն",
     "title": [
@@ -1044,6 +1130,8 @@
     "remove": "ამოსაღებად შეეხე ნივთს",
     "error": "შენახვა ვერ მოხერხდა",
     "again": "თავიდან",
+    "device": "მოწყობილობის ენა",
+    "mixed": "შეუთავსე ნიშნები. ▲■ ყველგან თავსდება",
     "id": "ka",
     "name": "ქართული",
     "title": [
@@ -1068,6 +1156,8 @@
     "remove": "Çıxarmaq üçün əşyaya toxun",
     "error": "Yadda saxlamaq olmadı",
     "again": "Yenidən",
+    "device": "Cihazın dili",
+    "mixed": "İşarələri uyğunlaşdır. ▲■ hər yerə sığır",
     "id": "az",
     "name": "Azərbaycanca",
     "title": [
@@ -1092,6 +1182,8 @@
     "remove": "Алу үшін затты түрт",
     "error": "Сақтау мүмкін болмады",
     "again": "Қайта",
+    "device": "Құрылғы тілі",
+    "mixed": "Белгілерді сәйкестендір. ▲■ кез келген жерге сыяды",
     "id": "kk",
     "name": "Қазақша",
     "title": [
@@ -1116,6 +1208,8 @@
     "remove": "Алуу үчүн буюмду бас",
     "error": "Сактоо мүмкүн болбоду",
     "again": "Кайра",
+    "device": "Түзмөктүн тили",
+    "mixed": "Белгилерди дал келтир. ▲■ бардык жерге батат",
     "id": "ky",
     "name": "Кыргызча",
     "title": [
@@ -1140,6 +1234,8 @@
     "remove": "Olish uchun buyumni bosing",
     "error": "Saqlab bo‘lmadi",
     "again": "Qayta",
+    "device": "Qurilma tili",
+    "mixed": "Belgilarni moslang. ▲■ istalgan joyga sig‘adi",
     "id": "uz",
     "name": "O‘zbekcha",
     "title": [
@@ -1164,6 +1260,8 @@
     "remove": "Барои гирифтан ашёро пахш кунед",
     "error": "Сабт нашуд",
     "again": "Бозӣ аз нав",
+    "device": "Забони дастгоҳ",
+    "mixed": "Аломатҳоро мувофиқ кун. ▲■ ҳама ҷо ҷой мегирад",
     "id": "tg",
     "name": "Тоҷикӣ",
     "title": [
@@ -1188,6 +1286,8 @@
     "remove": "Aýyrmak üçin zada bas",
     "error": "Ýatda saklap bolmady",
     "again": "Gaýtala",
+    "device": "Enjamyň dili",
+    "mixed": "Bellikleri deňeşdir. ▲■ islendik ýere sygýar",
     "id": "tk",
     "name": "Türkmençe",
     "title": [
@@ -1212,6 +1312,8 @@
     "remove": "Çıkarmak için eşyaya dokun",
     "error": "Kaydedilemedi",
     "again": "Tekrar",
+    "device": "Cihaz dili",
+    "mixed": "Simgeleri eşleştir. ▲■ her yere sığar",
     "id": "tr",
     "name": "Türkçe",
     "title": [
@@ -1236,6 +1338,8 @@
     "remove": "हटाने के लिए वस्तु पर टैप करें",
     "error": "सहेजा नहीं जा सका",
     "again": "फिर खेलें",
+    "device": "डिवाइस की भाषा",
+    "mixed": "चिह्न मिलाएँ। ▲■ कहीं भी रख सकते हैं",
     "id": "hi",
     "name": "हिन्दी",
     "title": [
@@ -1260,6 +1364,8 @@
     "remove": "সরাতে বস্তুতে চাপ দিন",
     "error": "সংরক্ষণ করা যায়নি",
     "again": "আবার",
+    "device": "ডিভাইসের ভাষা",
+    "mixed": "চিহ্ন মেলান। ▲■ যেকোনো জায়গায় রাখা যায়",
     "id": "bn",
     "name": "বাংলা",
     "title": [
@@ -1284,6 +1390,8 @@
     "remove": "அகற்றப் பொருளைத் தொடவும்",
     "error": "சேமிக்க முடியவில்லை",
     "again": "மீண்டும்",
+    "device": "சாதன மொழி",
+    "mixed": "குறிகளைப் பொருத்தவும். ▲■ எங்கும் வைக்கலாம்",
     "id": "ta",
     "name": "தமிழ்",
     "title": [
@@ -1308,6 +1416,8 @@
     "remove": "తీసేయడానికి వస్తువును తాకండి",
     "error": "భద్రపరచలేకపోయాం",
     "again": "మళ్లీ",
+    "device": "పరికర భాష",
+    "mixed": "గుర్తులు సరిపోల్చండి. ▲■ ఎక్కడైనా పెట్టవచ్చు",
     "id": "te",
     "name": "తెలుగు",
     "title": [
@@ -1332,6 +1442,8 @@
     "remove": "نکالنے کے لیے چیز کو چھوئیں",
     "error": "محفوظ نہیں ہو سکا",
     "again": "دوبارہ",
+    "device": "آلے کی زبان",
+    "mixed": "نشان ملائیں۔ ‎▲■‎ کہیں بھی رکھیں",
     "id": "ur",
     "name": "اردو",
     "title": [
@@ -1356,6 +1468,8 @@
     "remove": "点按物品即可取出",
     "error": "保存失败",
     "again": "重玩",
+    "device": "设备语言",
+    "mixed": "匹配标记。▲■ 可放在任意区域",
     "id": "zh-Hans",
     "name": "简体中文",
     "title": [
@@ -1380,6 +1494,8 @@
     "remove": "輕觸物品即可取出",
     "error": "儲存失敗",
     "again": "重玩",
+    "device": "裝置語言",
+    "mixed": "配對標記。▲■ 可放在任意區域",
     "id": "zh-Hant",
     "name": "繁體中文",
     "title": [
@@ -1404,6 +1520,8 @@
     "remove": "タップすると取り出せます",
     "error": "保存できませんでした",
     "again": "もう一度",
+    "device": "端末の言語",
+    "mixed": "印を合わせよう。▲■ はどこでも置けるよ",
     "id": "ja",
     "name": "日本語",
     "title": [
@@ -1428,6 +1546,8 @@
     "remove": "물건을 눌러 꺼내세요",
     "error": "저장하지 못했습니다",
     "again": "다시",
+    "device": "기기 언어",
+    "mixed": "기호를 맞추세요. ▲■는 어디든 놓을 수 있어요",
     "id": "ko",
     "name": "한국어",
     "title": [
@@ -1452,6 +1572,8 @@
     "remove": "Chạm vào đồ vật để lấy ra",
     "error": "Không thể lưu",
     "again": "Chơi lại",
+    "device": "Ngôn ngữ thiết bị",
+    "mixed": "Ghép ký hiệu. ▲■ đặt ở đâu cũng được",
     "id": "vi",
     "name": "Tiếng Việt",
     "title": [
@@ -1476,6 +1598,8 @@
     "remove": "แตะสิ่งของเพื่อนำออก",
     "error": "บันทึกไม่ได้",
     "again": "เล่นอีกครั้ง",
+    "device": "ภาษาของอุปกรณ์",
+    "mixed": "จับคู่สัญลักษณ์ วาง ▲■ ได้ทุกที่",
     "id": "th",
     "name": "ไทย",
     "title": [
@@ -1500,6 +1624,8 @@
     "remove": "Ketuk benda untuk mengambilnya",
     "error": "Gagal menyimpan",
     "again": "Ulangi",
+    "device": "Bahasa perangkat",
+    "mixed": "Cocokkan simbol. ▲■ bisa di mana saja",
     "id": "id",
     "name": "Bahasa Indonesia",
     "title": [
@@ -1524,6 +1650,8 @@
     "remove": "Ketik barang untuk mengeluarkannya",
     "error": "Gagal menyimpan",
     "again": "Main lagi",
+    "device": "Bahasa peranti",
+    "mixed": "Padankan simbol. ▲■ boleh di mana-mana",
     "id": "ms",
     "name": "Bahasa Melayu",
     "title": [
@@ -1548,6 +1676,8 @@
     "remove": "I-tap ang bagay para alisin",
     "error": "Hindi na-save",
     "again": "Ulitin",
+    "device": "Wika ng device",
+    "mixed": "Itugma ang mga simbolo. Puwede ang ▲■ kahit saan",
     "id": "fil",
     "name": "Filipino",
     "title": [
@@ -1572,6 +1702,8 @@
     "remove": "المس الغرض لإخراجه",
     "error": "تعذر الحفظ",
     "again": "إعادة",
+    "device": "لغة الجهاز",
+    "mixed": "طابق الرموز. ضع ‎▲■‎ في أي مكان",
     "id": "ar",
     "name": "العربية",
     "title": [
@@ -1596,6 +1728,8 @@
     "remove": "געו בפריט כדי להוציא אותו",
     "error": "השמירה נכשלה",
     "again": "שוב",
+    "device": "שפת המכשיר",
+    "mixed": "התאימו סמלים. אפשר להניח ‎▲■‎ בכל מקום",
     "id": "he",
     "name": "עברית",
     "title": [
@@ -1620,6 +1754,8 @@
     "remove": "برای برداشتن، وسیله را لمس کنید",
     "error": "ذخیره نشد",
     "again": "دوباره",
+    "device": "زبان دستگاه",
+    "mixed": "نشانه‌ها را جفت کنید. ‎▲■‎ را هر جا بگذارید",
     "id": "fa",
     "name": "فارسی",
     "title": [
@@ -1644,6 +1780,8 @@
     "remove": "Tutga in object per al prender ora",
     "error": "Impussibel da memorisar",
     "again": "Anc ina giada",
+    "device": "Lingua da l’apparat",
+    "mixed": "Abinescha ils simbols. ▲■ va dapertut",
     "id": "rm",
     "name": "Rumantsch",
     "title": [
@@ -1668,6 +1806,8 @@
     "remove": "काढण्यासाठी वस्तूवर टॅप करा",
     "error": "जतन करता आले नाही",
     "again": "पुन्हा",
+    "device": "डिव्हाइसची भाषा",
+    "mixed": "चिन्हे जुळवा. ▲■ कुठेही ठेवू शकता",
     "id": "mr",
     "name": "मराठी",
     "title": [
@@ -1682,7 +1822,7 @@
   {
     "level": "Nível",
     "pack": "Escolha um item e toque na casa superior esquerda",
-    "sort": "Combine os símbolos. ▲■ cabe nos dois lados",
+    "sort": "Combine os símbolos",
     "rotate": "Girar",
     "undo": "Desfazer",
     "hint": "Dica",
@@ -1692,6 +1832,8 @@
     "remove": "Toque no item para retirá-lo",
     "error": "Não foi possível salvar",
     "again": "Jogar de novo",
+    "device": "Idioma do dispositivo",
+    "mixed": "Combine os símbolos. ▲■ cabe em qualquer área",
     "id": "pt-BR",
     "name": "Português (Brasil)",
     "title": [
@@ -1706,7 +1848,7 @@
   {
     "level": "સ્તર",
     "pack": "વસ્તુ પસંદ કરી ઉપર ડાબે આવેલા ખાનાને સ્પર્શ કરો",
-    "sort": "ચિહ્નો મેળવો. ▲■ બંને બાજુ ચાલે",
+    "sort": "ચિહ્નો મેળવો",
     "rotate": "ફેરવો",
     "undo": "પૂર્વવત્",
     "hint": "સંકેત",
@@ -1716,6 +1858,8 @@
     "remove": "વસ્તુ કાઢવા તેને સ્પર્શ કરો",
     "error": "સાચવી શકાયું નથી",
     "again": "ફરી રમો",
+    "device": "ઉપકરણની ભાષા",
+    "mixed": "ચિહ્નો મેળવો. ▲■ ગમે ત્યાં મૂકી શકાય",
     "id": "gu",
     "name": "ગુજરાતી",
     "title": [
@@ -1730,7 +1874,7 @@
   {
     "level": "ਪੱਧਰ",
     "pack": "ਚੀਜ਼ ਚੁਣੋ ਅਤੇ ਉੱਪਰ ਖੱਬੇ ਖਾਨੇ ਨੂੰ ਛੂਹੋ",
-    "sort": "ਨਿਸ਼ਾਨ ਮਿਲਾਓ। ▲■ ਦੋਵੇਂ ਪਾਸੇ ਚੱਲਦਾ ਹੈ",
+    "sort": "ਨਿਸ਼ਾਨ ਮਿਲਾਓ",
     "rotate": "ਘੁਮਾਓ",
     "undo": "ਵਾਪਸ",
     "hint": "ਸੰਕੇਤ",
@@ -1740,6 +1884,8 @@
     "remove": "ਚੀਜ਼ ਹਟਾਉਣ ਲਈ ਇਸ ਨੂੰ ਛੂਹੋ",
     "error": "ਸੰਭਾਲ ਨਹੀਂ ਸਕੇ",
     "again": "ਫਿਰ ਖੇਡੋ",
+    "device": "ਡਿਵਾਈਸ ਦੀ ਭਾਸ਼ਾ",
+    "mixed": "ਨਿਸ਼ਾਨ ਮਿਲਾਓ। ▲■ ਕਿਤੇ ਵੀ ਰੱਖ ਸਕਦੇ ਹੋ",
     "id": "pa",
     "name": "ਪੰਜਾਬੀ",
     "title": [
@@ -1754,7 +1900,7 @@
   {
     "level": "Nivo",
     "pack": "Izaberi predmet i dodirni gornje levo polje",
-    "sort": "Upari oznake. ▲■ odgovara obema stranama",
+    "sort": "Upari oznake",
     "rotate": "Okreni",
     "undo": "Opozovi",
     "hint": "Pomoć",
@@ -1764,6 +1910,8 @@
     "remove": "Dodirni predmet da ga izvadiš",
     "error": "Čuvanje nije uspelo",
     "again": "Ponovo",
+    "device": "Jezik uređaja",
+    "mixed": "Upari oznake. ▲■ može bilo gde",
     "id": "sr-Latn",
     "name": "Srpski (latinica)",
     "title": [

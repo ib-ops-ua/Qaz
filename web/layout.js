@@ -23,7 +23,7 @@ function logical(x,y,wide,menu,fold=0,compact=false) {
   }
   if(!wide)return [x,y];
   if(!menu)return x>=400?(y<122?miss:[x-400,y+380]):[x,y];
-  if(y<85)return [x-394,y];
+  if(y<85)return [x<720?x-408:x-394,y];
   if(y>=420)return [x-200,y+254];
   const i=Math.floor((y-85)/82)*4+Math.floor(x/200);
   if(i>=14 || y>=413 || Math.abs(x%200-100)>90 || Math.abs((y-85)%82-41)>36)return miss;
@@ -31,16 +31,16 @@ function logical(x,y,wide,menu,fold=0,compact=false) {
 }
 
 // Preserve the v1 numeric locale order. Explicit overrides win on restore.
-function languageFor(tag,catalog){
+function languageFor(tag,catalog,fallback=1){
   const parts=tag.toLowerCase().replaceAll('_','-').split('-');
   let code=parts[0];
   if(code==='zh')code=parts.includes('hant')||(!parts.includes('hans')&&parts.some(v=>['tw','hk','mo'].includes(v)))?'zh-hant':'zh-hans';
   if(code==='en')code=parts.includes('gb')||parts.includes('uk')?'en-gb':'en-us';
   if(code==='pt'&&parts.includes('br'))code='pt-br';
-  if(code==='pa'&&(parts.includes('arab')||(parts.includes('pk')&&!parts.includes('guru'))))code='en-us';
+  if(code==='pa'&&(parts.includes('arab')||(parts.includes('pk')&&!parts.includes('guru'))))return fallback;
   if(code==='sr'&&parts.includes('latn'))code='sr-latn';
   else if(code==='sr'&&parts.includes('me'))code='cnr';
   code=({no:'nb',iw:'he',in:'id',tl:'fil',pt:'pt-pt'})[code]||code;
   const index=catalog.findIndex(t=>t.id.toLowerCase()===code);
-  return index<0?1:index;
+  return index<0?fallback:index;
 }

@@ -10,7 +10,7 @@ const surface={style:{},get width(){return canvas.width},get height(){return can
  addEventListener:(name,handler)=>callbacks[name]=handler,setPointerCapture(){}};
 const body={clientWidth:400,clientHeight:760};
 let clock=0;
-const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>'0'}),document:{body,querySelector:()=>surface},
+const env={navigator:{language:'uk-UA'},getComputedStyle:()=>new Proxy({},{get:()=>'0'}),document:{body,querySelector:()=>surface},
  localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},window:{devicePixelRatio:1,addEventListener:(k,v)=>callbacks[k]=v},
  cancelAnimationFrame(){},performance:{now:()=>clock},matchMedia:()=>({matches:true})};
 async function run(){

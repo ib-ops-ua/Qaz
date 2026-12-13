@@ -8,7 +8,7 @@ const callbacks={},cache=new Map();
 const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get width(){return this.w},set height(v){if(canvas)canvas.height=v;this.h=v},get height(){return this.h},getContext:()=>canvas?canvas.getContext('2d'):new Proxy({},{get:(_,key)=>key==="measureText"?()=>({width:0}):()=>{}}),
   getBoundingClientRect:()=>({width:env.document.body.clientWidth,height:env.document.body.clientHeight,left:0,top:0}),setPointerCapture(){},
   addEventListener:(k,v)=>callbacks[k]=v};
-const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
+const env={navigator:{language:'uk-UA'},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
   window:{devicePixelRatio:2,addEventListener:(k,v)=>callbacks[k]=v},cancelAnimationFrame(){},performance,matchMedia:()=>({matches:true})};
 async function run(){
 if(canvas)env.window.sheets=await Promise.all(['icons','skin','picnic','bench','case','cards'].map(id=>
@@ -173,5 +173,27 @@ game.state.stage=1;game.state.moves=Array(6).fill(-1);
 tap(320,710);tap(239,184);assert.equal(game.state.moves[0],2);
 console.log('PASS 240 centers, 960 offsets, all hinted cells, 240 drags and alternative move');
 console.log('PASS 240 timed closures and idle stops');
+env.navigator.languages=['zz','uk-UA'];
+env.navigator.language='zz';
+callbacks.languagechange();
+assert.equal(game.state.lang,0);
+for(let n=0;n<240;n++){
+  const i=n%74,previous=game.state.moves.slice();
+  tap(360,35);tap(155,30);
+  assert(game.state.auto);
+  env.navigator.language=api.strings[i].id;
+  callbacks.languagechange();
+  assert.equal(game.state.lang,i);
+  const fresh=vm.runInNewContext('createGame(levels,localStorage,()=>{},deviceLocale())',env);
+  assert.equal(fresh.state.lang,i);
+  assert.deepEqual(Array.from(fresh.state.moves),Array.from(previous));
+  tap(360,35);tap(105+190*(i%2),130+82*Math.floor((i%14)/2));
+  assert(!game.state.auto);
+  env.navigator.language='zz';callbacks.focus();
+  assert.equal(game.state.lang,i);
+}
+tap(360,35);tap(155,30);
+assert.equal(game.state.lang,0);
+console.log('PASS web 240 auto/manual switches, saves, fallback and language changes');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
