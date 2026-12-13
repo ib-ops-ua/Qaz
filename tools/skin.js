@@ -13,12 +13,12 @@ function shadow(blur,y,color='#09285355'){
 }
 for(const shop of [false,true]){
   g.save();g.translate(shop?400:0,0);
-  rect(0,0,400,460,0,...(shop?['#e4f2ff','#9ec3ef','#758bd1']:['#fff5cb','#a9e6ce','#55bcae']));
+  rect(0,0,400,460,0,...(shop?['#e4f2ff','#9ec3ef','#758bd1']:['#fef2cd','#a7e1cf','#60c9bd']));
   g.save();g.clip();
-  g.translate(200,230);g.rotate(shop?-.55:-.25);
+  g.translate(200,230);g.rotate(shop?-.55:-.08);
   for(let n=-360;n<365;n+=36){
-    rect(n,-360,shop?2:15,720,0,'#ffffff20');
-    rect(-360,n,720,shop?2:15,0,'#ffffff20');
+    rect(n,-360,shop?2:17,720,0,'#ffffff40');
+    rect(-360,n,720,shop?2:17,0,'#ffffff40');
   }
   g.restore();
   g.translate(0,460);
