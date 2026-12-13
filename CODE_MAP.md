@@ -15,3 +15,5 @@
 tools/miniatures.py creates art/miniatures.webp (6 columns, 160 px per cell, IDs 0–14 picnic, 15–29 workshop, then decoration). tools/skin.js creates art/skin.webp (two 600 px columns with backdrop, case and four cells). Both clients select a region from these textures at draw time.
 
 2.0.0 uses src/generator.gd visuals() to derive level.sprites from shape families. src/saves.gd reconstructs them from the existing six descriptors. tests/check.gd exports the same choices for Canvas. Each 720×720 object sheet has 16 regions of 180×180 px. art/icons.webp holds the Blender lamp and star only, packed by tools/icons.js. The 560×560 postcard texture has one landscape per half. The old miniature sheet is excluded from Android and the preview.
+
+2.1 • src/generator.gd preserves seed-only loads with legacy=true. web/build.js compacts old IDs using tables indexed by geometry. web/play.js keeps old snapshots until advance. tests/balance.js checks largest-first outcomes, distinct designs and old save recovery. tests/audit_input.gd and tests/web.js exercise the first suggested mask on every level.

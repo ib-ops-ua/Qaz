@@ -43,6 +43,7 @@ setup();point('pointerdown',80,545);point('pointerdown',200,545,2);point('pointe
 setup();point('pointerdown',80,545);resize(800,500);point('pointerup',80,184);shot('16-rotate');
 resize(400,760);setup();tap(302,35);resize(800,500);shot('17-book');tap(302,35);resize(400,1040);shot('18-flip');tap(302,35);resize(400,760);
 setup(3);shot('19-sort');setup(4);shot('20-workshop');
+setup(5);shot("21-mixed");setup(20);s.moves=Array.from(game.level().solution);paint();shot("22-milestone");setup(1);tap(320,710);tap(122,184);shot("23-center");
 // Measure text before Canvas applies maxWidth. One row per locale and stage.
 const raw=ctx.fillText.bind(ctx),rows=['locale,stage,min_width_factor,field'];
 let min=1,field='';

@@ -27,3 +27,18 @@ Local tools/check.sh passed including 10,000 seeds, 240 playable levels per clie
 
 ## 2.0.0 • 13 December 2026
 Local tools/check.sh passed 10,000 seeds including sprite family checks, 240 stages per client, 240 restored sprite maps, 70 locale selections and 40 layout cases. Added 240 timed browser closures with idle checks plus native closing timer assertions. Four accidental input cases repeated across 240 seeds. The two clients use the same exported geometry, with separate layouts. Offscreen Canvas frames are visual evidence for the HTML version only. No human study or physical Android performance result. The QA install intentionally cannot access older packages.
+
+## 2.1.0 • 13 December 2026
+Reference 2.0.0 at bfe762a. Ran bash tools/check.sh, node tests/audit_canvas.js and node tests/web.js --frames. No changes to the older builds. Geometry changes only for newly generated play. Local results before Android export
+
+| Measure | 2.0 | 2.1 |
+|---|---:|---:|
+| First hint center as suggested |44/240|240/240|
+| Four diagonal offsets ±8 |383/960|960/960|
+| Largest first in tray order |240|122|
+| Largest first with reversed ties |240|166|
+| Shape/zone multisets |27|193|
+| Levels with duplicate artwork |25|0|
+| Short side below 8 px in 240×320 simulation |257/1440|0/1440|
+
+Inputs tested in headless Godot and portable client. Both passed 240 hint drags and the center and offset trials. Native and web passed 240 stages, 74 language selections, orientation and recovery tests. The 240 legacy item arrays matched the previous bundle. 10,000 generator seeds checked. All 15,702 distinct openings covered including 10,444 that admit completion. Four accidental-action scenarios each passed across 240 levels. Pixel counts use isolated artwork, alpha ≥128, integer-rounded display dimensions. They do not measure visual acuity. 102 Canvas frames, not device screenshots. Test physical phones, translated copy, actual learning and retention separately. Milestones currently decorate a reward shelf, not a full interactive room.

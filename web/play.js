@@ -2,16 +2,34 @@
 // Storing indexes alone prevents a saved profile from replacing the puzzle.
 function createGame(levels, storage, tone, lang=0) {
   const empty = () => Array(6).fill(-1);
-  let state = {stage:1, moves:empty(), lang, rev:0};
+  let state = {catalog:21,stage:1, moves:empty(), lang, rev:0};
   const ui = {page:-1,pick:-1, turn:0, hint:-1, note:'', drag:null, sound:true};
   const history = [];
+  const pages=Math.ceil(strings.length/14);
+  // Old indices refer to the original geometry even if they happen to
+  // fit the new board. Keep the old stage until the player advances.
+  const original=new Map();
+  function puzzle(s){
+    if(s.catalog===21)return levels[s.stage-1];
+    if(!original.has(s.stage)){
+      const items=legacyItems[s.stage-1];
+      const families={11:[0,1,2,3],21:[4,5,6,7],22:[8,9],31:[10,11],41:[12,13],32:[14,15]},counts={};
+      const sprites=items.map(([w,h])=>{
+        const k=10*Math.max(w,h)+Math.min(w,h),pool=families[k];
+        counts[k]=(counts[k]||0)+1;
+        return pool[(s.stage+counts[k]-2)%pool.length];
+      });
+      original.set(s.stage,{stage:s.stage,theme:levels[s.stage-1].theme,items,sprites,tables:items.map(a=>masks[a.slice(0,3)])});
+    }
+    return original.get(s.stage);
+  }
   function occupancy(s) {
     if (!Number.isInteger(s.stage) || !levels[s.stage-1] ||
         !Array.isArray(s.moves) || s.moves.length!==6) return -1;
     let used=0;
     for (const [i,m] of s.moves.entries()) {
       if (m===-1) continue;
-      const mask=levels[s.stage-1].tables[i][m];
+      const mask=puzzle(s).tables[i][m];
       if (!Number.isInteger(m) || !mask || (mask & used)) return -1;
       used |= mask;
     }
@@ -22,10 +40,10 @@ function createGame(levels, storage, tone, lang=0) {
     try {
       const s=JSON.parse(storage.getItem('picnic-v1-'+i) ?? 'null');
       if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev &&
-          Number.isInteger(s.lang) && s.lang>=0 && s.lang<70 && occupancy(s)>=0) state=s;
+          Number.isInteger(s.lang) && s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) && occupancy(s)>=0) state=s;
     } catch { ui.note='error'; }
   }
-  const level=()=>levels[state.stage-1];
+  const level=()=>puzzle(state);
   const won=()=>occupancy(state)===65535;
   function save() {
     state.rev++;
@@ -59,7 +77,7 @@ function createGame(levels, storage, tone, lang=0) {
       if(inside(336,20,48,50))return 'close';
       if(inside(16,683,110,54))return 'prev';
       if(inside(274,683,110,54))return 'next';
-      for(let i=0;i<14;i++)if(inside(15+190*(i%2),94+82*(i>>1),180,72))return 'lang'+i;
+      for(let i=0;i<14 && ui.page*14+i<strings.length;i++)if(inside(15+190*(i%2),94+82*(i>>1),180,72))return 'lang'+i;
       return '';
     }
     if(inside(280,13,46,46))return 'fold';
@@ -71,6 +89,13 @@ function createGame(levels, storage, tone, lang=0) {
     for(let i=0;i<6;i++)if(state.moves[i]<0&&inside(24+120*(i%3),505+86*Math.floor(i/3),112,77))return 'tray'+i;
     for(let i=0;i<3;i++)if(inside(24+120*i,687,112,52))return ['rotate','undo','hint'][i];
     return '';
+  }
+  // Hit every square of an active placement hint. Removal advice has
+  // no selected piece and must never be converted into a new placement.
+  function destination(c){
+    if(c>=0 && ui.pick>=0 && ui.hint>=0 && (ui.hint>>4)===ui.turn &&
+        (level().tables[ui.pick][ui.hint]&(1<<c)))return ui.hint;
+    return c+16*ui.turn;
   }
   function down(x,y){
     const key=target(x,y);
@@ -95,8 +120,8 @@ function createGame(levels, storage, tone, lang=0) {
     if(!press)return;
     const {key}=press, c=cell(x,y);
     if(ui.drag&&c>=0){
-      press=null;ui.drag=null;ui.note='';ui.hint=-1;
-      place(ui.pick,c+16*ui.turn);return;
+      press=null;ui.drag=null;ui.note='';
+      place(ui.pick,destination(c));return;
     }
     if(!key||key!==target(x,y)||Math.hypot(x-press.x,y-press.y)>16)return cancel();
     const deselect=key.startsWith('tray') && press.before.pick===ui.pick;
@@ -104,12 +129,12 @@ function createGame(levels, storage, tone, lang=0) {
     if(deselect)clear();
     if(key==='fold')return 'fold';
     if(key==='close')ui.page=-1;
-    if(key==='prev'||key==='next')ui.page=(ui.page+(key==='prev'?4:1))%5;
+    if(key==='prev'||key==='next')ui.page=(ui.page+(key==='next'?1:pages-1))%pages;
     if(key.startsWith('lang')){state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
     if(key==='locale')ui.page=Math.floor(state.lang/14);
     if(key==='sound'){ui.sound=!ui.sound;if(ui.sound)tone(550)}
     if(key==='advance'){
-      state.stage=state.stage%levels.length+1;
+      state.catalog=21;state.stage=state.stage%levels.length+1;
       state.moves=empty();history.length=0;recent=-1;clear();save();
     }
     if(c>=0){
@@ -118,7 +143,7 @@ function createGame(levels, storage, tone, lang=0) {
         if(old===recent&&performance.now()<protectedUntil)return;
         if(ui.pick>=0){ui.note='bad';return}
         place(old,-1);
-      }else if(ui.pick>=0)place(ui.pick,c+ui.turn*16);
+      }else if(ui.pick>=0)place(ui.pick,destination(c));
     }
     if(key==='rotate'&&ui.pick>=0){ui.turn=1-ui.turn;ui.note='';ui.hint=-1}
     if(key==='undo'&&history.length){state.moves=history.pop();recent=-1;clear();save()}
@@ -133,5 +158,5 @@ function createGame(levels, storage, tone, lang=0) {
       }
     }
   }
-  return {state,ui,level,won,down,up,cell,cancel,move};
+  return {state,ui,level,won,destination,down,up,cell,cancel,move};
 }

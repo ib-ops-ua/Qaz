@@ -1,10 +1,10 @@
 [
   {
     "level": "Рівень",
-    "pack": "Вибери предмет і торкнися клітинки",
-    "sort": "Зістав позначки на предметах і полицях",
+    "pack": "Вибери предмет і торкнися його верхньої лівої клітинки",
+    "sort": "Зістав позначки. ▲■ підходить усюди",
     "rotate": "Обернути",
-    "undo": "Назад",
+    "undo": "Скасувати",
     "hint": "Підказка",
     "next": "Далі",
     "win": "Усе на місці!",
@@ -26,7 +26,7 @@
   {
     "level": "Level",
     "pack": "Pick an item, then tap a square",
-    "sort": "Match the symbols on items and shelves",
+    "sort": "Match symbols. ▲■ fits either side",
     "rotate": "Rotate",
     "undo": "Undo",
     "hint": "Hint",
@@ -50,7 +50,7 @@
   {
     "level": "Level",
     "pack": "Choose an item, then tap a square",
-    "sort": "Match each item to its shelf symbol",
+    "sort": "Match symbols. ▲■ fits either side",
     "rotate": "Rotate",
     "undo": "Undo",
     "hint": "Hint",
@@ -1678,5 +1678,101 @@
     "done": "सगळे जागेवर!",
     "rtl": false,
     "lang": "MR"
+  },
+  {
+    "level": "Nível",
+    "pack": "Escolha um item e toque na casa superior esquerda",
+    "sort": "Combine os símbolos. ▲■ cabe nos dois lados",
+    "rotate": "Girar",
+    "undo": "Desfazer",
+    "hint": "Dica",
+    "next": "Próximo",
+    "win": "Tudo no lugar!",
+    "bad": "Não cabe aqui",
+    "remove": "Toque no item para retirá-lo",
+    "error": "Não foi possível salvar",
+    "again": "Jogar de novo",
+    "id": "pt-BR",
+    "name": "Português (Brasil)",
+    "title": [
+      "Piquenique",
+      "Oficina"
+    ],
+    "blocked": "Toque no item para retirá-lo",
+    "done": "Tudo no lugar!",
+    "rtl": false,
+    "lang": "BR"
+  },
+  {
+    "level": "સ્તર",
+    "pack": "વસ્તુ પસંદ કરી ઉપર ડાબે આવેલા ખાનાને સ્પર્શ કરો",
+    "sort": "ચિહ્નો મેળવો. ▲■ બંને બાજુ ચાલે",
+    "rotate": "ફેરવો",
+    "undo": "પૂર્વવત્",
+    "hint": "સંકેત",
+    "next": "આગળ",
+    "win": "બધું ગોઠવાઈ ગયું!",
+    "bad": "અહીં નહીં સમાય",
+    "remove": "વસ્તુ કાઢવા તેને સ્પર્શ કરો",
+    "error": "સાચવી શકાયું નથી",
+    "again": "ફરી રમો",
+    "id": "gu",
+    "name": "ગુજરાતી",
+    "title": [
+      "પિકનિક",
+      "કારખાનું"
+    ],
+    "blocked": "વસ્તુ કાઢવા તેને સ્પર્શ કરો",
+    "done": "બધું ગોઠવાઈ ગયું!",
+    "rtl": false,
+    "lang": "GU"
+  },
+  {
+    "level": "ਪੱਧਰ",
+    "pack": "ਚੀਜ਼ ਚੁਣੋ ਅਤੇ ਉੱਪਰ ਖੱਬੇ ਖਾਨੇ ਨੂੰ ਛੂਹੋ",
+    "sort": "ਨਿਸ਼ਾਨ ਮਿਲਾਓ। ▲■ ਦੋਵੇਂ ਪਾਸੇ ਚੱਲਦਾ ਹੈ",
+    "rotate": "ਘੁਮਾਓ",
+    "undo": "ਵਾਪਸ",
+    "hint": "ਸੰਕੇਤ",
+    "next": "ਅੱਗੇ",
+    "win": "ਸਭ ਕੁਝ ਠੀਕ ਹੈ!",
+    "bad": "ਇੱਥੇ ਨਹੀਂ ਆਵੇਗਾ",
+    "remove": "ਚੀਜ਼ ਹਟਾਉਣ ਲਈ ਇਸ ਨੂੰ ਛੂਹੋ",
+    "error": "ਸੰਭਾਲ ਨਹੀਂ ਸਕੇ",
+    "again": "ਫਿਰ ਖੇਡੋ",
+    "id": "pa",
+    "name": "ਪੰਜਾਬੀ",
+    "title": [
+      "ਪਿਕਨਿਕ",
+      "ਵਰਕਸ਼ਾਪ"
+    ],
+    "blocked": "ਚੀਜ਼ ਹਟਾਉਣ ਲਈ ਇਸ ਨੂੰ ਛੂਹੋ",
+    "done": "ਸਭ ਕੁਝ ਠੀਕ ਹੈ!",
+    "rtl": false,
+    "lang": "PA"
+  },
+  {
+    "level": "Nivo",
+    "pack": "Izaberi predmet i dodirni gornje levo polje",
+    "sort": "Upari oznake. ▲■ odgovara obema stranama",
+    "rotate": "Okreni",
+    "undo": "Opozovi",
+    "hint": "Pomoć",
+    "next": "Dalje",
+    "win": "Sve je na mestu!",
+    "bad": "Ovde ne staje",
+    "remove": "Dodirni predmet da ga izvadiš",
+    "error": "Čuvanje nije uspelo",
+    "again": "Ponovo",
+    "id": "sr-Latn",
+    "name": "Srpski (latinica)",
+    "title": [
+      "Piknik",
+      "Radionica"
+    ],
+    "blocked": "Dodirni predmet da ga izvadiš",
+    "done": "Sve je na mestu!",
+    "rtl": false,
+    "lang": "LAT"
   }
 ]

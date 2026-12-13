@@ -48,7 +48,7 @@ func run():
 	tap(g,Vector2(80,530),Vector2(340,154))
 	assert(g.message=="bad" and g.selected==0)
 	var expected := {"en_GB":"en-GB","uk_UA":"uk","zh_TW":"zh-Hant","hi_IN":"hi",
-		"fr_CA":"fr","zh_CN":"zh-Hans","zz":"en-US"}
+		"fr_CA":"fr","zh_CN":"zh-Hans","zz":"en-US","pt_BR":"pt-BR","pa_IN":"pa","gu_IN":"gu","sr_Latn_RS":"sr-Latn"}
 	for code in expected:
 		var idx = Game.Language.choose(code,Game.COPY.data)
 		assert(Game.COPY.data[idx].id==expected[code])
@@ -76,6 +76,34 @@ func run():
 		g.moves = g.level.solution.duplicate()
 		tap(g,Vector2(4,750))
 		assert(g.level.stage==stage)
+	# Every square of a suggested footprint must commit the same placement,
+	# including anchors on the lower shelf and hints that require rotation.
+	for stage in range(1,241):
+		for offset in [Vector2.ZERO,Vector2(8,8),Vector2(-8,-8),Vector2(-8,8),Vector2(8,-8)]:
+			g.begin(stage)
+			tap(g,g.action_box(2).get_center())
+			var idx: int = g.selected
+			var suggested: int = g.suggestion
+			assert(idx>=0 and suggested>=0)
+			var shape = g.level.items[idx]
+			var turn := int(g.turned)
+			var mid = g.anchor_pos(suggested)+Vector2(shape[turn],shape[1-turn])*g.cell_size()/2
+			for c in 16:
+				if g.level.tables[idx][suggested] & (1<<c):
+					assert(g.destination(c)==suggested)
+			tap(g,mid+offset)
+			assert(g.moves[idx]==suggested)
+		g.begin(stage)
+		tap(g,g.action_box(2).get_center())
+		var m: int = g.suggestion
+		var idx: int = g.selected
+		var cells: int = g.level.tables[idx][m]
+		var last := 15
+		while not cells & (1<<last):
+			last -= 1
+		tap(g,g.tray_box(idx).get_center(),g.anchor_pos(last)+Vector2(40,40))
+		assert(g.moves[idx]==m)
+	print("PASS native 240 centers, 960 offsets, all hinted cells and 240 tray drags")
 	g.begin(1)
 	g.compact = true
 	tap(g,Vector2(80,377),Vector2(119,142))

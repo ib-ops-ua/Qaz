@@ -40,7 +40,7 @@ func _init():
 			bad[34] = bad[35]
 		fixture(saves.prefix+str((saves.revision+1)%2),bad)
 		assert(saves.read().level.stage==stage and saves.revision==stage)
-	var normal = Generator.make(8)
+	var normal = Generator.make(8,50000,true)
 	fixture(saves.prefix+"1",[1,501,8,1]+normal.solution)
 	fixture(saves.prefix+"0.tmp",[1,502,9,0]+normal.solution)
 	var legacy = saves.read()

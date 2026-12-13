@@ -77,3 +77,5 @@
 | 70 | mr | मराठी |
 
 0.1.2 • За відсутності профілю гра читає мову ОС або браузера. Невідома локаль переходить до en-US. Вибір із профілю має пріоритет. Кнопки для фінської і філіппінської тепер FI і FIL, а для китайської — 简 і 繁. RTL змінює порядок предметів на таці та кнопок дій. Координати головоломки залишаються сталими.
+
+2.1 ships 74 draft locale options. IDs 70–73 are pt-BR, gu, pa (Gurmukhi), sr-Latn, appended to avoid renumbering earlier saves. Punjabi in Arabic script is not covered. Last page has four valid buttons. Confirm fonts and phrasing on hardware.

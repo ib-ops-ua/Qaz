@@ -10,7 +10,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   function dot(x,y,r,c) {ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
   function text(str,x,y,size,c=ink,max=390) {
     ctx.fillStyle=c;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Georgian","Noto Sans Armenian",Arial,sans-serif';if((y===725 || y===43) && ctx.measureText(str).width>max) {
+    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Gujarati","Noto Sans Gurmukhi","Noto Sans Telugu","Noto Sans Georgian","Noto Sans Armenian",Arial,sans-serif';if((y===725 || y===43) && ctx.measureText(str).width>max) {
       const fitted=Math.max(14,Math.floor(size*max/ctx.measureText(str).width));
       ctx.font=ctx.font.replace(size+'px',fitted+'px');
     }
@@ -19,7 +19,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   // Balance long prompts across lines before Canvas applies horizontal scaling.
   function prompt(str,color){
     const size=scale<.75?19:16;
-    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Telugu",Arial,sans-serif';
+    ctx.font='bold '+size+'px "DejaVu Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Noto Sans Gujarati","Noto Sans Gurmukhi","Noto Sans Telugu",Arial,sans-serif';
     if(ctx.measureText(str).width<=370)return text(str,200,86,size,color,374);
     const words=str.split(' ');
     let best=[str],width=Infinity;
@@ -59,12 +59,19 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
       box(xx-w*step/2-3,yy-h*step/2-3,w*step+6,h*step+6,5,'#fffbeaee');
       for(let r=0;r<h;r++)for(let c=0;c<w;c++)
         box(xx+(c-w/2)*step,yy+(r-h/2)*step,size,size,1.5,ink);
-      if(a[2]>=0){
-        dot(cx-43,cy-(compact?16:24),12,ink);
-        text(a[2]?'■':'▲',cx-43,cy-(compact?16:24),14,milk);
+      if(s.stage>=3){
+        const tagY=cy-(compact?16:24);
+        if(a[2]<0){
+          box(cx-55,tagY-10,30,20,8,ink);
+          text('▲■',cx-40,tagY,12,milk);
+        }else{
+          dot(cx-43,tagY,12,ink);
+          text(a[2]?'■':'▲',cx-43,tagY,14,milk);
+        }
         if(!tall && w!==h)d=77;
       }
       if(!tall)cy-=compact?6:8;
+      if(w>=3 && h===1)cx+=6;
       if(tall)cx-=6;
       if(pick)cy-=3;
     }
@@ -72,7 +79,13 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     ctx.rotate((tall?Math.PI/2:0)+(pick && u.spin?(tall?-1:1)*motion*Math.PI/2:0));
     if(sheet){
       ctx.shadowOffsetY=pick?6:3;ctx.shadowBlur=pick?7:4;ctx.shadowColor='#45251170';
-      ctx.drawImage(sheet,id%4*180,Math.floor(id/4)*180,180,180,-d/2,-d/2,d,d);
+      // Widen the illustration only in the tray. Crop transparent padding
+      // so an enlarged sprite does not sample a neighbouring cell.
+      const ratio=tray && Math.min(w,h)===1 && Math.max(w,h)>=3?
+        (Math.max(w,h)===4?(tall?2.7:1.85):(tall?1.45:1.15)):1;
+      const band=ratio>1?(Math.max(w,h)===4?54:88):180;
+      const height=d*ratio*band/180;
+      ctx.drawImage(sheet,id%4*180,Math.floor(id/4)*180+90-band/2,180,band,-d/2,-height/2,d,height);
     }else dot(0,0,10,ink);
     ctx.restore();
   }
@@ -84,7 +97,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     ctx.save();if(compact)ctx.scale(1,560/760);
     box(0,0,400,760,0,'#bde6d8');
     text(t.name,wide?200:180,45,25,ink,280);text('×',wide?754:360,45,32);
-    for(let i=0;i<14;i++) {
+    for(let i=0;i<14 && u.page*14+i<strings.length;i++) {
       const n=u.page*14+i,entry=strings[n],x=wide?100+200*(i%4):105+190*(i%2),y=wide?126+82*(i>>2):130+82*(i>>1)+(fold===2 && i>=8?160:0);
       box(x-90,y-36,180,72,15,n===s.lang?'#ffce60':milk);
       ctx.direction=entry.rtl?'rtl':'ltr';
@@ -93,7 +106,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
     }
     ctx.save();if(wide)ctx.translate(200,-254);else if(fold===2)ctx.translate(0,160);
     key(16,683,110,54,ink);key(274,683,110,54,ink);
-    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / 5',wide?285:200,710,20);
+    text('‹',71,709,32,milk);text('›',329,709,32,milk);text((u.page+1)+' / '+Math.ceil(strings.length/14),wide?285:200,710,20);
     ctx.restore();ctx.restore();return;
   }
   function progress(x,y){
@@ -117,7 +130,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   box(290,25,28,22,4,ink);box(293,28,22,16,2,milk);
   if(fold===1)box(303,26,2,19,1,ink);
   if(fold===2)box(291,35,26,2,1,ink);
-  prompt(done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':'sort')],u.note?'#93291b':ink);
+  prompt(u.hint>=0 && u.pick>=0 && !u.note?t.hint+'  ↓':done?(s.stage===240?t.done:t.win):t[u.note || (s.stage<3?'pack':'sort')],u.note?'#93291b':ink);
   function boardTransform(){
     if(compact){ctx.translate(200,110);ctx.scale(.61,.61);ctx.translate(-200,-110)}
   }
@@ -130,7 +143,7 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
   const hover=u.drag?game.cell(u.drag.x,u.drag.y):-1;
   let mask=0,accent='#aaffbc';
   if(hover>=0) {
-    mask=level.tables[u.pick][hover+16*u.turn];
+    mask=level.tables[u.pick][game.destination(hover)];
     if(!mask || s.moves.some((m,i)=>m>=0 && (level.tables[i][m]&mask))) {
       mask=mask || 1<<hover;accent='#ff9282';
     }
@@ -154,6 +167,10 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
       ctx.strokeStyle=accent==='#aaffbc'?'#087967':'#a52921';ctx.stroke();
     }
     if(s.stage>=3 && !(occupied&(1<<c)))text(c<8?'▲':'■',x+39,y+39,19,'#665343');
+  }
+  // Show an anchor on the first board. This is not an automatic hint.
+  if(s.stage===1 && !occupied && u.pick>=0 && !mask && !u.drag && !u.note){
+    dot(83,184,14,'#097763');text('↖',83,184,18,milk);
   }
   ctx.restore();
   if(wide && !done) {
@@ -194,7 +211,15 @@ function render(ctx,game,strings,time=0,wide=false,fold=0,compact=false,scale=1)
       if(close>.96){
         box(53,185,294,156,9,milk);
         if(sheets[5])ctx.drawImage(sheets[5],0,level.theme*280+2,560,276,59,191,282,144);
-        for(let n=0;n<3;n++)stamp(33,200+(n-1)*78,381+Math.abs(n-1)*7,n===1?96:74);
+        // Each completed milestone furnishes a permanent spot in this chapter.
+        const step=(s.stage-1)%20+1;
+        box(54,354,292,54,14,'#fff6dc');
+        [1,3,5,10,15,20].forEach((goal,j)=>{
+          const x=80+j*48, id=[0,2,9,8,14,15][j];
+          if(step>=goal && sheets[2+level.theme])
+            ctx.drawImage(sheets[2+level.theme],id%4*180,Math.floor(id/4)*180,180,180,x-22,359,44,44);
+          else text(String(goal),x,381,14,ink);
+        });
       }
     }
     ctx.restore();

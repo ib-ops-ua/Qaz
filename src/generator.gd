@@ -11,7 +11,7 @@ const SHELVES = [
 ]
 
 ## Seed is also the stage number. The first two stages teach free packing.
-static func make(stage: int, budget_us := 50000) -> Dictionary:
+static func make(stage: int, budget_us := 50000, legacy := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = stage
 	var items := []
@@ -23,6 +23,24 @@ static func make(stage: int, budget_us := 50000) -> Dictionary:
 			var design = ids.pop_at(rng.randi_range(0,ids.size()-1))
 			items.insert(rng.randi_range(0,items.size()), [
 				shape[turn],shape[1-turn],shelf if stage >= 3 else -1,design])
+	# Releasing constraints cannot invalidate a shelf tiling. A pair of
+	# triple strips can exhaust the sprite pool, so replace one complete
+	# 4x2 compartment before removing its constraints. Leave old seeds intact.
+	if not legacy and stage>=3:
+		if items.filter(func(a): return maxi(a[0],a[1])==3 and mini(a[0],a[1])==1).size()>2:
+			var shelf: int = 0 if items.filter(func(a): return a[2]==0 and a[0]*a[1]==3).size()==2 else 1
+			var replacement: Array = SHELVES[[0,3,5][stage%3]]
+			var j := 0
+			for item in items:
+				if item[2]==shelf:
+					item[0] = replacement[j][0]
+					item[1] = replacement[j][1]
+					j += 1
+		# Free pieces can bridge both compartments. Vary their number and
+		# position without coupling the generator to any player's strategy.
+		if stage>=5 and stage%7!=0:
+			for i in range(1+rng.randi_range(0,4)):
+				items[i][2] = -1
 	var level := _verify(items, budget_us)
 	level.fallback = level.solution.is_empty()
 	if level.fallback:

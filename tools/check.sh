@@ -15,3 +15,4 @@ for suite in check recovery hints audit_input native; do
 done
 node web/build.js
 node tests/web.js
+node tests/balance.js

@@ -36,7 +36,10 @@ function languageFor(tag,catalog){
   let code=parts[0];
   if(code==='zh')code=parts.includes('hant')||(!parts.includes('hans')&&parts.some(v=>['tw','hk','mo'].includes(v)))?'zh-hant':'zh-hans';
   if(code==='en')code=parts.includes('gb')||parts.includes('uk')?'en-gb':'en-us';
-  if(code==='sr'&&parts.includes('me'))code='cnr';
+  if(code==='pt'&&parts.includes('br'))code='pt-br';
+  if(code==='pa'&&(parts.includes('arab')||(parts.includes('pk')&&!parts.includes('guru'))))code='en-us';
+  if(code==='sr'&&parts.includes('latn'))code='sr-latn';
+  else if(code==='sr'&&parts.includes('me'))code='cnr';
   code=({no:'nb',iw:'he',in:'id',tl:'fil',pt:'pt-pt'})[code]||code;
   const index=catalog.findIndex(t=>t.id.toLowerCase()===code);
   return index<0?1:index;

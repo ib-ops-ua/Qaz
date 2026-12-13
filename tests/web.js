@@ -22,7 +22,7 @@ function tap(x,y,endX=x,endY=y) {
 assert.equal(game.ui.note,'');
 shot('start');
 // Page through the entire selector and reconstruct the client after each choice.
-for(let n=0;n<70;n++) {
+for(let n=0;n<74;n++) {
   tap(360,35);
   if(n%14===0 && n)tap(330,710);
   if(n===56)shot('languages');
@@ -33,7 +33,7 @@ for(let n=0;n<70;n++) {
 }
 tap(360,35);tap(330,710);tap(105,130);
 assert.equal(game.state.lang,0);
-console.log('PASS 70 locale choices and reloads');
+console.log('PASS 74 locale choices and reloads');
 tap(80,545,50,155);assert.equal(game.state.moves[0],0);
 tap(200,710);assert.equal(game.state.moves[0],-1);
 for(let n=1;n<=240;n++) {
@@ -113,8 +113,8 @@ for(const level of api.levels){
   }
   assert.equal(api.suggest(level,Array(6).fill(-1),0).remove,undefined);
 }
-assert.deepEqual([good,dead],[6292,3238]);
-for(const [tag,id] of Object.entries({'zh-TW':'zh-Hant','en_GB':'en-GB','fr-CA':'fr','uk-UA':'uk','hi-IN':'hi','no':'nb','pt-BR':'pt-PT'})){
+assert.deepEqual([good,dead],[10444,5258]);
+for(const [tag,id] of Object.entries({'zh-TW':'zh-Hant','en_GB':'en-GB','fr-CA':'fr','uk-UA':'uk','hi-IN':'hi','no':'nb','pt-BR':'pt-BR','pa-IN':'pa','gu-IN':'gu','sr-Latn-RS':'sr-Latn'})){
   assert.equal(api.strings[api.languageFor(tag,api.strings)].id,id);
 }
 console.log('PASS web openings, timeouts and locale aliases');
@@ -152,6 +152,26 @@ for(let n=1;n<=240;n++){
   now+=600;frame();assert.equal(frame,null);
   tap(200,710);
 }
+// Apply the first hint using both pointer paths. An alternative target
+// outside the hint must still allow the user to choose a different move.
+env.matchMedia=()=>({matches:true});
+for(let n=1;n<=240;n++){
+  for(const [dx,dy] of [[0,0],[-8,8],[8,-8],[-8,-8],[8,8],[null,null]]){
+    game.state.stage=n;game.state.moves=Array(6).fill(-1);
+    tap(320,710);
+    const {pick:i,hint:m,turn:r}=game.ui;
+    const a=game.level().items[i],mask=game.level().tables[i][m];
+    for(let c=0;c<16;c++)if(mask&(1<<c))assert.equal(game.destination(c),m);
+    if(dx===null){
+      const c=31-Math.clz32(mask);
+      tap(80,545,83+c%4*78,184+(c>>2)*78);
+    }else tap(44+(m%4+a[r]/2)*78+dx,145+((m%16>>2)+a[1-r]/2)*78+dy);
+    assert.equal(game.state.moves[i],m);
+  }
+}
+game.state.stage=1;game.state.moves=Array(6).fill(-1);
+tap(320,710);tap(239,184);assert.equal(game.state.moves[0],2);
+console.log('PASS 240 centers, 960 offsets, all hinted cells, 240 drags and alternative move');
 console.log('PASS 240 timed closures and idle stops');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

@@ -2,6 +2,7 @@
 ## File contents are data, never executable resources. See tests/check.gd.
 extends RefCounted
 
+const COPY = preload("res://strings.json")
 const Generator = preload("res://src/generator.gd")
 const Board = preload("res://src/board.gd")
 var prefix := "user://pack-v1-"
@@ -12,7 +13,7 @@ var revision := 0
 func restore_level(data: Array) -> Dictionary:
 	if data[0]==1 and data.size()==10:
 		# V1 stored only the seed. Upgrade lazily on the next successful move.
-		return Generator.make(data[2])
+		return Generator.make(data[2],50000,true)
 	if data[0]!=2 or data.size()!=42 or data[40] not in [0,1] or data[41] not in [0,1]:
 		return {}
 	var items := []
@@ -57,7 +58,7 @@ func read() -> Dictionary:
 		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and abs(v)<=9007199254740991 and v==int(v)):
 			continue
 		data = data.map(func(v): return int(v))
-		if data[1]%2!=slot or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<0 or data[3]>=70:
+		if data[1]%2!=slot or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<0 or data[3]>=COPY.data.size():
 			continue
 		var moves = data.slice(4,10)
 		var level = restore_level(data)
@@ -69,7 +70,7 @@ func read() -> Dictionary:
 ## Close before rename so an incomplete temporary file is never selected.
 func write(level: Dictionary, language: int, moves: Array) -> bool:
 	var path := prefix + str((revision+1)%2)
-	if language<0 or language>=70 or Board.occupied(level,moves)<0:
+	if language<0 or language>=COPY.data.size() or Board.occupied(level,moves)<0:
 		return false
 	var data := [2,revision+1,level.stage,language]+moves
 	for item in level.items:

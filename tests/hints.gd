@@ -31,6 +31,6 @@ func _init():
 			var hint = Hints.new().suggest(level,prefix)
 			assert(hint.has("plan") and Board.occupied(level,hint.plan)==Board.FULL)
 			prefix[i] = level.solution[i]
-	assert(viable==6292 and blocked==3238)
-	print("PASS 6292 viable openings, 3238 dead ends, 1440 prefixes, 240 timeouts")
+	assert(viable==10444 and blocked==5258)
+	print("PASS ",viable," viable openings, ",blocked," dead ends, 1440 prefixes, 240 timeouts")
 	quit()

@@ -189,6 +189,14 @@ func hint():
 			suggestion = advice.plan[selected]
 			turned = suggestion>=16
 
+## Preview and release use the same move index. Only a live placement
+## suggestion may snap. The crossed-out removal hint is never an anchor.
+func destination(cell: int) -> int:
+	if cell>=0 and selected>=0 and suggestion>=0 and suggestion/16==int(turned):
+		if level.tables[selected][suggestion] & (1<<cell):
+			return suggestion
+	return cell+16*int(turned)
+
 func origin() -> Vector2:
 	return Vector2(92,115) if compact else ORIGIN
 
@@ -248,7 +256,7 @@ func target(pos: Vector2) -> String:
 		for right in [false,true]:
 			if nav_box(right).has_point(pos):
 				return "next" if right else "prev"
-		for i in 14:
+		for i in mini(14,COPY.data.size()-page*14):
 			if menu_box(i).has_point(pos):
 				return "lang"+str(i)
 		return ""
@@ -321,8 +329,7 @@ func _input(event):
 		dragging = false
 		cancel_press()
 		message = ""
-		suggestion = -1
-		move_item(selected,cell+16*int(turned))
+		move_item(selected,destination(cell))
 		return
 	if key!=target(pos) or start_pos.distance_to(pos)>16:
 		cancel_press()
@@ -344,7 +351,8 @@ func activate(key: String, cell: int):
 	elif key=="close":
 		page = -1
 	elif key=="next" or key=="prev":
-		page = (page+(1 if key=="next" else 4))%5
+		var pages := ceili(COPY.data.size()/14.0)
+		page = posmod(page+(1 if key=="next" else -1),pages)
 	elif key.begins_with("lang"):
 		language = page*14+int(key.substr(4))
 		page = -1
@@ -365,7 +373,7 @@ func activate(key: String, cell: int):
 				move_item(i,-1)
 				return
 		if selected>=0:
-			move_item(selected,cell+16*int(turned))
+			move_item(selected,destination(cell))
 	elif key=="rotate" and selected>=0:
 		suggestion = -1
 		message = ""
@@ -426,23 +434,36 @@ func piece(i: int, pos: Vector2, turn: bool, scale_px: float, on_board := false)
 		for r in h:
 			for c in w:
 				box(Rect2(start+Vector2(c,r)*step,Vector2.ONE*(step-1)),INK,1)
-		if item[2]>=0:
+		if level.stage>=3:
 			var tag := pos+Vector2(-43,-16 if compact else -24)
-			draw_circle(tag,12,INK)
-			label(["▲","■"][item[2]],tag.x,tag.y+5,14,Color.WHITE)
+			if item[2]<0:
+				box(Rect2(tag-Vector2(12,10),Vector2(30,20)),INK,8)
+				label("▲■",tag.x+3,tag.y+4,12,Color.WHITE)
+			else:
+				draw_circle(tag,12,INK)
+				label(["▲","■"][item[2]],tag.x,tag.y+5,14,Color.WHITE)
 			if not tall and w!=h:
 				d = 77
 		if tall:
 			pos.x -= 6
 		else:
 			pos.y -= 6 if compact else 8
+		if w>=3 and h==1:
+			pos.x += 6
 		if pick:
 			pos.y -= 3
 	var angle := PI/2 if tall else 0.0
 	if pick:
 		angle += (-1 if tall else 1)*PI/2*spin/0.155
-	var src := Rect2(id%4*180,id/4*180,180,180)
-	var dest := Rect2(-Vector2.ONE*d/2,Vector2.ONE*d)
+	# Spread thin silhouettes across the tray without changing the board mask.
+	var ratio := 1.0
+	var band := 180
+	if tray and mini(w,h)==1 and maxi(w,h)>=3:
+		band = 54 if maxi(w,h)==4 else 88
+		ratio = (2.7 if tall else 1.85) if band==54 else (1.45 if tall else 1.15)
+	var src := Rect2(id%4*180,id/4*180+90-band/2,180,band)
+	var extent := Vector2(d,d*ratio*band/180.0)
+	var dest := Rect2(-extent/2,extent)
 	draw_set_transform(pos+Vector2(0,5 if pick else 3),angle)
 	draw_texture_rect_region(objects[level.theme],dest,src,Color("3b190f50"))
 	draw_set_transform(pos,angle)
@@ -474,7 +495,7 @@ func draw_menu(t: Dictionary):
 	label(t.name,200 if wide else 180,46,23,INK,280)
 	box(close_box(),INK)
 	label("×",close_box().get_center().x,46,29,Color.WHITE)
-	for i in 14:
+	for i in mini(14,COPY.data.size()-page*14):
 		var n := page*14+i
 		var entry = COPY.data[n]
 		var rect := menu_box(i)
@@ -486,7 +507,7 @@ func draw_menu(t: Dictionary):
 		var nav := nav_box(right)
 		box(nav,INK)
 		label("›" if right else "‹",nav.get_center().x,nav.get_center().y+10,32,Color.WHITE)
-	label(str(page+1)+" / 5",600 if wide else 200,nav_box(true).get_center().y+7,20)
+	label(str(page+1)+" / "+str(ceili(COPY.data.size()/14.0)),600 if wide else 200,nav_box(true).get_center().y+7,20)
 
 func _draw():
 	var t = COPY.data[language]
@@ -512,6 +533,8 @@ func _draw():
 	button(LANGUAGE_BUTTON)
 	label(t.lang,362,39,17,Color.WHITE,55)
 	var prompt = t.win if won() else (t.pack if level.stage<3 else t.sort)
+	if suggestion>=0 and selected>=0:
+		prompt = t.hint+"  ↓"
 	instruction(t[message] if message else prompt,Color("922b1c") if message else INK)
 	var side := cell_size()
 	var board := Rect2(origin(),Vector2.ONE*side*4)
@@ -537,12 +560,12 @@ func _draw():
 	var mask := 0
 	var valid := true
 	if hover>=0:
-		mask = level.tables[selected][hover+16*int(turned)]
+		mask = level.tables[selected][destination(hover)]
 		valid = mask!=0 and not (mask & Board.occupied(level,moves))
 		if not valid:
 			mask = 1<<hover
 	elif suggestion>=0:
-		mask = level.tables[selected][suggestion]
+		mask = level.tables[selected if selected>=0 else conflict][suggestion]
 	var occupied := Board.occupied(level,moves)
 	for c in 16:
 		var p := anchor_pos(c)
@@ -552,6 +575,10 @@ func _draw():
 			draw_rect(slot,Color("087967" if valid else "a52921"),false,2)
 		if level.stage>=3 and not (occupied & (1<<c)):
 			label("▲" if c<8 else "■",p.x+side/2,p.y+side/2+7,21)
+	if level.stage==1 and not occupied and selected>=0 and not mask and not dragging and message=="":
+		var first := origin()+Vector2.ONE*side/2
+		draw_circle(first,14,Color("097763"))
+		label("↖",first.x,first.y+6,18,Color.WHITE)
 	for i in 6:
 		var tray := tray_box(i)
 		var p := tray.get_center()
@@ -584,8 +611,17 @@ func _draw():
 				var frame := Rect2(mid-Vector2(1.8,1.4)*side,Vector2(3.6,1.8)*side)
 				box(frame.grow(5),Color("fff9e8"),8)
 				draw_texture_rect_region(cards,frame,Rect2(0,level.theme*280+2,560,276))
-				for n in 3:
-					stamp(33,mid+Vector2((n-1)*side,side+absi(n-1)*7),side*(1.2 if n==1 else 0.9))
+				var row := mid+Vector2(0,side)
+				box(Rect2(row-Vector2(1.86,0.36)*side,Vector2(3.72,0.72)*side),Color("fff6dc"),12)
+				for j in 6:
+					var goal: int = [1,3,5,10,15,20][j]
+					var id: int = [0,2,9,8,14,15][j]
+					var point := row+Vector2((j-2.5)*side*0.61,0)
+					if (level.stage-1)%20+1>=goal:
+						var extent := Vector2.ONE*side*0.56
+						draw_texture_rect_region(objects[level.theme],Rect2(point-extent/2,extent),Rect2(id%4*180,id/4*180,180,180))
+					else:
+						label(str(goal),point.x,point.y+5,14)
 		var center := (tray_box(1).get_center()+tray_box(4).get_center())/2
 		var step: int = (level.stage-1)%20+1
 		box(Rect2(center-Vector2(160,39),Vector2(320,78)),Color("fffdf3ed"),24)

@@ -12,3 +12,6 @@ Current-position hints, reversible press handling, explicit rotation, compact la
 
 # 2.0.0 QA
 Two redesigned themes with 32 object illustrations, visual size diagrams, dashed slots, short turn and placement animations, closing case, two postcards and 20-stage progress display. No changes to legal placements or saved item descriptors. Android version code 4, isolated QA package ending in qa200.
+
+# 2.1.0 QA
+Fixed active hint targeting and drag previews. Added flexible placement across compartments, unique tray designs, thicker tray illustrations, a milestone shelf, four appended language variants and legacy stage recovery. Android version code 5. No payment SDK.

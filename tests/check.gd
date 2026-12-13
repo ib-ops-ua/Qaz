@@ -9,12 +9,14 @@ func _init():
 	var csv := FileAccess.open("res://build/results.csv",FileAccess.WRITE)
 	csv.store_line("seed,total_us,solver_us,nodes,solved,fallback")
 	var catalog := []
+	var old_items := []
 	var saves = Saves.new()
 	saves.prefix = "user://check-"
 	for stage in range(1,10001):
 		var start := Time.get_ticks_usec()
 		var level = Generator.make(stage)
 		var elapsed := Time.get_ticks_usec()-start
+		assert(level.sprites.all(func(id): return level.sprites.count(id)==1))
 		for i in 6:
 			var a = level.items[i]
 			var key := 10*maxi(a[0],a[1])+mini(a[0],a[1])
@@ -46,6 +48,9 @@ func _init():
 			assert(state.level.sprites==level.sprites)
 			level.erase("solve_us")
 			catalog.append(level)
+			old_items.append(Generator.make(stage,50000,true).items)
+	var old := FileAccess.open("res://build/legacy.json",FileAccess.WRITE)
+	old.store_string(JSON.stringify(old_items))
 	assert(Generator.make(1,0).fallback)
 	assert(Generator.Solver.new().solve([[1,1,-1]],Time.get_ticks_usec()+50000).is_empty())
 	var out := FileAccess.open("res://build/levels.json",FileAccess.WRITE)
