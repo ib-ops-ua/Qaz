@@ -3,3 +3,5 @@ Native and HTML gameplay, adjustable layouts, 70 draft localizations and verifie
 Pending device QA, language review, independent code review, richer items, balance, world progression, monetization and release AAB. Android debug outputs are per-run artifacts. Measure APK bytes from the actual package, not the artifact archive. No device FPS or RAM results. Cost 0 UAH. Start with TASKS.md.
 
 0.1.1 adds exact native board snapshots including fallback items. Local checks passed. The earlier 0.1.0 Android run 49039293142 produced a signed debug APK (57,583,023 bytes). Debug signing is ephemeral. Do not assume in-place upgrades across CI builds.
+
+13.12.2026 • Input and retention audit for 3d06091 in reports/audit. Baseline checks passed. Gameplay unchanged. Prioritize hint correctness and gesture cancellation before retention experiments. No device or human study results.

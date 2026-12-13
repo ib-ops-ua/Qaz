@@ -1,0 +1,6 @@
+{
+  "second_tap_removes": 240,
+  "swipe_removes": 240,
+  "below_undo_removes": 240,
+  "bottom_margin_advances": 240
+}
