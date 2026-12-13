@@ -53,11 +53,11 @@ jobs:
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify build/PerfectOrder.apk
           # Ephemeral debug certificates cannot update a previous installation.
           # Give the optional parallel test build a distinct package and label.
-          sed -i 's/org.perfectorder.puzzleworld/org.perfectorder.puzzleworld.qa013/;s|package/name="Perfect Order"|package/name="Perfect Order QA 013"|' export_presets.cfg
-          godot --headless --export-debug Android build/PerfectOrder-qa013.apk
-          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify build/PerfectOrder-qa013.apk
-          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging build/PerfectOrder-qa013.apk > "$RUNNER_TEMP/qa-package.txt"
-          grep -F "package: name='org.perfectorder.puzzleworld.qa013'" "$RUNNER_TEMP/qa-package.txt"
+          sed -i 's/org.perfectorder.puzzleworld/org.perfectorder.puzzleworld.qa200/;s|package/name="Perfect Order"|package/name="Perfect Order QA 200"|' export_presets.cfg
+          godot --headless --export-debug Android build/PerfectOrder-qa200.apk
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify build/PerfectOrder-qa200.apk
+          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging build/PerfectOrder-qa200.apk > "$RUNNER_TEMP/qa-package.txt"
+          grep -F "package: name='org.perfectorder.puzzleworld.qa200'" "$RUNNER_TEMP/qa-package.txt"
           sha256sum build/PerfectOrder*.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

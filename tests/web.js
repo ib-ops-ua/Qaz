@@ -11,7 +11,7 @@ const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get widt
 const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
   window:{devicePixelRatio:2,addEventListener:(k,v)=>callbacks[k]=v},cancelAnimationFrame(){},performance,matchMedia:()=>({matches:true})};
 async function run(){
-if(canvas)env.window.sheets=await Promise.all(['miniatures','skin'].map(id=>
+if(canvas)env.window.sheets=await Promise.all(['icons','skin','picnic','bench','case','cards'].map(id=>
   require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const game=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+';game',env);
 function shot(name){if(canvas)fs.writeFileSync('screenshots/'+name+'.png',canvas.toBuffer('image/png'));}
@@ -129,5 +129,29 @@ Object.assign(env.document.body,{clientWidth:400,clientHeight:560});
 callbacks.resize();tap(80,377,129,155);assert.equal(game.state.moves[0],0);
 tap(200,512);assert.equal(game.state.moves[0],-1);
 console.log('PASS compact and RTL gesture targets');
+// Advance a deterministic clock through the lid animation and verify idle stops.
+let now=20000, frame=null;
+env.matchMedia=()=>({matches:false});
+env.performance={now:()=>now};
+env.requestAnimationFrame=cb=>{frame=cb;return 1};
+env.cancelAnimationFrame=()=>{frame=null};
+Object.assign(env.document.body,{clientWidth:400,clientHeight:760});
+callbacks.resize();
+for(let n=1;n<=240;n++){
+  game.state.stage=n;
+  const plan=game.level().solution;
+  game.state.moves=Array.from(plan);game.state.moves[5]=-1;
+  game.ui.pick=-1;game.ui.turn=0;
+  const m=plan[5];
+  tap(320,631);
+  if(m>=16)tap(80,710);
+  tap(83+78*(m%4),184+78*((m%16)>>2));
+  assert(game.won() && frame);
+  now+=400;frame();assert(frame);
+  if(n===1)shot('closing');
+  now+=600;frame();assert.equal(frame,null);
+  tap(200,710);
+}
+console.log('PASS 240 timed closures and idle stops');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

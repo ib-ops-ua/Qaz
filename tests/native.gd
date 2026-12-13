@@ -19,8 +19,11 @@ func run():
 	var game = Game.new()
 	game.store_game.prefix = "user://ui-check-"
 	root.add_child(game)
-	assert(game.miniatures.get_size()==Vector2(960,960))
+	assert(game.miniatures.get_size()==Vector2(320,160))
 	assert(game.skin.get_size()==Vector2(1200,1440))
+	assert(game.cards.get_size()==Vector2(560,560))
+	for sheet in game.objects+[game.suitcase]:
+		assert(sheet.get_size()==Vector2(720,720))
 	game.begin(1)
 	game.language = 0
 	for size in [Vector2(240,320),Vector2(320,568),Vector2(360,800),Vector2(390,844),
@@ -67,6 +70,9 @@ func run():
 			click(game,p,target)
 			assert(game.moves[i]==move)
 		assert(game.won())
+		assert(game.closing>0)
+		game._process(1.0)
+		assert(game.closing==0)
 		if stage%20==0:
 			await process_frame
 		click(game,Vector2(200,710),Vector2(200,710))

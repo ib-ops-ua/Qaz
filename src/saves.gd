@@ -33,6 +33,7 @@ func restore_level(data: Array) -> Dictionary:
 		"solution":data.slice(34,40),"theme":data[40],"fallback":bool(data[41])}
 	if Board.occupied(level,level.solution)!=Board.FULL:
 		return {}
+	level.sprites = Generator.visuals(items,level.stage)
 	return level
 
 ## Return the newest verified state. Reject detached revisions and invalid moves.

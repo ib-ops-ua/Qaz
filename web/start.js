@@ -24,7 +24,7 @@ let frame;
 function paint() {
   cancelAnimationFrame(frame);
   render(ctx,game,strings,performance.now(),view.wide,fold,view.compact,view.scale);
-  if(game.won() && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame=requestAnimationFrame(paint);
+  if(game.ui.until>performance.now()) frame=requestAnimationFrame(paint);
 }
 // Resizing cancels capture only. The selected item and all prior moves survive.
 function resize() {
@@ -56,8 +56,15 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
     else if(type==='pointermove')game.move(x,y);
     else {
       active=null;
+      const u=game.ui, before=game.state.moves,turn=u.turn;
       if(type!=='pointerup')game.cancel();
       else if(game.up(x,y)==='fold'){fold=(fold+1)%3;resize();return}
+      if(type==='pointerup' && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        u.spin=turn!==u.turn && u.pick>=0;
+        u.land=game.state.moves.findIndex((m,i)=>m>=0 && m!==before[i]);
+        u.duration=game.won()?920:u.spin?155:225;
+        u.until=(u.land>=0||u.spin)?performance.now()+u.duration:0;
+      }
     }
     paint();
   });

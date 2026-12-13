@@ -27,10 +27,17 @@ var message := ""
 var suggestion := -1
 var sound := AudioStreamPlayer.new()
 var pop := 0.0
+var spin := 0.0
+var closing := 0.0
+var objects: Array[Texture2D] = []
+var suitcase: Texture2D
+var cards: Texture2D
 
 ## Redraw only during the short landing pulse, never while the board is idle.
 func _process(delta):
-	if pop>0:
+	if pop>0 or spin>0 or closing>0:
+		spin = maxf(0,spin-delta)
+		closing = maxf(0,closing-delta)
 		pop = maxf(0,pop-delta)
 		queue_redraw()
 
@@ -65,20 +72,23 @@ func atlas(path: String) -> Texture2D:
 
 func stamp(id: int, center: Vector2, diameter: float):
 	var size := Vector2.ONE*diameter
-	draw_texture_rect_region(miniatures,Rect2(center-size/2,size),Rect2(id%6*160,id/6*160,160,160))
+	draw_texture_rect_region(miniatures,Rect2(center-size/2,size),Rect2((id-32)*160,0,160,160))
 
 func panel(source: Rect2, target: Rect2):
 	source.position.x += 400*level.theme
 	draw_texture_rect_region(skin,target,Rect2(source.position*1.5,source.size*1.5))
 
 func button(rect: Rect2, gold := false):
-	box(Rect2(rect.position+Vector2(0,5),rect.size),Color("a8532b" if gold else "112943"),16)
+	box(Rect2(rect.position+Vector2(0,5),rect.size),Color("a8532b" if gold else "064f4c"),16)
 	box(rect,Color("ffce60") if gold else INK,16)
-	box(rect.grow(-2),Color("ffdc7a" if gold else "216077"),14)
+	box(rect.grow(-2),Color("ffdc7a" if gold else "008377"),14)
 	box(Rect2(rect.position+Vector2(9,3),Vector2(rect.size.x-18,2)),Color("ffffff60"),1)
 
 func _ready():
-	miniatures = atlas("res://art/miniatures.webp")
+	objects = [atlas("res://art/picnic.webp"),atlas("res://art/bench.webp")]
+	cards = atlas("res://art/cards.webp")
+	suitcase = atlas("res://art/case.webp")
+	miniatures = atlas("res://art/icons.webp")
 	skin = atlas("res://art/skin.webp")
 	get_viewport().size_changed.connect(resize_board)
 	resize_board()
@@ -96,6 +106,9 @@ func _ready():
 
 ## Stage number doubles as seed. Never carry undo history across levels.
 func begin(stage: int):
+	spin = 0
+	closing = 0
+	pop = 0
 	level = Generator.make(stage)
 	moves = [-1,-1,-1,-1,-1,-1]
 	history.clear()
@@ -144,6 +157,7 @@ func move_item(index: int, move: int):
 	turned = false
 	suggestion = -1
 	pop = 0.22
+	closing = 0.92 if won() else 0.0
 	chime()
 	persist()
 
@@ -356,6 +370,7 @@ func activate(key: String, cell: int):
 		suggestion = -1
 		message = ""
 		turned = not turned
+		spin = 0.155
 	elif key=="undo" and history:
 		moves = history.pop_back()
 		recent = -1
@@ -389,27 +404,50 @@ func label(value: String, x: float, y: float, size: int, color := INK, limit := 
 func anchor_pos(cell: int) -> Vector2:
 	return origin()+Vector2(cell%4,(cell%16)/4)*cell_size()
 
+## Dimensions of the saved piece determine orientation and occupied cells.
+## The miniature diagram remains readable independently of sprite aspect.
 func piece(i: int, pos: Vector2, turn: bool, scale_px: float, on_board := false):
 	var item = level.items[i]
-	var size := Vector2(item[int(turn)],item[1-int(turn)])*scale_px
-	var rect := Rect2(pos-size/2,size).grow(-2)
-	var color := Color(COLORS[i])
-	box(Rect2(rect.position+Vector2(0,2),rect.size),color.darkened(0.36))
-	box(rect,color)
-	box(rect.grow(-1).grow_side(SIDE_BOTTOM,-3),Color("ffffff4a"))
-	for k in range(1,item[int(turn)]):
-		var x := rect.position.x+k*scale_px-2
-		draw_line(Vector2(x,rect.position.y+3),Vector2(x,rect.end.y-3),Color("70402f44"),1.5)
-	for k in range(1,item[1-int(turn)]):
-		var y := rect.position.y+k*scale_px-2
-		draw_line(Vector2(rect.position.x+3,y),Vector2(rect.end.x-3,y),Color("70402f44"),1.5)
-	var d := minf(minf(rect.size.x,rect.size.y)+6,scale_px*1.48)
-	box(Rect2(pos+Vector2(-0.35,0.21)*d,Vector2(0.7,0.2)*d),Color("51224133"))
-	stamp(item[3]+15*level.theme,pos-Vector2(0,2),d)
-	if item[2]>=0:
-		var tag := rect.position+Vector2(14,14) if on_board else pos+Vector2(-39,-15 if compact else -22)
-		draw_circle(tag,14,INK)
-		label(["▲","■"][item[2]],tag.x,tag.y+6,16,Color.WHITE)
+	var w: int = item[int(turn)]
+	var h: int = item[1-int(turn)]
+	var id: int = level.sprites[i]
+	var tall := h>w
+	var tray := scale_px==0
+	var pick := tray and i==selected
+	var d := scale_px*maxi(w,h)*0.97
+	if on_board and recent==i:
+		d *= 1.0+0.055*sin(PI*pop/0.22)
+	if tray:
+		d = (44 if compact else 60) if w==h else ((48 if compact else 66) if tall else 91)
+		var step := 6 if compact else 7
+		var center := pos+Vector2(29,7) if tall else pos+Vector2(0,20 if compact else 28)
+		var start := center-Vector2(w,h)*step/2
+		box(Rect2(start,Vector2(w,h)*step).grow(3),Color("fffbeaee"),5)
+		for r in h:
+			for c in w:
+				box(Rect2(start+Vector2(c,r)*step,Vector2.ONE*(step-1)),INK,1)
+		if item[2]>=0:
+			var tag := pos+Vector2(-43,-16 if compact else -24)
+			draw_circle(tag,12,INK)
+			label(["▲","■"][item[2]],tag.x,tag.y+5,14,Color.WHITE)
+			if not tall and w!=h:
+				d = 77
+		if tall:
+			pos.x -= 6
+		else:
+			pos.y -= 6 if compact else 8
+		if pick:
+			pos.y -= 3
+	var angle := PI/2 if tall else 0.0
+	if pick:
+		angle += (-1 if tall else 1)*PI/2*spin/0.155
+	var src := Rect2(id%4*180,id/4*180,180,180)
+	var dest := Rect2(-Vector2.ONE*d/2,Vector2.ONE*d)
+	draw_set_transform(pos+Vector2(0,5 if pick else 3),angle)
+	draw_texture_rect_region(objects[level.theme],dest,src,Color("3b190f50"))
+	draw_set_transform(pos,angle)
+	draw_texture_rect_region(objects[level.theme],dest,src)
+	draw_set_transform(Vector2.ZERO)
 
 ## Prefer a balanced line break over horizontal compression on narrow screens.
 func instruction(value: String, color: Color):
@@ -458,12 +496,11 @@ func _draw():
 	if page>=0:
 		draw_menu(t)
 		return
-	for x in [5,395]:
-		stamp(21 if level.theme else 30,Vector2(x,174),50)
-		stamp(22 if level.theme else 31,Vector2(x,216),44)
-		stamp(20 if level.theme else 30,Vector2(x,417),40)
-	box(Rect2(8,5,262,52),Color("fffdf2be"),22)
-	label(t.title[level.theme],139,49,24,INK,247)
+	box(Rect2(7,60,386,38),Color("fffdf2aa"),18)
+	box(Rect2(8,5,68,52),Color("fffdf2be"),18)
+	label(str(6-moves.count(-1))+" / 6",42,38,17,INK,62)
+	box(Rect2(82,5,188,52),Color("fffdf2be"),22)
+	label(t.title[level.theme],176,49,24,INK,180)
 	box(FOLD_BUTTON,Color.WHITE)
 	box(Rect2(288,21,29,23),INK,4)
 	box(Rect2(291,24,23,17),Color.WHITE,2)
@@ -471,18 +508,31 @@ func _draw():
 		draw_line(Vector2(302,23),Vector2(302,42),INK,2)
 	elif fold==2:
 		draw_line(Vector2(290,32),Vector2(315,32),INK,2)
-	label(t.level+" "+str(level.stage),139,23,15,INK,235)
+	label(t.level+" "+str(level.stage),176,23,15,INK,180)
 	button(LANGUAGE_BUTTON)
 	label(t.lang,362,39,17,Color.WHITE,55)
 	var prompt = t.win if won() else (t.pack if level.stage<3 else t.sort)
 	instruction(t[message] if message else prompt,Color("922b1c") if message else INK)
 	var side := cell_size()
 	var board := Rect2(origin(),Vector2.ONE*side*4)
-	# The inner grid in the baked case starts at (40,35) in a 400-unit square.
-	# Compress only the lid so two-line instructions clear the latches.
+	# Squeeze the rim above the field, keeping the 16 input anchors unchanged.
 	var left := board.position.x-side/2.0
-	panel(Rect2(0,460,400,35),Rect2(left,board.position.y-16,side*5,16))
-	panel(Rect2(0,495,400,365),Rect2(left,board.position.y,side*5,365*side/80.0))
+	if level.theme:
+		panel(Rect2(0,460,400,35),Rect2(left,board.position.y-16,side*5,16))
+		panel(Rect2(0,495,400,365),Rect2(left,board.position.y,side*5,365*side/80.0))
+		box(board,Color("e3eef7"),9)
+	else:
+		var x := board.position.x-side*0.4
+		var width := side*4.8
+		draw_texture_rect_region(suitcase,Rect2(x,board.position.y-17,width,17),Rect2(0,0,720,67))
+		draw_texture_rect_region(suitcase,Rect2(x,board.position.y,width,side*4.5),Rect2(0,67,720,653))
+	if level.stage>=3:
+		box(Rect2(board.position+Vector2(0,side*2),Vector2(side*4,side*2)),Color("81d9e777"),8)
+	for i in range(1,4):
+		var start := board.position+Vector2(i*side,0)
+		draw_dashed_line(start,start+Vector2(0,4*side),Color("75533273"),1.5,5)
+		start = board.position+Vector2(0,i*side)
+		draw_dashed_line(start,start+Vector2(4*side,0),Color("75533273"),1.5,5)
 	var hover := cell_at(pointer) if dragging else -1
 	var mask := 0
 	var valid := true
@@ -493,36 +543,57 @@ func _draw():
 			mask = 1<<hover
 	elif suggestion>=0:
 		mask = level.tables[selected][suggestion]
+	var occupied := Board.occupied(level,moves)
 	for c in 16:
 		var p := anchor_pos(c)
-		var tile := 0 if c<8 or level.stage<3 else 1
 		if mask & (1<<c):
-			tile = 2 if valid else 3
-		panel(Rect2(tile*100,860,100,100),Rect2(p,Vector2.ONE*side).grow(-1.5))
-		if level.stage<3:
-			draw_circle(p+Vector2.ONE*side/2,3,Color("52344a35"))
-		if level.stage>=3:
+			var slot := Rect2(p,Vector2.ONE*side).grow(-1)
+			box(slot,Color("53efd9ad" if valid else "ff735eaa"),8)
+			draw_rect(slot,Color("087967" if valid else "a52921"),false,2)
+		if level.stage>=3 and not (occupied & (1<<c)):
 			label("▲" if c<8 else "■",p.x+side/2,p.y+side/2+7,21)
 	for i in 6:
 		var tray := tray_box(i)
 		var p := tray.get_center()
-		box(Rect2(tray.position+Vector2(0,4),tray.size),Color("15426466"),17)
-		box(tray,INK if i==selected else Color("fffaf0" if moves[i]<0 else "ffffff77"),17)
 		if i==selected:
-			box(tray.grow(-3),Color("fff49f"),15)
+			box(tray,Color("00776a"),20)
+			box(tray.grow(-3),Color("ffffdb"),18)
 		var item = level.items[i]
 		if moves[i]<0:
 			var rotation := int(i==selected and turned)
-			var unit := minf(54,minf(103.0/item[rotation],(tray.size.y-7)/item[1-rotation]))
-			piece(i,p,rotation==1,unit)
+			piece(i,p,rotation==1,0)
 		else:
-			stamp(33,p,43)
+			if not won():
+				draw_circle(p,15,Color("fffced88"))
+				label("✓",p.x,p.y+6,19,Color("186b5c"))
 			var turn: int = moves[i]/16
 			var anchor := anchor_pos(moves[i])
 			piece(i,anchor+Vector2(item[turn],item[1-turn])*side/2,turn==1,side,true)
 			if conflict==i:
 				label("×",anchor.x+side-15,anchor.y+24,25,Color("921a14"))
-	if wide:
+	if won():
+		var fraction := clampf((0.74-closing/0.92)*2.7,0,1)
+		if fraction>0:
+			var lid := board.grow(3)
+			lid.size.y *= fraction
+			box(lid,Color("265893" if level.theme else "c74a24"),17)
+			if lid.size.y>16:
+				box(lid.grow(-7),Color("457ac9" if level.theme else "ed7144"),14)
+			if fraction>0.96:
+				var mid := board.get_center()
+				var frame := Rect2(mid-Vector2(1.8,1.4)*side,Vector2(3.6,1.8)*side)
+				box(frame.grow(5),Color("fff9e8"),8)
+				draw_texture_rect_region(cards,frame,Rect2(0,level.theme*280+2,560,276))
+				for n in 3:
+					stamp(33,mid+Vector2((n-1)*side,side+absi(n-1)*7),side*(1.2 if n==1 else 0.9))
+		var center := (tray_box(1).get_center()+tray_box(4).get_center())/2
+		var step: int = (level.stage-1)%20+1
+		box(Rect2(center-Vector2(160,39),Vector2(320,78)),Color("fffdf3ed"),24)
+		label(t.level+"  "+str(level.stage),center.x,center.y-10,18,INK,277)
+		box(Rect2(center+Vector2(-132,7),Vector2(202,12)),Color("c0dad1"),6)
+		box(Rect2(center+Vector2(-132,7),Vector2(202*step/20.0,12)),Color("008377"),6)
+		label(str(step)+" / 20",center.x+106,center.y+18,14)
+	if wide and not won():
 		label(t.remove,600,75,16)
 		for i in 6:
 			draw_circle(Vector2(540+i*24,405),6,INK if moves[i]>=0 else Color("ffffffaa"))
@@ -541,7 +612,5 @@ func _draw():
 			label(["↻","↶"][i],p.x,y+(10 if icons else 7),30 if icons else 22,Color.WHITE)
 		if not icons:
 			label([t.rotate,t.undo,t.hint][i],p.x,p.y+19,17,INK if i==2 else Color.WHITE,rect.size.x-8)
-	if pop>0:
-		draw_arc(board.get_center(),12+(0.22-pop)*120,0,TAU,32,Color(1,1,1,pop*3),3)
-	if dragging and selected>=0:
+	if dragging and selected>=0 and pointer.distance_to(start_pos)>8:
 		piece(selected,pointer-Vector2(0,42),turned,36)

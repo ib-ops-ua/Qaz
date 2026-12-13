@@ -15,6 +15,10 @@ func _init():
 		var start := Time.get_ticks_usec()
 		var level = Generator.make(stage)
 		var elapsed := Time.get_ticks_usec()-start
+		for i in 6:
+			var a = level.items[i]
+			var key := 10*maxi(a[0],a[1])+mini(a[0],a[1])
+			assert(level.sprites[i] in Generator.ART[key])
 		var solved := Board.occupied(level,level.solution)==Board.FULL
 		csv.store_csv_line([str(stage),str(elapsed),str(level.solve_us),
 			str(level.nodes),str(solved),str(level.fallback)])
@@ -39,6 +43,7 @@ func _init():
 			recovered.prefix = saves.prefix
 			var state = recovered.read()
 			assert(state.level.stage==stage and state.language==0 and state.moves==level.solution)
+			assert(state.level.sprites==level.sprites)
 			level.erase("solve_us")
 			catalog.append(level)
 	assert(Generator.make(1,0).fallback)

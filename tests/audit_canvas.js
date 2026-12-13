@@ -14,7 +14,7 @@ const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>'0'}),documen
  localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},window:{devicePixelRatio:1,addEventListener:(k,v)=>callbacks[k]=v},
  cancelAnimationFrame(){},performance:{now:()=>clock},matchMedia:()=>({matches:true})};
 async function run(){
-if(canvas)env.window.sheets=await Promise.all(['miniatures','skin'].map(id=>
+if(canvas)env.window.sheets=await Promise.all(['icons','skin','picnic','bench','case','cards'].map(id=>
   require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const {game,paint,strings}=vm.runInNewContext(src+';({game,paint,strings})',env);
 const {state:s,ui:u}=game;

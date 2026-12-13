@@ -9,3 +9,6 @@ Current-position hints, reversible press handling, explicit rotation, compact la
 
 # 0.1.3
 30 Blender miniatures, separate picnic and workshop cases, bevelled controls, selection border, progress stars and undistorted compact tray. Android version code 3. Same save schema and gameplay.
+
+# 2.0.0 QA
+Two redesigned themes with 32 object illustrations, visual size diagrams, dashed slots, short turn and placement animations, closing case, two postcards and 20-stage progress display. No changes to legal placements or saved item descriptors. Android version code 4, isolated QA package ending in qa200.

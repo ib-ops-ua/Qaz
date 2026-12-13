@@ -32,6 +32,7 @@ static func make(stage: int, budget_us := 50000) -> Dictionary:
 		level.solution = [0,2,6,8,10,14]
 		level.fallback = true
 	level.stage = stage
+	level.sprites = visuals(level.items,stage)
 	level.theme = ((stage-1)/3) % 2
 	return level
 
@@ -56,3 +57,18 @@ static func _verify(items: Array, budget: int) -> Dictionary:
 	if Board.occupied(level,solution) != Board.FULL:
 		level.solution = []
 	return level
+
+## The saved design seed stays untouched. Map each shape to a stable sprite
+## family, even when restoring snapshots produced by the original catalog.
+const ART = {11:[0,1,2,3],21:[4,5,6,7],22:[8,9],31:[10,11],41:[12,13],32:[14,15]}
+
+static func visuals(items: Array, stage: int) -> Array:
+	var result := []
+	var count := {}
+	for item in items:
+		var key := 10*maxi(item[0],item[1])+mini(item[0],item[1])
+		var choices: Array = ART.get(key,[0])
+		var offset: int = count.get(key,0)
+		result.append(choices[(stage-1+offset)%choices.size()])
+		count[key] = offset+1
+	return result
