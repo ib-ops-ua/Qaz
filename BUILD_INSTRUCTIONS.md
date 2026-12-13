@@ -1,3 +1,3 @@
-# Build 0.1.0
+# Build 0.1.1
 From the root with Godot 4.7.2 and Node 20+ on PATH run bash tools/check.sh. Open build/PerfectOrder.html locally in a browser. The preview bundles 240 stages. Project Manager can import project.godot and F6 on game.tscn starts native play.
 For Android install matching export templates and configure Android SDK and JDK paths following https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html. Run godot --headless --import then godot --headless --export-debug Android build/PerfectOrder.apk after creating build/. The public PR job attempts the same export and signature verification. An exported debug package is for QA only. AAB and production keys are out of scope for the prototype.

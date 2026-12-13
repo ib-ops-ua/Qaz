@@ -7,7 +7,35 @@ const Board = preload("res://src/board.gd")
 var prefix := "user://pack-v1-"
 var revision := 0
 
-## Return the newest verified state after replaying its moves against its seed.
+## V2 uses flat integers, including the exact six pieces and a verified witness.
+## A save must survive changes to the generator, RNG or search time budget.
+func restore_level(data: Array) -> Dictionary:
+	if data[0]==1 and data.size()==10:
+		# V1 stored only the seed. Upgrade lazily on the next successful move.
+		return Generator.make(data[2])
+	if data[0]!=2 or data.size()!=42 or data[40] not in [0,1] or data[41] not in [0,1]:
+		return {}
+	var items := []
+	var designs := []
+	var area := 0
+	for index in range(10,34,4):
+		var item := data.slice(index,index+4)
+		if item[0]<1 or item[0]>4 or item[1]<1 or item[1]>4:
+			return {}
+		if item[2] not in [-1,0,1] or item[3]<0 or item[3]>=15 or item[3] in designs:
+			return {}
+		designs.append(item[3])
+		items.append(item)
+		area += item[0]*item[1]
+	if area!=16:
+		return {}
+	var level := {"stage":data[2],"items":items,"tables":Generator.tables_for(items),
+		"solution":data.slice(34,40),"theme":data[40],"fallback":bool(data[41])}
+	if Board.occupied(level,level.solution)!=Board.FULL:
+		return {}
+	return level
+
+## Return the newest verified state. Reject detached revisions and invalid moves.
 func read() -> Dictionary:
 	var best := {}
 	revision = 0
@@ -23,23 +51,33 @@ func read() -> Dictionary:
 		if sum != line.sha256_text():
 			continue
 		var data = JSON.parse_string(line)
-		if typeof(data) != TYPE_ARRAY or data.size() != 10:
+		if typeof(data) != TYPE_ARRAY or data.size() not in [10,42]:
 			continue
-		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and v==int(v)):
+		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and abs(v)<=9007199254740991 and v==int(v)):
 			continue
-		if data[0]!=1 or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<0 or data[3]>=70:
+		data = data.map(func(v): return int(v))
+		if data[1]%2!=slot or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<0 or data[3]>=70:
 			continue
-		var moves = data.slice(4).map(func(v): return int(v))
-		var level = Generator.make(int(data[2]))
-		if Board.occupied(level,moves) >= 0:
+		var moves = data.slice(4,10)
+		var level = restore_level(data)
+		if not level.is_empty() and Board.occupied(level,moves)>=0:
 			revision = int(data[1])
 			best = {"level":level,"moves":moves,"language":int(data[3])}
 	return best
 
 ## Close before rename so an incomplete temporary file is never selected.
-func write(stage: int, language: int, moves: Array) -> bool:
+func write(level: Dictionary, language: int, moves: Array) -> bool:
 	var path := prefix + str((revision+1)%2)
-	var line := JSON.stringify([1,revision+1,stage,language]+moves)
+	if language<0 or language>=70 or Board.occupied(level,moves)<0:
+		return false
+	var data := [2,revision+1,level.stage,language]+moves
+	for item in level.items:
+		data.append_array(item)
+	data.append_array(level.solution)
+	data.append_array([level.theme,int(level.fallback)])
+	if restore_level(data).is_empty():
+		return false
+	var line := JSON.stringify(data)
 	var file := FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file:
 		return false

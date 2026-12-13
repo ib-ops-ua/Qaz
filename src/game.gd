@@ -92,7 +92,7 @@ func chime():
 	sound.play()
 
 func persist():
-	if not store_game.write(level.stage,language,moves):
+	if not store_game.write(level,language,moves):
 		message = "error"
 	queue_redraw()
 

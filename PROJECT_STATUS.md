@@ -1,3 +1,5 @@
-# 0.1.0 • Functional prototype in development
+# 0.1.1 • Functional prototype in development
 Native and HTML gameplay, adjustable layouts, 70 draft localizations and verified generation. See [QA](QA_REPORT.md), [screenshots](screenshots/), [test build](preview/PerfectOrder.html), [PR 1](https://github.com/ib-ops-ua/Qaz/pull/1) and [implementation](https://github.com/ib-ops-ua/Qaz/commit/0a11b0a3e41f6276646245111964149f808d8601). File inventory is in CODE_MAP.md and the PR diff. The draft stays separate from main.
 Pending device QA, language review, independent code review, richer items, balance, world progression, monetization and release AAB. Android debug outputs are per-run artifacts. Measure APK bytes from the actual package, not the artifact archive. No device FPS or RAM results. Cost 0 UAH. Start with TASKS.md.
+
+0.1.1 adds exact native board snapshots including fallback items. Local checks passed. The earlier 0.1.0 Android run 49039293142 produced a signed debug APK (57,583,023 bytes). Debug signing is ephemeral. Do not assume in-place upgrades across CI builds.

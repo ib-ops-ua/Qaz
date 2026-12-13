@@ -11,3 +11,6 @@ Local Linux, Godot 4.7.2 headless and Node. Implementation 0a11b0a. Reproduce vi
 | Visual inspection | Canvas offscreen frames in screenshots/. Initial empty-profile warning and missing CJK fallback corrected. No device screenshots |
 
 Raw results in reports/results.csv. Nodes measure search effort. Distinct seeds can have equivalent board geometry. Layout tests simulate sizes and rotations with input events, without real sensors. Node harness supplies browser interfaces. Physical browser rendering, installation, insets, audio quality, memory use, FPS and accessibility are unverified. A passing exact-cover test does not validate game balance or retention.
+
+## 0.1.1 • Recovery regression
+All baseline suites repeated locally. The new tests/recovery.gd ran 240 forced timeouts with partially filled boards and 240 malformed records with valid checksums. Older valid slots won every recovery. A legacy v1 fixture survived an interrupted write and migrated to v2. No physical power-loss test was performed.

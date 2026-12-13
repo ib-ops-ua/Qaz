@@ -30,8 +30,8 @@ func _init():
 			var invalid = level.solution.duplicate()
 			invalid[1] = invalid[0]
 			assert(Board.occupied(level,invalid)<0)
-			assert(saves.write(stage,0,level.solution))
-			assert(saves.write(stage,1,level.solution))
+			assert(saves.write(level,0,level.solution))
+			assert(saves.write(level,1,level.solution))
 			var damaged = FileAccess.open(saves.prefix+"0",FileAccess.WRITE)
 			damaged.store_string("broken")
 			damaged.close()

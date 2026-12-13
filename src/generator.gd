@@ -35,14 +35,19 @@ static func make(stage: int, budget_us := 50000) -> Dictionary:
 	level.theme = ((stage-1)/3) % 2
 	return level
 
-## Replay the independent solution through production rules before use.
-static func _verify(items: Array, budget: int) -> Dictionary:
+## Rebuild masks from bounded dimensions. Never deserialize move tables.
+static func tables_for(items: Array) -> Array:
 	var tables := []
 	for item in items:
 		var moves := []
 		for index in 32:
 			moves.append(Board.footprint(item,index%16,index>=16))
 		tables.append(moves)
+	return tables
+
+## Replay the independent solution through production rules before use.
+static func _verify(items: Array, budget: int) -> Dictionary:
+	var tables := tables_for(items)
 	var solver = Solver.new()
 	var start := Time.get_ticks_usec()
 	var solution = solver.solve(items,start+budget)
