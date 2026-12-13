@@ -16,3 +16,4 @@ done
 node web/build.js
 node tests/web.js
 node tests/balance.js
+node tests/purchase_model.js
