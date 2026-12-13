@@ -3,3 +3,6 @@ First Godot and portable clients with deterministic shelf puzzles, independent w
 
 # 0.1.1
 Restore exact item descriptors and witness after a search timeout. Migrate v1 after the next successful action. Add corruption and migration regression fixtures.
+
+# 0.1.2
+Current-position hints, reversible press handling, explicit rotation, compact layouts, locale detection, distinct language badges, wrapped prompts and mirrored RTL trays and toolbars. Android version code 2. No save schema change.

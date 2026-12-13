@@ -8,3 +8,6 @@
 * web/play.js, draw.js, start.js — portable controller, renderer and browser adapter.
 * tests/check.gd, native.gd, web.js — generation, native gestures and portable walkthrough.
 * tools/check.sh and web/build.js — local gate and single-file assembly.
+* src/hints.gd and web/hints.js — solve the current position and minimize removals.
+* src/language.gd and web/layout.js — first-launch locale matching with a fallback to en-US.
+* tests/hints.gd, tests/audit_input.gd and tests/web.js — regression coverage. Run bash tools/check.sh.

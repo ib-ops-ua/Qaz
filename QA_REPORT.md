@@ -14,3 +14,10 @@ Raw results in reports/results.csv. Nodes measure search effort. Distinct seeds 
 
 ## 0.1.1 • Recovery regression
 All baseline suites repeated locally. The new tests/recovery.gd ran 240 forced timeouts with partially filled boards and 240 malformed records with valid checksums. Older valid slots won every recovery. A legacy v1 fixture survived an interrupted write and migrated to v2. No physical power-loss test was performed.
+
+## 0.1.2 • 13.12.2026
+Local regression run on Godot 4.7.2 and Node. Baseline tests passed again. Both clients found a full continuation for all 6,292 viable first placements. Both recognized the remaining 3,238 dead ends. Tested bounded search interruption without a forced removal. Godot also tested 1,440 prefixes.
+
+Four controlled actions repeated across 240 stages no longer triggered the unintended effects in the audit. The second tap, cancelled removal swipe, press below Undo and off-button advance each changed the wrong state 0 times. No claim about real-world error rates. See reports/0.1.2 for the new logs and reports/audit for the 0.1.1 baseline.
+
+Captured 95 Canvas frames. Measured labels before Canvas width limiting in 70 locales at stages 1, 3 and 4. All 210 screens fit the configured bounds after wrapping and font sizing in the local environment. Check on actual devices before release.
