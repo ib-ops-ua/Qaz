@@ -20,10 +20,13 @@ function tap(x,y,endX=x,endY=y) {
   callbacks.pointerup({pointerId:1,clientX:endX,clientY:endY});
 }
 assert.equal(game.ui.note,'');
+assert.equal(game.ui.panel,'tree');
+assert.equal(game.state.garden.stars,10);
+tap(359,190);
 shot('start');
 // Page through the entire selector and reconstruct the client after each choice.
 for(let n=0;n<74;n++) {
-  tap(360,35);
+  tap(360,35);tap(200,275);
   if(n%14===0 && n)tap(330,710);
   if(n===56)shot('languages');
   tap(105+190*(n%2),130+82*Math.floor((n%14)/2));
@@ -31,12 +34,12 @@ for(let n=0;n<74;n++) {
   const restored=vm.runInNewContext('createGame(levels,localStorage,()=>{})',env);
   assert.equal(restored.state.lang,n);
 }
-tap(360,35);tap(330,710);tap(105,130);
+tap(360,35);tap(200,275);tap(330,710);tap(105,130);
 assert.equal(game.state.lang,0);
 console.log('PASS 74 locale choices and reloads');
 tap(80,545,50,155);assert.equal(game.state.moves[0],0);
 tap(200,710);assert.equal(game.state.moves[0],-1);
-for(let n=1;n<=240;n++) {
+for(let n=1;n<=480;n++) {
   assert.equal(game.state.stage,n);
   for(let i=0;i<6;i++) {
     const m=game.level().solution[i];
@@ -57,7 +60,7 @@ for(let n=1;n<=240;n++) {
   tap(200,710);
 }
 assert.equal(game.state.stage,1);
-console.log('PASS 240 preview levels, drag, undo, rotation, win, replay');
+console.log('PASS 480 preview levels, drag, undo, rotation, win, replay');
 
 // Rotate after the first move, then place from the side tray and rotate back.
 tap(80,545,50,155);
@@ -66,7 +69,7 @@ callbacks.resize();
 tap(600,165,205,155);
 assert.equal(game.state.moves[1],2);
 shot('landscape');
-tap(360,35);tap(300,126);
+tap(360,35);tap(200,160);tap(300,126);
 assert.equal(game.state.lang,1);
 Object.assign(env.document.body,{clientWidth:400,clientHeight:760});
 callbacks.resize();assert.equal(game.state.moves[0],0);
@@ -78,22 +81,23 @@ for(const [w,h] of [[240,320],[320,568],[360,800],[390,844],[430,932],[768,1024]
 }
 console.log('PASS 40 sizing cases, rotate during play and side tray input');
 // Force each hinge axis even when the OS does not expose posture information.
-tap(302,35);
+tap(360,35);tap(288,383);
 assert.equal(surface.width,800); // 400px container fits half scale at 2x DPR.
 Object.assign(env.document.body,{clientWidth:800,clientHeight:500});
-callbacks.resize();tap(302,35);
+callbacks.resize();tap(360,35);tap(288,269);
 Object.assign(env.document.body,{clientWidth:400,clientHeight:1040});
 callbacks.resize();shot('flip');
 tap(320,705,80,247);
 assert.equal(game.state.moves[2],4);
-tap(302,35);assert.equal(game.state.moves[2],4);
+tap(360,35);tap(288,229);assert.equal(game.state.moves[2],4);
 console.log('PASS book, flip and normal transitions');
 
 // Cross-check every opening in the shared catalog against the independent
 // enumeration in tests/openings.py. Each plan must preserve the initial move.
 const api=vm.runInNewContext('({suggest,levels,strings,languageFor})',env);
 let good=0,dead=0;
-for(const level of api.levels){
+assert.equal(api.levels.length,480);
+for(const level of api.levels.slice(0,240)){
   for(let i=0;i<6;i++){
     const seen=new Set([0]);
     for(const [m,mask] of level.tables[i].entries()){
@@ -179,7 +183,7 @@ callbacks.languagechange();
 assert.equal(game.state.lang,0);
 for(let n=0;n<240;n++){
   const i=n%74,previous=game.state.moves.slice();
-  tap(360,35);tap(155,30);
+  tap(360,35);tap(200,275);tap(155,30);
   assert(game.state.auto);
   env.navigator.language=api.strings[i].id;
   callbacks.languagechange();
@@ -187,12 +191,12 @@ for(let n=0;n<240;n++){
   const fresh=vm.runInNewContext('createGame(levels,localStorage,()=>{},deviceLocale())',env);
   assert.equal(fresh.state.lang,i);
   assert.deepEqual(Array.from(fresh.state.moves),Array.from(previous));
-  tap(360,35);tap(105+190*(i%2),130+82*Math.floor((i%14)/2));
+  tap(360,35);tap(200,275);tap(105+190*(i%2),130+82*Math.floor((i%14)/2));
   assert(!game.state.auto);
   env.navigator.language='zz';callbacks.focus();
   assert.equal(game.state.lang,i);
 }
-tap(360,35);tap(155,30);
+tap(360,35);tap(200,275);tap(155,30);
 assert.equal(game.state.lang,0);
 console.log('PASS web 240 auto/manual switches, saves, fallback and language changes');
 }

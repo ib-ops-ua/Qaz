@@ -29,6 +29,17 @@ const game=createGame(levels,{
   getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
 },tone,deviceLocale());
 let frame;
+function checkDay(){
+  if(game.refresh()){
+    active=null;
+    game.ui.born=performance.now();
+    game.ui.twist=-1;
+    game.ui.until=game.ui.born+(matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600);
+  }
+}
+checkDay();
+if(document.fonts)document.fonts.ready.then(()=>paint());
+if(window.setInterval)window.setInterval(()=>{if(!document.hidden){checkDay();if(game.ui.intro)paint()}},60000);
 function paint() {
   if(document.documentElement)document.documentElement.lang=strings[game.state.lang].id;
   cancelAnimationFrame(frame);
@@ -51,7 +62,7 @@ function resize() {
 }
 window.addEventListener('resize',resize);
 for(const event of ['languagechange','focus','pageshow'])window.addEventListener(event,()=>{
-  game.syncLanguage(deviceLocale());
+  game.syncLanguage(deviceLocale());checkDay();
   paint();
 });
 window.addEventListener('blur',()=>{active=null;game.cancel();paint()});
@@ -61,7 +72,8 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
     const px=(e.clientX-rect.left)*view.width/rect.width,py=(e.clientY-rect.top)*view.height/rect.height;
     let [x,y]=logical(px,py,view.wide,game.ui.page>=0,fold,view.compact);
     // Mirror the tray and toolbar only. The puzzle itself keeps its anchors.
-    if(game.ui.page<0 && strings[game.state.lang].rtl && y>=502)x=400-x;
+    if(game.ui.panel){x=px;y=py-panelTop(view.wide,view.compact,fold)}
+    else if(game.ui.page<0 && strings[game.state.lang].rtl && y>=502)x=400-x;
     if(type==='pointerdown'){
       if(active!==null || e.isPrimary===false || (e.button!==undefined && e.button!==0))return;
       active=e.pointerId;canvas.setPointerCapture(active);game.down(x,y);
@@ -75,8 +87,8 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
       if(type==='pointerup' && !matchMedia('(prefers-reduced-motion: reduce)').matches){
         u.spin=turn!==u.turn && u.pick>=0;
         u.land=game.state.moves.findIndex((m,i)=>m>=0 && m!==before[i]);
-        u.duration=game.won()?920:u.spin?155:225;
-        u.until=(u.land>=0||u.spin)?performance.now()+u.duration:0;
+        u.duration=game.state.stage===1&&u.pick>=0?650:game.won()?920:u.spin?155:225;
+        u.until=u.panel==='bolts'?performance.now()+460:game.state.stage===1&&u.pick>=0?performance.now()+650:(u.land>=0||u.spin)?performance.now()+u.duration:0;
       }
     }
     paint();

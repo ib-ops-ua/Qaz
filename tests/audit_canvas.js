@@ -18,6 +18,7 @@ if(canvas)env.window.sheets=await Promise.all(['icons','skin','picnic','bench','
   require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const {game,paint,strings}=vm.runInNewContext(src+';({game,paint,strings})',env);
 const {state:s,ui:u}=game;
+tap(359,190);
 const log=[];
 function shot(name){
  fs.writeFileSync(out+name+'.png',canvas.toBuffer('image/png'));
@@ -41,7 +42,7 @@ tap(80,545);point('pointerdown',80,545);point('pointermove',81,182);shot('11-rot
 setup();place(0,3);shot('13-edge');tap(83,184);shot('14-retry');
 setup();point('pointerdown',80,545);point('pointerdown',200,545,2);point('pointerup',230,184,2);point('pointerup',83,184);shot('15-two');
 setup();point('pointerdown',80,545);resize(800,500);point('pointerup',80,184);shot('16-rotate');
-resize(400,760);setup();tap(302,35);resize(800,500);shot('17-book');tap(302,35);resize(400,1040);shot('18-flip');tap(302,35);resize(400,760);
+resize(400,760);setup();tap(360,35);tap(288,383);resize(800,500);shot('17-book');tap(360,35);tap(288,269);resize(400,1040);shot('18-flip');tap(360,35);tap(288,229);resize(400,760);
 setup(3);shot('19-sort');setup(4);shot('20-workshop');
 setup(5);shot("21-mixed");setup(20);s.moves=Array.from(game.level().solution);paint();shot("22-milestone");setup(1);tap(320,710);tap(122,184);shot("23-center");
 // Measure text before Canvas applies maxWidth. One row per locale and stage.

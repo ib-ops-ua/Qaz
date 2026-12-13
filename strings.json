@@ -1,7 +1,7 @@
 [
   {
     "level": "Рівень",
-    "pack": "Вибери предмет і торкнися його верхньої лівої клітинки",
+    "pack": "Вибери предмет. Почни зліва вгорі",
     "sort": "Зістав позначки",
     "rotate": "Обернути",
     "undo": "Скасувати",
@@ -13,7 +13,8 @@
     "error": "Не вдалося зберегти",
     "again": "Знову",
     "device": "Мова пристрою",
-    "mixed": "Зістав знаки. ▲■ можна класти будь-де",
+    "mixed": "Зістав знаки. ▲■ підходить усюди",
+    "daily": "Щоденний подарунок",
     "id": "uk",
     "name": "Українська",
     "title": [
@@ -40,6 +41,7 @@
     "again": "Replay",
     "device": "Device language",
     "mixed": "Match symbols. ▲■ fits anywhere",
+    "daily": "Daily gift",
     "id": "en-US",
     "name": "English (US)",
     "title": [
@@ -66,6 +68,7 @@
     "again": "Play again",
     "device": "Device language",
     "mixed": "Match symbols. ▲■ fits anywhere",
+    "daily": "Daily gift",
     "id": "en-GB",
     "name": "English (UK)",
     "title": [
@@ -92,6 +95,7 @@
     "again": "Nochmal",
     "device": "Gerätesprache",
     "mixed": "Symbole zuordnen. ▲■ passt überall",
+    "daily": "Tagesgeschenk",
     "id": "de",
     "name": "Deutsch",
     "title": [
@@ -118,6 +122,7 @@
     "again": "Rejouer",
     "device": "Langue de l’appareil",
     "mixed": "Associe les symboles. ▲■ va partout",
+    "daily": "Cadeau du jour",
     "id": "fr",
     "name": "Français",
     "title": [
@@ -144,6 +149,7 @@
     "again": "Rigioca",
     "device": "Lingua del dispositivo",
     "mixed": "Abbina i simboli. ▲■ va ovunque",
+    "daily": "Regalo giornaliero",
     "id": "it",
     "name": "Italiano",
     "title": [
@@ -170,6 +176,7 @@
     "again": "Repetir",
     "device": "Idioma del dispositivo",
     "mixed": "Une los símbolos. ▲■ cabe en cualquier zona",
+    "daily": "Regalo diario",
     "id": "es",
     "name": "Español",
     "title": [
@@ -196,6 +203,7 @@
     "again": "Repetir",
     "device": "Idioma do dispositivo",
     "mixed": "Combina os símbolos. ▲■ cabe em qualquer zona",
+    "daily": "Presente diário",
     "id": "pt-PT",
     "name": "Português",
     "title": [
@@ -222,6 +230,7 @@
     "again": "Ponownie",
     "device": "Język urządzenia",
     "mixed": "Dopasuj znaki. ▲■ pasuje wszędzie",
+    "daily": "Codzienny prezent",
     "id": "pl",
     "name": "Polski",
     "title": [
@@ -248,6 +257,7 @@
     "again": "Opnieuw",
     "device": "Apparaattaal",
     "mixed": "Zoek dezelfde tekens. ▲■ past overal",
+    "daily": "Dagelijks cadeau",
     "id": "nl",
     "name": "Nederlands",
     "title": [
@@ -274,6 +284,7 @@
     "again": "Igen",
     "device": "Enhedens sprog",
     "mixed": "Match tegnene. ▲■ passer overalt",
+    "daily": "Dagens gave",
     "id": "da",
     "name": "Dansk",
     "title": [
@@ -300,6 +311,7 @@
     "again": "Spela igen",
     "device": "Enhetens språk",
     "mixed": "Matcha symbolerna. ▲■ passar överallt",
+    "daily": "Dagens gåva",
     "id": "sv",
     "name": "Svenska",
     "title": [
@@ -326,6 +338,7 @@
     "again": "Spill igjen",
     "device": "Enhetens språk",
     "mixed": "Match symbolene. ▲■ passer overalt",
+    "daily": "Dagens gave",
     "id": "nb",
     "name": "Norsk bokmål",
     "title": [
@@ -352,6 +365,7 @@
     "again": "Spel igjen",
     "device": "Språk på eininga",
     "mixed": "Finn like teikn. ▲■ passar overalt",
+    "daily": "Dagens gåve",
     "id": "nn",
     "name": "Norsk nynorsk",
     "title": [
@@ -378,6 +392,7 @@
     "again": "Uudelleen",
     "device": "Laitteen kieli",
     "mixed": "Yhdistä merkit. ▲■ sopii kaikkialle",
+    "daily": "Päivän lahja",
     "id": "fi",
     "name": "Suomi",
     "title": [
@@ -404,6 +419,7 @@
     "again": "Aftur",
     "device": "Tungumál tækis",
     "mixed": "Paraðu táknin. ▲■ passar alls staðar",
+    "daily": "Gjöf dagsins",
     "id": "is",
     "name": "Íslenska",
     "title": [
@@ -430,6 +446,7 @@
     "again": "Aftur",
     "device": "Mál á tólinum",
     "mixed": "Para teknini. ▲■ passar allastaðni",
+    "daily": "Dagsins gáva",
     "id": "fo",
     "name": "Føroyskt",
     "title": [
@@ -456,6 +473,7 @@
     "again": "Uuesti",
     "device": "Seadme keel",
     "mixed": "Sobita märgid. ▲■ sobib kõikjale",
+    "daily": "Päevakingitus",
     "id": "et",
     "name": "Eesti",
     "title": [
@@ -482,6 +500,7 @@
     "again": "Vēlreiz",
     "device": "Ierīces valoda",
     "mixed": "Savieno zīmes. ▲■ der visur",
+    "daily": "Dienas dāvana",
     "id": "lv",
     "name": "Latviešu",
     "title": [
@@ -508,6 +527,7 @@
     "again": "Dar kartą",
     "device": "Įrenginio kalba",
     "mixed": "Sutapatink ženklus. ▲■ tinka visur",
+    "daily": "Dienos dovana",
     "id": "lt",
     "name": "Lietuvių",
     "title": [
@@ -534,6 +554,7 @@
     "again": "Znovu",
     "device": "Jazyk zařízení",
     "mixed": "Přiřaď symboly. ▲■ se hodí všude",
+    "daily": "Denní dárek",
     "id": "cs",
     "name": "Čeština",
     "title": [
@@ -560,6 +581,7 @@
     "again": "Znova",
     "device": "Jazyk zariadenia",
     "mixed": "Priraď symboly. ▲■ sa hodí všade",
+    "daily": "Denný darček",
     "id": "sk",
     "name": "Slovenčina",
     "title": [
@@ -586,6 +608,7 @@
     "again": "Ponovi",
     "device": "Jezik naprave",
     "mixed": "Poveži znake. ▲■ gre povsod",
+    "daily": "Dnevno darilo",
     "id": "sl",
     "name": "Slovenščina",
     "title": [
@@ -612,6 +635,7 @@
     "again": "Ponovi",
     "device": "Jezik uređaja",
     "mixed": "Spoji oznake. ▲■ stane bilo gdje",
+    "daily": "Dnevni poklon",
     "id": "hr",
     "name": "Hrvatski",
     "title": [
@@ -638,6 +662,7 @@
     "again": "Ponovi",
     "device": "Jezik uređaja",
     "mixed": "Upari oznake. ▲■ može bilo gdje",
+    "daily": "Dnevni poklon",
     "id": "bs",
     "name": "Bosanski",
     "title": [
@@ -664,6 +689,7 @@
     "again": "Ponovo",
     "device": "Jezik uređaja",
     "mixed": "Upari oznake. ▲■ može bilo gdje",
+    "daily": "Dnevni poklon",
     "id": "cnr",
     "name": "Crnogorski",
     "title": [
@@ -690,6 +716,7 @@
     "again": "Поново",
     "device": "Језик уређаја",
     "mixed": "Упари ознаке. ▲■ може било где",
+    "daily": "Дневни поклон",
     "id": "sr",
     "name": "Српски",
     "title": [
@@ -716,6 +743,7 @@
     "again": "Повторно",
     "device": "Јазик на уредот",
     "mixed": "Спои ги знаците. ▲■ може секаде",
+    "daily": "Дневен подарок",
     "id": "mk",
     "name": "Македонски",
     "title": [
@@ -742,6 +770,7 @@
     "again": "Отново",
     "device": "Език на устройството",
     "mixed": "Съчетай знаците. ▲■ пасва навсякъде",
+    "daily": "Дневен подарък",
     "id": "bg",
     "name": "Български",
     "title": [
@@ -768,6 +797,7 @@
     "again": "Repetă",
     "device": "Limba dispozitivului",
     "mixed": "Potrivește simbolurile. ▲■ încape oriunde",
+    "daily": "Cadoul zilei",
     "id": "ro",
     "name": "Română",
     "title": [
@@ -794,6 +824,7 @@
     "again": "Újra",
     "device": "Eszköz nyelve",
     "mixed": "Párosítsd a jeleket. ▲■ bárhová illik",
+    "daily": "Napi ajándék",
     "id": "hu",
     "name": "Magyar",
     "title": [
@@ -820,6 +851,7 @@
     "again": "Ξανά",
     "device": "Γλώσσα συσκευής",
     "mixed": "Ταίριαξε τα σύμβολα. ▲■ χωράει παντού",
+    "daily": "Καθημερινό δώρο",
     "id": "el",
     "name": "Ελληνικά",
     "title": [
@@ -846,6 +878,7 @@
     "again": "Përsëri",
     "device": "Gjuha e pajisjes",
     "mixed": "Përputh shenjat. ▲■ vendoset kudo",
+    "daily": "Dhurata ditore",
     "id": "sq",
     "name": "Shqip",
     "title": [
@@ -872,6 +905,7 @@
     "again": "Erġa' lgħab",
     "device": "Lingwa tal-apparat",
     "mixed": "Qabbel is-sinjali. ▲■ joqgħod kullimkien",
+    "daily": "Rigal ta’ kuljum",
     "id": "mt",
     "name": "Malti",
     "title": [
@@ -898,6 +932,7 @@
     "again": "Arís",
     "device": "Teanga an ghléis",
     "mixed": "Meaitseáil na siombailí. Oireann ▲■ áit ar bith",
+    "daily": "Bronntanas laethúil",
     "id": "ga",
     "name": "Gaeilge",
     "title": [
@@ -924,6 +959,7 @@
     "again": "Eto",
     "device": "Iaith y ddyfais",
     "mixed": "Parwch y symbolau. Mae ▲■ yn ffitio unrhyw le",
+    "daily": "Anrheg ddyddiol",
     "id": "cy",
     "name": "Cymraeg",
     "title": [
@@ -950,6 +986,7 @@
     "again": "Nach eng Kéier",
     "device": "Sprooch vum Apparat",
     "mixed": "Paart d’Zeechen. ▲■ passt iwwerall",
+    "daily": "Kaddo vum Dag",
     "id": "lb",
     "name": "Lëtzebuergesch",
     "title": [
@@ -976,6 +1013,7 @@
     "again": "Torna-hi",
     "device": "Idioma del dispositiu",
     "mixed": "Relaciona els símbols. ▲■ cap a tot arreu",
+    "daily": "Regal diari",
     "id": "ca",
     "name": "Català",
     "title": [
@@ -1002,6 +1040,7 @@
     "again": "Berriro",
     "device": "Gailuaren hizkuntza",
     "mixed": "Parekatu ikurrak. ▲■ edonon sar daiteke",
+    "daily": "Eguneko oparia",
     "id": "eu",
     "name": "Euskara",
     "title": [
@@ -1028,6 +1067,7 @@
     "again": "Repetir",
     "device": "Idioma do dispositivo",
     "mixed": "Une os símbolos. ▲■ cabe en calquera zona",
+    "daily": "Agasallo diario",
     "id": "gl",
     "name": "Galego",
     "title": [
@@ -1054,6 +1094,7 @@
     "again": "Зноў",
     "device": "Мова прылады",
     "mixed": "Супастаў знакі. ▲■ можна класці ўсюды",
+    "daily": "Штодзённы падарунак",
     "id": "be",
     "name": "Беларуская",
     "title": [
@@ -1080,6 +1121,7 @@
     "again": "Заново",
     "device": "Язык устройства",
     "mixed": "Сопоставь знаки. ▲■ можно класть везде",
+    "daily": "Подарок дня",
     "id": "ru",
     "name": "Русский",
     "title": [
@@ -1106,6 +1148,7 @@
     "again": "Կրկին",
     "device": "Սարքի լեզու",
     "mixed": "Համադրիր նշանները։ ▲■ տեղավորվում է ամենուր",
+    "daily": "Օրվա նվեր",
     "id": "hy",
     "name": "Հայերեն",
     "title": [
@@ -1132,6 +1175,7 @@
     "again": "თავიდან",
     "device": "მოწყობილობის ენა",
     "mixed": "შეუთავსე ნიშნები. ▲■ ყველგან თავსდება",
+    "daily": "დღის საჩუქარი",
     "id": "ka",
     "name": "ქართული",
     "title": [
@@ -1158,6 +1202,7 @@
     "again": "Yenidən",
     "device": "Cihazın dili",
     "mixed": "İşarələri uyğunlaşdır. ▲■ hər yerə sığır",
+    "daily": "Gündəlik hədiyyə",
     "id": "az",
     "name": "Azərbaycanca",
     "title": [
@@ -1184,6 +1229,7 @@
     "again": "Қайта",
     "device": "Құрылғы тілі",
     "mixed": "Белгілерді сәйкестендір. ▲■ кез келген жерге сыяды",
+    "daily": "Күнделікті сыйлық",
     "id": "kk",
     "name": "Қазақша",
     "title": [
@@ -1210,6 +1256,7 @@
     "again": "Кайра",
     "device": "Түзмөктүн тили",
     "mixed": "Белгилерди дал келтир. ▲■ бардык жерге батат",
+    "daily": "Күндөлүк белек",
     "id": "ky",
     "name": "Кыргызча",
     "title": [
@@ -1236,6 +1283,7 @@
     "again": "Qayta",
     "device": "Qurilma tili",
     "mixed": "Belgilarni moslang. ▲■ istalgan joyga sig‘adi",
+    "daily": "Kunlik sovg‘a",
     "id": "uz",
     "name": "O‘zbekcha",
     "title": [
@@ -1262,6 +1310,7 @@
     "again": "Бозӣ аз нав",
     "device": "Забони дастгоҳ",
     "mixed": "Аломатҳоро мувофиқ кун. ▲■ ҳама ҷо ҷой мегирад",
+    "daily": "Тӯҳфаи рӯз",
     "id": "tg",
     "name": "Тоҷикӣ",
     "title": [
@@ -1288,6 +1337,7 @@
     "again": "Gaýtala",
     "device": "Enjamyň dili",
     "mixed": "Bellikleri deňeşdir. ▲■ islendik ýere sygýar",
+    "daily": "Gündelik sowgat",
     "id": "tk",
     "name": "Türkmençe",
     "title": [
@@ -1314,6 +1364,7 @@
     "again": "Tekrar",
     "device": "Cihaz dili",
     "mixed": "Simgeleri eşleştir. ▲■ her yere sığar",
+    "daily": "Günlük hediye",
     "id": "tr",
     "name": "Türkçe",
     "title": [
@@ -1340,6 +1391,7 @@
     "again": "फिर खेलें",
     "device": "डिवाइस की भाषा",
     "mixed": "चिह्न मिलाएँ। ▲■ कहीं भी रख सकते हैं",
+    "daily": "रोज़ का उपहार",
     "id": "hi",
     "name": "हिन्दी",
     "title": [
@@ -1366,6 +1418,7 @@
     "again": "আবার",
     "device": "ডিভাইসের ভাষা",
     "mixed": "চিহ্ন মেলান। ▲■ যেকোনো জায়গায় রাখা যায়",
+    "daily": "দৈনিক উপহার",
     "id": "bn",
     "name": "বাংলা",
     "title": [
@@ -1392,6 +1445,7 @@
     "again": "மீண்டும்",
     "device": "சாதன மொழி",
     "mixed": "குறிகளைப் பொருத்தவும். ▲■ எங்கும் வைக்கலாம்",
+    "daily": "தினசரி பரிசு",
     "id": "ta",
     "name": "தமிழ்",
     "title": [
@@ -1418,6 +1472,7 @@
     "again": "మళ్లీ",
     "device": "పరికర భాష",
     "mixed": "గుర్తులు సరిపోల్చండి. ▲■ ఎక్కడైనా పెట్టవచ్చు",
+    "daily": "రోజువారీ బహుమతి",
     "id": "te",
     "name": "తెలుగు",
     "title": [
@@ -1444,6 +1499,7 @@
     "again": "دوبارہ",
     "device": "آلے کی زبان",
     "mixed": "نشان ملائیں۔ ‎▲■‎ کہیں بھی رکھیں",
+    "daily": "روزانہ کا تحفہ",
     "id": "ur",
     "name": "اردو",
     "title": [
@@ -1470,6 +1526,7 @@
     "again": "重玩",
     "device": "设备语言",
     "mixed": "匹配标记。▲■ 可放在任意区域",
+    "daily": "每日礼物",
     "id": "zh-Hans",
     "name": "简体中文",
     "title": [
@@ -1496,6 +1553,7 @@
     "again": "重玩",
     "device": "裝置語言",
     "mixed": "配對標記。▲■ 可放在任意區域",
+    "daily": "每日禮物",
     "id": "zh-Hant",
     "name": "繁體中文",
     "title": [
@@ -1522,6 +1580,7 @@
     "again": "もう一度",
     "device": "端末の言語",
     "mixed": "印を合わせよう。▲■ はどこでも置けるよ",
+    "daily": "今日のプレゼント",
     "id": "ja",
     "name": "日本語",
     "title": [
@@ -1548,6 +1607,7 @@
     "again": "다시",
     "device": "기기 언어",
     "mixed": "기호를 맞추세요. ▲■는 어디든 놓을 수 있어요",
+    "daily": "오늘의 선물",
     "id": "ko",
     "name": "한국어",
     "title": [
@@ -1574,6 +1634,7 @@
     "again": "Chơi lại",
     "device": "Ngôn ngữ thiết bị",
     "mixed": "Ghép ký hiệu. ▲■ đặt ở đâu cũng được",
+    "daily": "Quà hằng ngày",
     "id": "vi",
     "name": "Tiếng Việt",
     "title": [
@@ -1600,6 +1661,7 @@
     "again": "เล่นอีกครั้ง",
     "device": "ภาษาของอุปกรณ์",
     "mixed": "จับคู่สัญลักษณ์ วาง ▲■ ได้ทุกที่",
+    "daily": "ของขวัญประจำวัน",
     "id": "th",
     "name": "ไทย",
     "title": [
@@ -1626,6 +1688,7 @@
     "again": "Ulangi",
     "device": "Bahasa perangkat",
     "mixed": "Cocokkan simbol. ▲■ bisa di mana saja",
+    "daily": "Hadiah harian",
     "id": "id",
     "name": "Bahasa Indonesia",
     "title": [
@@ -1652,6 +1715,7 @@
     "again": "Main lagi",
     "device": "Bahasa peranti",
     "mixed": "Padankan simbol. ▲■ boleh di mana-mana",
+    "daily": "Hadiah harian",
     "id": "ms",
     "name": "Bahasa Melayu",
     "title": [
@@ -1678,6 +1742,7 @@
     "again": "Ulitin",
     "device": "Wika ng device",
     "mixed": "Itugma ang mga simbolo. Puwede ang ▲■ kahit saan",
+    "daily": "Araw-araw na regalo",
     "id": "fil",
     "name": "Filipino",
     "title": [
@@ -1704,6 +1769,7 @@
     "again": "إعادة",
     "device": "لغة الجهاز",
     "mixed": "طابق الرموز. ضع ‎▲■‎ في أي مكان",
+    "daily": "هدية اليوم",
     "id": "ar",
     "name": "العربية",
     "title": [
@@ -1730,6 +1796,7 @@
     "again": "שוב",
     "device": "שפת המכשיר",
     "mixed": "התאימו סמלים. אפשר להניח ‎▲■‎ בכל מקום",
+    "daily": "מתנה יומית",
     "id": "he",
     "name": "עברית",
     "title": [
@@ -1756,6 +1823,7 @@
     "again": "دوباره",
     "device": "زبان دستگاه",
     "mixed": "نشانه‌ها را جفت کنید. ‎▲■‎ را هر جا بگذارید",
+    "daily": "هدیه روزانه",
     "id": "fa",
     "name": "فارسی",
     "title": [
@@ -1782,6 +1850,7 @@
     "again": "Anc ina giada",
     "device": "Lingua da l’apparat",
     "mixed": "Abinescha ils simbols. ▲■ va dapertut",
+    "daily": "Regal dal di",
     "id": "rm",
     "name": "Rumantsch",
     "title": [
@@ -1808,6 +1877,7 @@
     "again": "पुन्हा",
     "device": "डिव्हाइसची भाषा",
     "mixed": "चिन्हे जुळवा. ▲■ कुठेही ठेवू शकता",
+    "daily": "रोजची भेट",
     "id": "mr",
     "name": "मराठी",
     "title": [
@@ -1834,6 +1904,7 @@
     "again": "Jogar de novo",
     "device": "Idioma do dispositivo",
     "mixed": "Combine os símbolos. ▲■ cabe em qualquer área",
+    "daily": "Presente diário",
     "id": "pt-BR",
     "name": "Português (Brasil)",
     "title": [
@@ -1860,6 +1931,7 @@
     "again": "ફરી રમો",
     "device": "ઉપકરણની ભાષા",
     "mixed": "ચિહ્નો મેળવો. ▲■ ગમે ત્યાં મૂકી શકાય",
+    "daily": "રોજની ભેટ",
     "id": "gu",
     "name": "ગુજરાતી",
     "title": [
@@ -1886,6 +1958,7 @@
     "again": "ਫਿਰ ਖੇਡੋ",
     "device": "ਡਿਵਾਈਸ ਦੀ ਭਾਸ਼ਾ",
     "mixed": "ਨਿਸ਼ਾਨ ਮਿਲਾਓ। ▲■ ਕਿਤੇ ਵੀ ਰੱਖ ਸਕਦੇ ਹੋ",
+    "daily": "ਰੋਜ਼ ਦਾ ਤੋਹਫ਼ਾ",
     "id": "pa",
     "name": "ਪੰਜਾਬੀ",
     "title": [
@@ -1912,6 +1985,7 @@
     "again": "Ponovo",
     "device": "Jezik uređaja",
     "mixed": "Upari oznake. ▲■ može bilo gde",
+    "daily": "Dnevni poklon",
     "id": "sr-Latn",
     "name": "Srpski (latinica)",
     "title": [

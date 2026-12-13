@@ -13,6 +13,14 @@ const INK = Color("183e46")
 const COLORS = ["ffa566","8bd1f4","abb0fa","f8cc54","76d8af","fe918b"]
 const ORIGIN = Vector2(40,114)
 const CELL = 80
+const Daily = preload("res://src/daily.gd")
+var garden := Daily.initial()
+var overlay := ""
+var intro := 0.0
+var twist := 0.0
+var twist_slot := -1
+var guide := 0.0
+var arabic := FontFile.new()
 var store_game = Saves.new()
 var level: Dictionary
 var moves := []
@@ -36,7 +44,10 @@ var cards: Texture2D
 
 ## Redraw only during the short landing pulse, never while the board is idle.
 func _process(delta):
-	if pop>0 or spin>0 or closing>0:
+	if pop>0 or spin>0 or closing>0 or intro>0 or twist>0 or guide>0:
+		intro = maxf(0,intro-delta)
+		twist = maxf(0,twist-delta)
+		guide = maxf(0,guide-delta)
 		spin = maxf(0,spin-delta)
 		closing = maxf(0,closing-delta)
 		pop = maxf(0,pop-delta)
@@ -86,6 +97,12 @@ func button(rect: Rect2, gold := false):
 	box(Rect2(rect.position+Vector2(9,3),Vector2(rect.size.x-18,2)),Color("ffffff60"),1)
 
 func _ready():
+	arabic.data = FileAccess.get_file_as_bytes("res://art/arabic.bin")
+	var timer := Timer.new()
+	timer.wait_time = 60
+	add_child(timer)
+	timer.timeout.connect(refresh_day)
+	timer.start()
 	objects = [atlas("res://art/picnic.webp"),atlas("res://art/bench.webp")]
 	cards = atlas("res://art/cards.webp")
 	suitcase = atlas("res://art/case.webp")
@@ -100,11 +117,21 @@ func _ready():
 		language = Language.choose(OS.get_locale(),COPY.data)
 		begin(1)
 	else:
+		garden = saved.daily
 		level = saved.level
 		moves = saved.moves
 		follow_device = saved.language == -1
 		language = Language.choose(OS.get_locale(),COPY.data) if follow_device else saved.language
+	refresh_day()
 	queue_redraw()
+
+func refresh_day():
+	if not level.is_empty() and Daily.visit(garden,Daily.today()):
+		cancel_press()
+		page = -1
+		overlay = "tree"
+		intro = 1.45
+		persist()
 
 ## Stage number doubles as seed. Never carry undo history across levels.
 func begin(stage: int):
@@ -126,6 +153,8 @@ func won() -> bool:
 
 ## Rebuild a short, decaying chime locally. No audio files or network calls.
 func chime():
+	if not garden[4]:
+		return
 	var stream := AudioStreamWAV.new()
 	stream.mix_rate = 22050
 	stream.format = AudioStreamWAV.FORMAT_8_BITS
@@ -137,7 +166,7 @@ func chime():
 	sound.play()
 
 func persist():
-	if not store_game.write(level,-1 if follow_device else language,moves):
+	if not store_game.write(level,-1 if follow_device else language,moves,garden):
 		message = "error"
 	queue_redraw()
 
@@ -160,6 +189,8 @@ func move_item(index: int, move: int):
 	suggestion = -1
 	pop = 0.22
 	closing = 0.92 if won() else 0.0
+	if won():
+		garden[2] += 5
 	chime()
 	persist()
 
@@ -172,8 +203,8 @@ var recent := -1
 var protected_until := 0
 var conflict := -1
 var compact := false
-const FOLD_BUTTON := Rect2(280,10,46,46)
-const LANGUAGE_BUTTON := Rect2(331,10,62,46)
+const GIFT_BUTTON := Rect2(7,7,85,50)
+const LANGUAGE_BUTTON := Rect2(315,7,78,50)
 const REPEAT_MS := 350
 
 func hint():
@@ -255,6 +286,8 @@ func close_box() -> Rect2:
 
 ## Hit-testing and rendering share geometry, including both hinge layouts.
 func target(pos: Vector2) -> String:
+	if overlay!="":
+		return overlay_target(pos-Vector2(0,panel_top()))
 	if page>=0:
 		if device_box().has_point(pos):
 			return "device"
@@ -267,10 +300,10 @@ func target(pos: Vector2) -> String:
 			if menu_box(i).has_point(pos):
 				return "lang"+str(i)
 		return ""
-	if FOLD_BUTTON.has_point(pos):
-		return "fold"
+	if GIFT_BUTTON.has_point(pos):
+		return "tree"
 	if LANGUAGE_BUTTON.has_point(pos):
-		return "locale"
+		return "settings"
 	if won():
 		return "advance" if action_box(0).has_point(pos) else ""
 	var c := cell_at(pos)
@@ -311,6 +344,7 @@ func sync_language(tag: String):
 func _notification(what):
 	if is_node_ready() and what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
 		sync_language(OS.get_locale())
+		refresh_day()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		cancel_press()
 
@@ -339,6 +373,7 @@ func _input(event):
 				message = ""
 				conflict = -1
 			selected = i
+			guide = 0.65 if level.stage==1 else 0.0
 			pointer = pos
 			dragging = true
 		return
@@ -346,7 +381,7 @@ func _input(event):
 		return
 	var key := pressed_key
 	var cell := cell_at(pos)
-	if dragging and cell>=0:
+	if overlay=="" and dragging and cell>=0:
 		dragging = false
 		cancel_press()
 		message = ""
@@ -362,11 +397,31 @@ func _input(event):
 		turned = false
 	dragging = false
 	cancel_press()
-	activate(key,cell)
+	activate(key,cell if overlay=="" and page<0 else -1)
 
 ## Rotation has its own button. Picking up a parcel twice never rotates it.
 func activate(key: String, cell: int):
-	if key=="fold":
+	if key=="back":
+		overlay = ""
+		intro = 0
+	elif key in ["tree","settings"]:
+		overlay = key
+	elif key=="switch":
+		overlay = "bolts" if overlay=="tree" else "tree"
+		intro = 0
+	elif key.begins_with("bolt"):
+		var slot := int(key.substr(4))
+		if Daily.turn(garden,slot):
+			twist_slot = slot
+			twist = 0.46
+			persist()
+			chime()
+	elif key=="sound":
+		garden[4] = 1-garden[4]
+		persist()
+		chime()
+	elif key=="fold":
+		overlay = ""
 		fold = (fold+1)%3
 		resize_board()
 	elif key=="close":
@@ -385,6 +440,7 @@ func activate(key: String, cell: int):
 		page = -1
 		persist()
 	elif key=="locale":
+		overlay = ""
 		page = language/14
 	elif key=="advance":
 		begin(level.stage+1)
@@ -426,7 +482,7 @@ func box(rect: Rect2, color: Color, radius := 12):
 	draw_style_box(style,rect)
 
 func label(value: String, x: float, y: float, size: int, color := INK, limit := 374):
-	var font := ThemeDB.fallback_font
+	var font: Font = arabic if value.unicode_at(0)>=1536 and value.unicode_at(0)<1792 else ThemeDB.fallback_font
 	var width := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 	if width>limit and size>14:
 		size = maxi(14,floori(size*limit/width))
@@ -452,7 +508,9 @@ func piece(i: int, pos: Vector2, turn: bool, scale_px: float, on_board := false)
 	var d := scale_px*maxi(w,h)*0.97
 	if on_board and recent==i:
 		d *= 1.0+0.055*sin(PI*pop/0.22)
-	if tray:
+	if tray and not pick:
+		d = (57 if compact else 76) if w==h else ((58 if compact else 78) if tall else 104)
+	if pick:
 		d = (44 if compact else 60) if w==h else ((48 if compact else 66) if tall else 91)
 		var step := 6 if compact else 7
 		var center := pos+Vector2(29,7) if tall else pos+Vector2(0,20 if compact else 28)
@@ -499,7 +557,7 @@ func piece(i: int, pos: Vector2, turn: bool, scale_px: float, on_board := false)
 
 ## Prefer a balanced line break over horizontal compression on narrow screens.
 func instruction(value: String, color: Color):
-	var font := ThemeDB.fallback_font
+	var font: Font = arabic if value.unicode_at(0)>=1536 and value.unicode_at(0)<1792 else ThemeDB.fallback_font
 	var size := 18 if scale.x<0.75 else 16
 	var words := value.split(" ")
 	if words.size()<2 or font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x<=372:
@@ -546,21 +604,17 @@ func _draw():
 	if page>=0:
 		draw_menu(t)
 		return
-	box(Rect2(7,60,386,38),Color("fffdf2aa"),18)
-	box(Rect2(8,5,68,52),Color("fffdf2be"),18)
-	label(str(6-moves.count(-1))+" / 6",42,38,17,INK,62)
-	box(Rect2(82,5,188,52),Color("fffdf2be"),22)
-	label(t.title[level.theme],176,49,24,INK,180)
-	box(FOLD_BUTTON,Color.WHITE)
-	box(Rect2(288,21,29,23),INK,4)
-	box(Rect2(291,24,23,17),Color.WHITE,2)
-	if fold==1:
-		draw_line(Vector2(302,23),Vector2(302,42),INK,2)
-	elif fold==2:
-		draw_line(Vector2(290,32),Vector2(315,32),INK,2)
-	label(t.level+" "+str(level.stage),176,23,15,INK,180)
+	if overlay!="":
+		draw_overlay(t,bounds)
+		return
+	box(Rect2(7,60,386,38),Color("fffdf2bb"),18)
+	box(Rect2(97,4,212,55),Color("fffdf2cc"),22)
+	label(t.title[level.theme],202,49,24,INK,192)
+	label(t.level+" "+str(level.stage),202,23,15,INK,192)
+	button(GIFT_BUTTON,true)
+	label("★ "+str(garden[2]),49,38,18,INK,76)
 	button(LANGUAGE_BUTTON)
-	label(t.lang,362,39,17,Color.WHITE,55)
+	label("⚙ "+t.lang,354,38,17,Color.WHITE,68)
 	var prompt = t.win if won() else (t.pack if level.stage<3 else t.sort)
 	if not won() and level.stage>=3 and level.items.any(func(a): return a[2]==-1):
 		prompt = t.mixed
@@ -600,16 +654,20 @@ func _draw():
 	var occupied := Board.occupied(level,moves)
 	for c in 16:
 		var p := anchor_pos(c)
+		box(Rect2(p+Vector2(2,2),Vector2.ONE*(side-4)),Color("53331418"),10)
+		box(Rect2(p+Vector2(4,5),Vector2.ONE*(side-8)),Color("fffbe754"),9)
+		box(Rect2(p+Vector2(9,side-8),Vector2(side-18,3)),Color("ffffff75"),2)
 		if mask & (1<<c):
 			var slot := Rect2(p,Vector2.ONE*side).grow(-1)
 			box(slot,Color("53efd9ad" if valid else "ff735eaa"),8)
 			draw_rect(slot,Color("087967" if valid else "a52921"),false,2)
-		if level.stage>=3 and not (occupied & (1<<c)):
+		if level.stage>=3 and (selected>=0 or not (~occupied & ((1<<c)-1) & (255 if c<8 else 65280))) and not (occupied & (1<<c)):
 			label("▲" if c<8 else "■",p.x+side/2,p.y+side/2+7,21)
 	if level.stage==1 and not occupied and selected>=0 and not mask and not dragging and message=="":
 		var first := origin()+Vector2.ONE*side/2
 		draw_circle(first,14,Color("097763"))
 		label("↖",first.x,first.y+6,18,Color.WHITE)
+		label("☝",first.x+12,first.y+31+5*sin(guide*10),32)
 	for i in 6:
 		var tray := tray_box(i)
 		var p := tray.get_center()
@@ -656,12 +714,12 @@ func _draw():
 		var center := (tray_box(1).get_center()+tray_box(4).get_center())/2
 		var step: int = (level.stage-1)%20+1
 		box(Rect2(center-Vector2(160,39),Vector2(320,78)),Color("fffdf3ed"),24)
-		label(t.level+"  "+str(level.stage),center.x,center.y-10,18,INK,277)
+		label(t.level+"  "+str(level.stage)+"    +5 ★",center.x,center.y-10,18,INK,277)
 		box(Rect2(center+Vector2(-132,7),Vector2(202,12)),Color("c0dad1"),6)
 		box(Rect2(center+Vector2(-132,7),Vector2(202*step/20.0,12)),Color("008377"),6)
 		label(str(step)+" / 20",center.x+106,center.y+18,14)
 	if wide and not won():
-		label(t.remove,600,75,16)
+		label(t.remove if occupied else "★ "+str(garden[2]),600,75,16)
 		for i in 6:
 			draw_circle(Vector2(540+i*24,405),6,INK if moves[i]>=0 else Color("ffffffaa"))
 	for i in (1 if won() else 3):
@@ -681,3 +739,156 @@ func _draw():
 			label([t.rotate,t.undo,t.hint][i],p.x,p.y+19,17,INK if i==2 else Color.WHITE,rect.size.x-8)
 	if dragging and selected>=0 and pointer.distance_to(start_pos)>8:
 		piece(selected,pointer-Vector2(0,42),turned,36)
+
+## Keep the full overlay on one side of the hinge, using the same local coordinates for input.
+func panel_top() -> int:
+	return 44 if wide else (4 if fold==2 else (70 if compact else 158))
+
+func overlay_target(p: Vector2) -> String:
+	if Rect2(332,8,56,55).has_point(p):
+		return "back"
+	if overlay=="settings":
+		if Rect2(36,90,328,72).has_point(p):
+			return "locale"
+		if Rect2(36,186,152,80).has_point(p):
+			return "sound"
+		if Rect2(212,186,152,80).has_point(p):
+			return "fold"
+	else:
+		if Rect2(26,330,348,58).has_point(p):
+			return "switch"
+		if overlay=="bolts":
+			for i in 6:
+				if p.distance_to(Vector2(100+i%3*100,152+i/3*98))<41:
+					return "bolt"+str(i)
+	return ""
+
+func draw_overlay(t: Dictionary,bounds: Rect2):
+	var y := panel_top()
+	draw_rect(bounds,Color("10394188"))
+	box(Rect2(9,y+10,382,399),Color("125257"),30)
+	box(Rect2(9,y+3,382,399),Color("fff5dc"),30)
+	label(t.name if overlay=="settings" else t.daily,171,y+42,22,INK,298)
+	button(Rect2(332,y+9,53,46))
+	label("×",359,y+42,29,Color.WHITE)
+	if overlay=="settings":
+		button(Rect2(36,y+90,328,72))
+		label(t.device,200,y+117,18,Color.WHITE,300)
+		label(t.name,200,y+147,20,Color.WHITE,300)
+		button(Rect2(36,y+186,152,80),bool(garden[4]))
+		label("♫  ✓" if garden[4] else "♫  ×",112,y+235,28,INK if garden[4] else Color.WHITE)
+		button(Rect2(212,y+186,152,80))
+		draw_rect(Rect2(265,y+206,46,36),Color.WHITE,false,4)
+		if fold==2:
+			draw_line(Vector2(265,y+224),Vector2(311,y+224),Color.WHITE,3)
+		else:
+			draw_line(Vector2(288,y+206),Vector2(288,y+242),Color.WHITE,3)
+		label("↻",331,y+232,22,Color.WHITE)
+		label("★ "+str(garden[2]),200,y+304,22)
+		for j in 6:
+			var x := 65+j*54
+			var goal := 50*(j+1)
+			draw_circle(Vector2(x,y+351),25,Color("ffe0a0"))
+			if garden[2]>=goal:
+				draw_texture_rect_region(objects[0],Rect2(x-22,y+329,44,44),Rect2(j%4*180,j/4*180,180,180))
+			else:
+				label(str(goal),x,y+356,15)
+		return
+	box(Rect2(25,y+68,350,244),Color("b6e8e5"),24)
+	draw_circle(Vector2(303,y+121),32,Color("fff4ac"))
+	for cloud in [[61,112,14],[78,106,20],[96,114,12],[331,161,12],[351,161,16]]:
+		draw_circle(Vector2(cloud[0],y+cloud[1]),cloud[2],Color("fffef1b0"))
+	box(Rect2(25,y+261,350,51),Color("a3d88c"),22)
+	if overlay=="tree":
+		draw_tree(y)
+		box(Rect2(34,y+76,103,32),INK,16)
+		label(str(garden[5])+" / 99",85,y+98,17,Color.WHITE)
+		label("★ "+str(garden[2]),90,y+293,20,INK,110)
+		label("+"+str(10+5*((garden[1]-1)%7)),200,y+302,17)
+		label("♛ "+str(garden[6]),308,y+293,18)
+		if garden[7]:
+			label("× "+str(garden[7]),79,y+194,16)
+		button(Rect2(26,y+330,348,58),true)
+		label("✓  6 / 6    ★ 15" if garden[3]==6 else "⚙   1 → 6     +15 ★",200,y+367,22)
+	else:
+		draw_bolts(y)
+		button(Rect2(26,y+330,348,58))
+		label("♣   "+str(garden[5])+" / 99     ★ "+str(garden[2]),200,y+367,21,Color.WHITE,315)
+
+func leaf_position(j: int,age: float,h: float,y: int) -> Vector2:
+	var x := sin(j*2.4)*minf(94,13+age*0.94)*(0.55+j%4*0.15)
+	return Vector2(200+x,y+244-h*(0.53+0.47*((j*7)%13)/12))
+
+## Animate only the new day's increment. The same age always restores the same plant.
+func draw_tree(y: int):
+	var phase := clampf(1.0-intro/1.45,0,1)
+	var age: float = maxf(0,(phase-0.64)/0.36) if garden[5]==1 else garden[5]-1+phase
+	var h := 22+minf(age,30)*2.37+maxf(0,age-30)*0.65
+	if garden[5]==1 and phase<0.66:
+		draw_circle(Vector2(200,y+91+phase*phase*345),7,Color("995533"))
+	if age>0:
+		for sign_x in [-1,1]:
+			var tip := Vector2(200+sign_x*7,y+244-h)
+			draw_set_transform(tip,sign_x*-0.55)
+			box(Rect2(-10,-5,20,10),Color("419835" if sign_x==1 else "76b932"),5)
+			box(Rect2(-7,-1,14,2),Color("d6e96f"),1)
+			draw_set_transform(Vector2.ZERO)
+		var bark := Color("43813e" if age<31 else "934b29")
+		draw_line(Vector2(200,y+244),Vector2(200,y+244-h),bark,3+maxf(0,age-30)*0.21,true)
+		for j in mini(30,ceili(age/3)):
+			var p := leaf_position(j,age,h,y)
+			draw_line(Vector2(200,p.y+13),p,bark,2+minf(4,age/18),true)
+			var radius := (8+minf(age,60)*0.21)*minf(1,age/3-j)
+			draw_circle(p,radius,Color(["207956","48a850","86be3b"][j%3]))
+			draw_circle(p-Vector2(3,3),radius*0.55,Color("e5ff9d55"))
+		for j in maxi(0,floori(age)-60):
+			var p := leaf_position(j%20,age,h,y)+(Vector2(8,6) if j>=20 else Vector2(-4,-6))
+			draw_circle(p,5,Color("ff7050" if j%2 else "ffd35b"))
+			draw_circle(p-Vector2.ONE,2,Color.WHITE)
+	if garden[5]>1 and phase<1:
+		for i in 7:
+			var f := fmod(phase*2+i*0.13,1)
+			draw_circle(Vector2(124+i*6+f*40,y+95+f*135),3,Color("319bcf"))
+	for i in mini(garden[7],3):
+		var x := 51+26*i
+		box(Rect2(x-3,y+223,6,41),Color("a34722"),2)
+		draw_circle(Vector2(x,y+221),16,Color("338558"))
+		draw_circle(Vector2(x+3,y+214),12,Color("8fc84d"))
+		draw_circle(Vector2(x+5,y+220),4,Color("ff7656"))
+	if garden[5]==99:
+		for j in 8:
+			draw_circle(Vector2(200,y+104)+Vector2(10,0).rotated(j*PI/4),7,Color("fff4d3"))
+		draw_circle(Vector2(200,y+104),8,Color("fc9e1b"))
+	box(Rect2(171,y+240,58,39),Color("c95c35"),10)
+	box(Rect2(165,y+236,70,13),Color("f89454"),6)
+	label("♥",200,y+269,18,Color.WHITE)
+
+func draw_bolts(y: int):
+	box(Rect2(46,y+104,308,191),Color("944629"),28)
+	box(Rect2(46,y+97,308,191),Color("dd7441"),28)
+	box(Rect2(53,y+103,294,176),Color("faab5b"),24)
+	var order := Daily.order(garden[0])
+	for i in 6:
+		var p := Vector2(100+i%3*100,y+152+i/3*98)
+		draw_circle(p,35,Color("793e2d"))
+		draw_circle(p,26,Color("532f28"))
+		var turning := twist_slot==i and twist>0
+		if order[i]<=garden[3] and not turning:
+			label("✓",p.x,p.y+9,27,Color.WHITE)
+			continue
+		if turning:
+			p.y -= 20*(1-twist/0.46)
+		draw_circle(p,36,Color("42596b"))
+		draw_circle(p-Vector2(0,4),34,Color("ffdb57" if order[i]==garden[3]+1 else "d5f0f2"))
+		var hex := PackedVector2Array()
+		for j in 6:
+			hex.append(p-Vector2(0,4)+Vector2(28,0).rotated(j*PI/3+(twist*TAU/0.46 if turning else 0.0)))
+		draw_colored_polygon(hex,Color("ffffff85"))
+		hex.append(hex[0])
+		draw_polyline(hex,Color("42667d"),2,true)
+		for sign_x in [-1,1]:
+			box(Rect2(p+Vector2(sign_x*20-3,-6),Vector2(6,4)),INK,2)
+		label(str(order[i]),p.x,p.y+6,28)
+		if turning:
+			draw_circle(p+Vector2(29,0).rotated(twist*TAU/0.46),4,INK)
+	label("✓ +15 ★" if garden[3]==6 else "1 → 6",200,y+89,20)

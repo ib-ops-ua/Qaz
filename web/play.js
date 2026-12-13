@@ -39,7 +39,7 @@ function createGame(levels, storage, tone, lang=0) {
   for (let i=0;i<2;i++) {
     try {
       const s=JSON.parse(storage.getItem('picnic-v1-'+i) ?? 'null');
-      if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev &&
+      if (s && Number.isSafeInteger(s.rev) && s.rev>state.rev && (s.garden===undefined||validGarden(s.garden)) &&
           Number.isInteger(s.lang) && s.lang>=0 && s.lang<strings.length && (s.catalog===undefined||s.catalog===21) && occupancy(s)>=0) state=s;
     } catch { ui.note='error'; }
   }
@@ -53,6 +53,14 @@ function createGame(levels, storage, tone, lang=0) {
       state.lang=index;
       if(ui.page>=0)ui.page=Math.floor(index/14);
     }
+  }
+  state.garden??=newGarden();
+  const g=state.garden;
+  ui.sound=g.sound;ui.panel='';
+  function refresh(day=today()){
+    if(!visit(g,day))return false;
+    cancel();ui.page=-1;ui.panel='tree';ui.intro=true;
+    save();return true;
   }
   const level=()=>puzzle(state);
   const won=()=>occupancy(state)===65535;
@@ -72,6 +80,7 @@ function createGame(levels, storage, tone, lang=0) {
     state.moves=moves;
     recent=m<0?-1:i; protectedUntil=performance.now()+350;
     clear();
+    if(won())g.stars+=5;
     save();
     if (ui.sound) tone(won()?880:m<0?330:590);
   }
@@ -84,6 +93,19 @@ function createGame(levels, storage, tone, lang=0) {
   let press=null,recent=-1,protectedUntil=0;
   function target(x,y){
     const inside=(l,t,w,h)=>x>=l&&x<l+w&&y>=t&&y<t+h;
+    if(ui.panel){
+      if(inside(332,8,56,55))return 'back';
+      if(ui.panel==='settings'){
+        if(inside(36,90,328,72))return 'locale';
+        if(inside(36,186,152,80))return 'sound';
+        if(inside(212,186,152,80))return 'fold';
+      }else{
+        if(inside(26,330,348,58))return 'switch';
+        if(ui.panel==='bolts')for(let i=0;i<6;i++)
+          if(Math.hypot(x-100-i%3*100,y-152-Math.floor(i/3)*98)<41)return 'bolt'+i;
+      }
+      return '';
+    }
     if(ui.page>=0){
       if(inside(12,8,294,48))return 'device';
       if(inside(336,20,48,50))return 'close';
@@ -92,9 +114,8 @@ function createGame(levels, storage, tone, lang=0) {
       for(let i=0;i<14 && ui.page*14+i<strings.length;i++)if(inside(15+190*(i%2),94+82*(i>>1),180,72))return 'lang'+i;
       return '';
     }
-    if(inside(280,13,46,46))return 'fold';
-    if(inside(331,13,62,46))return 'locale';
-    if(inside(12,13,50,46))return 'sound';
+    if(inside(315,7,78,50))return 'settings';
+    if(inside(7,7,85,50))return 'tree';
     if(won())return inside(24,687,352,53)?'advance':'';
     const c=cell(x,y);
     if(c>=0)return 'cell'+c;
@@ -139,13 +160,23 @@ function createGame(levels, storage, tone, lang=0) {
     const deselect=key.startsWith('tray') && press.before.pick===ui.pick;
     press=null;ui.drag=null;
     if(deselect)clear();
-    if(key==='fold')return 'fold';
+    if(key==='back'){ui.panel='';ui.intro=false;return}
+    if(key==='tree'||key==='settings'){ui.panel=key;return}
+    if(key==='switch'){ui.panel=ui.panel==='tree'?'bolts':'tree';ui.intro=false;return}
+    if(key.startsWith('bolt')){
+      const i=Number(key.slice(4));
+      if(turnBolt(g,i)){ui.twist=i;ui.twistAt=performance.now();save();if(ui.sound)tone(480+g.bolts*75)}
+      return;
+    }
+    if(key==='fold'){ui.panel='';return 'fold'}
+    const wasMenu=ui.page>=0;
     if(key==='close')ui.page=-1;
     if(key==='prev'||key==='next')ui.page=(ui.page+(key==='next'?1:pages-1))%pages;
     if(key==='device'){state.auto=true;state.lang=lang;ui.page=-1;save()}
     if(key.startsWith('lang')){state.auto=false;state.lang=ui.page*14+Number(key.slice(4));ui.page=-1;save()}
-    if(key==='locale')ui.page=Math.floor(state.lang/14);
-    if(key==='sound'){ui.sound=!ui.sound;if(ui.sound)tone(550)}
+    if(wasMenu)return;
+    if(key==='locale'){ui.panel='';ui.page=Math.floor(state.lang/14);return}
+    if(key==='sound'){g.sound=ui.sound=!ui.sound;save();if(ui.sound)tone(550);return}
     if(key==='advance'){
       state.catalog=21;state.stage=state.stage%levels.length+1;
       state.moves=empty();history.length=0;recent=-1;clear();save();
@@ -171,5 +202,5 @@ function createGame(levels, storage, tone, lang=0) {
       }
     }
   }
-  return {state,ui,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
+  return {state,ui,refresh,syncLanguage,device:()=>lang,level,won,destination,down,up,cell,cancel,move};
 }

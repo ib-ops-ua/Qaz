@@ -2,6 +2,7 @@
 ## File contents are data, never executable resources. See tests/check.gd.
 extends RefCounted
 
+const Daily = preload("res://src/daily.gd")
 const COPY = preload("res://strings.json")
 const Generator = preload("res://src/generator.gd")
 const Board = preload("res://src/board.gd")
@@ -14,6 +15,9 @@ func restore_level(data: Array) -> Dictionary:
 	if data[0]==1 and data.size()==10:
 		# V1 stored only the seed. Upgrade lazily on the next successful move.
 		return Generator.make(data[2],50000,true)
+	if data[0]==4 and data.size()==50 and Daily.valid(data.slice(42)):
+		data = data.slice(0,42)
+		data[0] = 3
 	if data[0] not in [2,3] or data.size()!=42 or data[40] not in [0,1] or data[41] not in [0,1]:
 		return {}
 	var items := []
@@ -53,31 +57,32 @@ func read() -> Dictionary:
 		if sum != line.sha256_text():
 			continue
 		var data = JSON.parse_string(line)
-		if typeof(data) != TYPE_ARRAY or data.size() not in [10,42]:
+		if typeof(data) != TYPE_ARRAY or data.size() not in [10,42,50]:
 			continue
-		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and abs(v)<=9007199254740991 and v==int(v)):
+		if not data.all(func(v): return typeof(v) in [TYPE_INT,TYPE_FLOAT] and abs(v)<=9007199255040991 and v==int(v)):
 			continue
 		data = data.map(func(v): return int(v))
-		if data[1]%2!=slot or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<(-1 if data[0]==3 else 0) or data[3]>=COPY.data.size():
+		if data[1]%2!=slot or data[1]<=revision or data[2]<1 or data[2]>100000000 or data[3]<(-1 if data[0] in [3,4] else 0) or data[3]>=COPY.data.size():
 			continue
 		var moves = data.slice(4,10)
 		var level = restore_level(data)
 		if not level.is_empty() and Board.occupied(level,moves)>=0:
 			revision = int(data[1])
-			best = {"level":level,"moves":moves,"language":int(data[3])}
+			best = {"daily":data.slice(42) if data[0]==4 else Daily.initial(),"level":level,"moves":moves,"language":int(data[3])}
 	return best
 
 ## Close before rename so an incomplete temporary file is never selected.
-func write(level: Dictionary, language: int, moves: Array) -> bool:
+func write(level: Dictionary, language: int, moves: Array, daily: Array = [0,0,0,0,1,0,0,0]) -> bool:
 	var path := prefix + str((revision+1)%2)
 	if language< -1 or language>=COPY.data.size() or Board.occupied(level,moves)<0:
 		return false
 	## V3 reserves -1 for following the OS. Older IDs remain explicit.
-	var data := [3,revision+1,level.stage,language]+moves
+	var data := [4,revision+1,level.stage,language]+moves
 	for item in level.items:
 		data.append_array(item)
 	data.append_array(level.solution)
 	data.append_array([level.theme,int(level.fallback)])
+	data.append_array(daily)
 	if restore_level(data).is_empty():
 		return false
 	var line := JSON.stringify(data)

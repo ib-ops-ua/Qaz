@@ -19,6 +19,7 @@ if(canvas)env.window.sheets=await Promise.all(['icons','skin','picnic','bench','
   require('@napi-rs/canvas').loadImage(fs.readFileSync('art/'+id+'.webp'))));
 const {game,paint,strings}=vm.runInNewContext(src+';({game,paint,strings})',env);
 const {state:s,ui:u}=game;
+tap(359,190);
 const log=[];
 function shot(name){
  fs.writeFileSync(out+name+'.png',canvas.toBuffer('image/png'));
@@ -41,7 +42,7 @@ ctx.fillText=(str,x,y,max)=>{
 };
 for(const [w,h] of [[400,760],[240,320],[844,390],[768,1024],[400,1040]]){
  resize(w,h);layout=w+'x'+h;
- if(h===1040){resize(400,760);setup();tap(302,35);resize(800,500);tap(302,35);resize(w,h)}
+ if(h===1040){resize(400,760);setup();tap(360,35);tap(288,383);resize(800,500);tap(360,35);tap(288,269);resize(w,h)}
  for(const [i,t] of strings.entries()){
   env.navigator.language=t.id;callbacks.languagechange();
   if(s.lang!==i)throw Error(t.id);

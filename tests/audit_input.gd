@@ -18,6 +18,8 @@ func run():
 	var g = Game.new()
 	g.store_game.prefix = "user://audit-only-"
 	root.add_child(g)
+	if g.overlay=="tree":
+		tap(g,Vector2(359,190))
 	g.begin(1)
 	g.language = 0
 	tap(g,Vector2(200,40))

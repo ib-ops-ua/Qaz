@@ -19,6 +19,27 @@ func run():
 	var game = Game.new()
 	game.store_game.prefix = "user://ui-check-"
 	root.add_child(game)
+	if game.overlay=="tree":
+		click(game,Vector2(359,190),Vector2(359,190))
+	assert(game.overlay=="")
+	var day = game.garden[0]
+	var before = game.moves.duplicate()
+	for pass_id in 240:
+		game.garden[3] = 0
+		var total = game.garden[2]
+		click(game,Vector2(45,30),Vector2(45,30))
+		assert(game.overlay=="tree")
+		click(game,Vector2(200,516),Vector2(200,516))
+		assert(game.overlay=="bolts")
+		for num in range(1,7):
+			var slot := Game.Daily.order(day).find(num)
+			var bolt := Vector2(100+slot%3*100,310+slot/3*98)
+			click(game,bolt,bolt)
+			click(game,bolt,bolt)
+		assert(game.garden[2]==total+15 and game.moves==before)
+		click(game,Vector2(359,190),Vector2(359,190))
+		assert(game.overlay=="")
+	print("PASS 240 native bolt rounds with duplicate taps through the input adapter")
 	assert(game.miniatures.get_size()==Vector2(320,160))
 	assert(game.skin.get_size()==Vector2(1200,1440))
 	assert(game.cards.get_size()==Vector2(560,560))
@@ -42,7 +63,9 @@ func run():
 	click(game,Vector2(80,154),Vector2(80,154))
 	assert(game.moves[0]==-1)
 	for mode in [1,2,0]:
-		click(game,Vector2(302,35),Vector2(302,35))
+		click(game,Vector2(360,35),Vector2(360,35))
+		var fold_key := Vector2(288,game.panel_top()+225)
+		click(game,fold_key,fold_key)
 		assert(game.fold==mode)
 		if mode==2:
 			click(game,Vector2(80,690),Vector2(80,154))
@@ -52,13 +75,14 @@ func run():
 	print("PASS native 40 safe-area layouts and landscape drag")
 	for n in 74:
 		click(game,Vector2(360,35),Vector2(360,35))
+		click(game,Vector2(200,275),Vector2(200,275))
 		if n>0 and n%14==0:
 			click(game,Vector2(330,710),Vector2(330,710))
 		var slot := Vector2(105+190*(n%2),130+82*((n%14)/2))
 		click(game,slot,slot)
 		assert(game.language==n and game.store_game.read().language==n)
 	print("PASS native 74 locale choices and reloads")
-	for stage in range(1,241):
+	for stage in range(1,481):
 		assert(game.level.stage==stage)
 		for i in 6:
 			var p := Vector2(80+120*(i%3),530+90*(i/3))
@@ -76,8 +100,8 @@ func run():
 		if stage%20==0:
 			await process_frame
 		click(game,Vector2(200,710),Vector2(200,710))
-	assert(game.store_game.read().level.stage==241)
-	print("PASS native 240 stages with drag, turn, win, advance and reload")
+	assert(game.store_game.read().level.stage==481)
+	print("PASS native 480 stages with drag, turn, win, advance and reload")
 	game.sync_language("fr")
 	assert(game.language==73 and not game.follow_device)
 	for n in 240:
@@ -87,7 +111,7 @@ func run():
 		click(game,center,center)
 		assert(game.follow_device and game.store_game.read().language==-1)
 		game.sync_language(Game.COPY.data[index].id)
-		assert(game.language==index and game.level.stage==241)
+		assert(game.language==index and game.level.stage==481)
 		game.activate("locale",-1)
 		game.activate("lang"+str(index%14),-1)
 		game.sync_language("zz")

@@ -46,3 +46,10 @@ Inputs tested in headless Godot and portable client. Both passed 240 hint drags 
 ## 2.1.1 • Device locale regression
 
 Run bash tools/check.sh, then node tests/locale_matrix.js with @napi-rs/canvas and Noto fonts. Both clients passed 240 auto/manual cycles each and 74 manual selections. The Canvas test covers 74 locales × 5 layouts × 5 states (1, 3, 5, victory on 20, menu). It saved 94 captures in build/i18n. After type fitting and shorter Armenian and Greek prompts, no measured text exceeded its supplied width by more than one logical pixel. Sampled RTL order visually. This does not validate glyph coverage on Android or translation accuracy. Retest with physical Android Settings changes and native readers.
+
+## 2.2.0 • Garden and visual refresh
+
+- Godot src/daily.gd and web/daily.js count distinct local calendar days. Visits award 10 to 40 stars on a seven-visit cycle. Each win adds 5. The optional six bolts award 15 once per date. No purchase, wager, ads, time pressure or network. The score shelf in settings unlocks one icon per 50 stars through 300.
+- The current pot needs consecutive days. A missed date or a completed cycle restarts at one. Stars, visit counter, best growth, levels and completed tree count persist. Up to three planted trees are drawn alongside the count. The offline clock cannot detect deliberate forward changes. Earlier dates are ignored until the saved high date is passed.
+- Native snapshots include the eight garden fields alongside the board and still read v1 through v3. Web keeps both save slots and the old catalog. Check scripts with bash tools/check.sh. The native generator continues beyond stage 480. HTML replays after stage 480.
+- Local checks include 480 level completions per client, 240 simulated dates per implementation, 1440 bolt saves and restores each, repeated taps, two 99-day rollovers, missed dates and 240 native input rounds. Canvas captures use simulated calendar dates. Neither physical Android rendering nor retention with players has been measured. Check Android system font fallbacks, watch for clock changes and assess whether children understand the bonus button before release.

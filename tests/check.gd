@@ -28,7 +28,7 @@ func _init():
 			printerr("Generation failed at ",stage)
 			quit(1)
 			return
-		if stage <= 240:
+		if stage <= 480:
 			assert(Generator.make(stage).items==level.items)
 			assert(Board.footprint([2,1,0],3,false)==0)
 			assert(Board.footprint([2,1,0],3,true)==136)
@@ -55,5 +55,5 @@ func _init():
 	assert(Generator.Solver.new().solve([[1,1,-1]],Time.get_ticks_usec()+50000).is_empty())
 	var out := FileAccess.open("res://build/levels.json",FileAccess.WRITE)
 	out.store_string(JSON.stringify(catalog))
-	print("PASS 10000 seeds, 240 save/rotation/collision/sort cases")
+	print("PASS 10000 seeds, 480 save/rotation/collision/sort cases")
 	quit()

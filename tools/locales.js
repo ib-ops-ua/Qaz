@@ -1,6 +1,6 @@
 // Append-only order keeps v1 numeric profile IDs stable. Reject missing text.
 const fs=require('fs'),assert=require('assert/strict');
-const keys='level pack sort rotate undo hint next win bad remove error again device mixed'.split(' ');
+const keys='level pack sort rotate undo hint next win bad remove error again device mixed daily'.split(' ');
 const rows=fs.readFileSync('localization/catalog.txt','utf8').trim().split(/\r?\n/);
 const locales=rows.map(line=>{
   const [id,name,picnic,workshop,...values]=line.split('|');

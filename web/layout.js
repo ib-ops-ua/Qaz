@@ -1,5 +1,6 @@
 // Compact portrait reserves the full width for controls. Only the board shrinks.
 // These transforms are inverted on input so visual margins never select a cell.
+function panelTop(wide,compact,fold){return wide?44:fold===2?4:compact?70:158}
 function layout(w,h,dpr=1,low=false,fold=0) {
   const wide=fold===1 || (!fold && w/h>=1.18);
   const compact=!fold && !wide && h/w<1.64;
