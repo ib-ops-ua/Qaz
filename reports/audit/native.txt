@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+title_fold=1
+placed=[0, -1, -1, -1, -1, -1]
+swipe_off=[-1, -1, -1, -1, -1, -1]
+alternative_hint=blocked
+alternative_wins=true
+corner_stage=2
+double_tap=[-1, -1, -1, -1, -1, -1]
+invalid_drop=bad selected=0

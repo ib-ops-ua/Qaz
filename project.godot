@@ -1,0 +1,14 @@
+config_version=5
+[application]
+config/name="Perfect Order Puzzle World"
+config/version="2.3.0"
+run/main_scene="res://game.tscn"
+[display]
+window/size/viewport_width=400
+window/size/viewport_height=760
+window/stretch/mode="disabled"
+window/handheld/orientation=6
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

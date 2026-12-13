@@ -1,0 +1,6 @@
+# Contracts and failure modes
+Bit y*4+x identifies a square. Move 16*t+y*4+x encodes quarter turn t and a top-left anchor. Table entries are nonzero only for in-bounds, correctly sorted placements. A collision is a nonempty intersection with the accumulated mask. All legal placements are reachable from an empty tray in any order since pieces can be lifted freely.
+
+The generator samples two pre-tiled shelves with a private seeded RNG and shuffles orientations and order. The search expands only the first uncovered square, bounded by 4096 nodes and a 50 ms search budget. The budget excludes table construction and a single verified fallback. Difficulty proxy is nodes visited. It is not calibrated to humans.
+
+Native format v2 contains 42 integers under a SHA-256 checksum. Positions 0–3 hold version, revision, stage and locale, 4–9 hold moves, 10–33 hold six item descriptors, 34–39 hold the witness, and 40–41 hold theme and fallback. Derive masks from bounded shapes and require full coverage by the witness before accepting a state. Files alternate by revision parity. Reject torn writes and ignore temporary files. V1 migrates on the next write using the old seed. A v1 fallback without a stored descriptor cannot be reconstructed reliably. There are no purchases or rewards.
