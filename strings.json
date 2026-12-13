@@ -45,7 +45,7 @@
     "blocked": "Tap a packed item to take it out",
     "done": "All packed!",
     "rtl": false,
-    "lang": "EN"
+    "lang": "US"
   },
   {
     "level": "Level",
@@ -69,7 +69,7 @@
     "blocked": "Tap a packed item to remove it",
     "done": "All packed!",
     "rtl": false,
-    "lang": "UK"
+    "lang": "GB"
   },
   {
     "level": "Level",
@@ -621,7 +621,7 @@
     "blocked": "Dodirni predmet da ga izvadiš",
     "done": "Sve je spakovano!",
     "rtl": false,
-    "lang": "CN"
+    "lang": "CNR"
   },
   {
     "level": "Ниво",
@@ -1365,7 +1365,7 @@
     "blocked": "点按物品即可取出",
     "done": "整理完成！",
     "rtl": false,
-    "lang": "ZH"
+    "lang": "简"
   },
   {
     "level": "關卡",
@@ -1389,7 +1389,7 @@
     "blocked": "輕觸物品即可取出",
     "done": "整理完成！",
     "rtl": false,
-    "lang": "ZH"
+    "lang": "繁"
   },
   {
     "level": "ステージ",
@@ -1557,7 +1557,7 @@
     "blocked": "I-tap ang bagay para alisin",
     "done": "Maayos na ang lahat!",
     "rtl": false,
-    "lang": "FI"
+    "lang": "FIL"
   },
   {
     "level": "المستوى",

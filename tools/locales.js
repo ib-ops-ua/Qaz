@@ -8,8 +8,9 @@ const locales=rows.map(line=>{
   assert(line.split('|').every(v=>v.trim()),id);
   const copy=Object.fromEntries(keys.map((key,i)=>[key,values[i]]));
   return {...copy,id,name,title:[picnic,workshop],blocked:copy.remove,done:copy.win,
-    rtl:['ar','ur','fa','he'].includes(id),lang:id==='uk'?'UA':id==='en-GB'?'UK':id.slice(0,2).toUpperCase()};
+    rtl:['ar','ur','fa','he'].includes(id),lang:({'uk':'UA','en-US':'US','en-GB':'GB','zh-Hant':'繁','zh-Hans':'简','pt-PT':'PT'})[id]||id.toUpperCase()};
 });
+assert.equal(new Set(locales.map(t=>t.lang)).size,70);
 assert.equal(new Set(locales.map(t=>t.id)).size,70);
 assert.deepEqual(locales.slice(0,2).map(t=>t.id),['uk','en-US']);
 fs.writeFileSync('strings.json',JSON.stringify(locales,null,2)+'\n');

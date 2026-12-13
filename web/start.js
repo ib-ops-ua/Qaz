@@ -12,11 +12,11 @@ function tone(hz) {
 }
 const game=createGame(levels,{
   getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
-},tone);
+},tone,languageFor(navigator.language||'uk',strings));
 let frame;
 function paint() {
   cancelAnimationFrame(frame);
-  render(ctx,game,strings,performance.now(),view.wide,fold);
+  render(ctx,game,strings,performance.now(),view.wide,fold,view.compact,view.scale);
   if(game.won() && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame=requestAnimationFrame(paint);
 }
 // Resizing cancels capture only. The selected item and all prior moves survive.
@@ -31,27 +31,26 @@ function resize() {
   canvas.style.width=view.width*view.scale+'px';
   canvas.style.height=view.height*view.scale+'px';
   ctx.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
-  game.ui.drag=null;active=null;paint();
+  game.cancel();active=null;paint();
 }
 window.addEventListener('resize',resize);
-for(const type of ['pointerdown','pointermove','pointerup','pointercancel']) {
+window.addEventListener('blur',()=>{active=null;game.cancel();paint()});
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) {
   canvas.addEventListener(type,e=>{
     const rect=canvas.getBoundingClientRect();
     const px=(e.clientX-rect.left)*view.width/rect.width,py=(e.clientY-rect.top)*view.height/rect.height;
-    const [x,y]=logical(px,py,view.wide,game.ui.page>=0,fold);
-    if(type==='pointerdown' && active===null && game.ui.page<0 && px>=90 && px<=320 && py<65) {
-      fold=(fold+1)%3; resize();return;
-    }
-    if(type==='pointerdown' && view.wide && game.ui.page<0 && px>=400 && py<122)return;
-    if(type==='pointerdown' && active===null) {
+    let [x,y]=logical(px,py,view.wide,game.ui.page>=0,fold,view.compact);
+    // Mirror the tray and toolbar only. The puzzle itself keeps its anchors.
+    if(game.ui.page<0 && strings[game.state.lang].rtl && y>=502)x=400-x;
+    if(type==='pointerdown'){
+      if(active!==null || e.isPrimary===false || (e.button!==undefined && e.button!==0))return;
       active=e.pointerId;canvas.setPointerCapture(active);game.down(x,y);
-    } else if(active!==e.pointerId) return;
-    else if(type==='pointermove') {
-      if(!game.ui.drag)return;
-      game.ui.drag={x,y,px,py};
-    } else {
-      if(type==='pointerup')game.up(x,y);
-      game.ui.drag=null;active=null;
+    }else if(active!==e.pointerId)return;
+    else if(type==='pointermove')game.move(x,y);
+    else {
+      active=null;
+      if(type!=='pointerup')game.cancel();
+      else if(game.up(x,y)==='fold'){fold=(fold+1)%3;resize();return}
     }
     paint();
   });

@@ -15,6 +15,7 @@ func click(game, point: Vector2, release: Vector2):
 		game._input(event)
 
 func run():
+	root.size = Vector2i(400,760)
 	var game = Game.new()
 	game.store_game.prefix = "user://ui-check-"
 	root.add_child(game)
@@ -32,6 +33,7 @@ func run():
 	click(game,Vector2(480,150),Vector2(80,154))
 	assert(game.moves[0]==0)
 	game.wide = false
+	game.protected_until = 0
 	click(game,Vector2(80,154),Vector2(80,154))
 	assert(game.moves[0]==-1)
 	for mode in [1,2,0]:
@@ -40,6 +42,7 @@ func run():
 		if mode==2:
 			click(game,Vector2(80,690),Vector2(80,154))
 			assert(game.moves[0]==0)
+			game.protected_until = 0
 			click(game,Vector2(80,154),Vector2(80,154))
 	print("PASS native 40 safe-area layouts and landscape drag")
 	for n in 70:
@@ -58,6 +61,7 @@ func run():
 			var target = game.anchor_pos(move)+Vector2(40,40)
 			if move>=16:
 				click(game,p,p)
+				click(game,Vector2(80,710),Vector2(80,710))
 			click(game,p,target)
 			assert(game.moves[i]==move)
 		assert(game.won())

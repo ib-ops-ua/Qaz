@@ -9,9 +9,10 @@ const surface={style:{},get width(){return canvas.width},get height(){return can
  getBoundingClientRect:()=>({width:parseFloat(surface.style.width),height:parseFloat(surface.style.height),left:0,top:0}),
  addEventListener:(name,handler)=>callbacks[name]=handler,setPointerCapture(){}};
 const body={clientWidth:400,clientHeight:760};
+let clock=0;
 const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>'0'}),document:{body,querySelector:()=>surface},
  localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},window:{devicePixelRatio:1,addEventListener:(k,v)=>callbacks[k]=v},
- cancelAnimationFrame(){},performance:{now:()=>0},matchMedia:()=>({matches:true})};
+ cancelAnimationFrame(){},performance:{now:()=>clock},matchMedia:()=>({matches:true})};
 const {game,paint,strings}=vm.runInNewContext(src+';({game,paint,strings})',env);
 const {state:s,ui:u}=game;
 const log=[];
@@ -29,7 +30,7 @@ function resize(w,h){body.clientWidth=w;body.clientHeight=h;callbacks.resize()}
 function place(i,m){tap(80+i%3*120,545+86*Math.floor(i/3),83+m%4*78,184+Math.floor(m%16/4)*78)}
 shot('01-start');
 tap(80,545);shot('02-selection');tap(83,184);shot('03-placed');tap(83,184);shot('04-double');
-place(0,0);point('pointerdown',83,184);point('pointercancel',83,480);shot('05-cancel');
+clock+=500;point('pointerdown',83,184);point('pointercancel',83,480);shot('05-cancel');
 setup();place(0,2);shot('06-alternative');tap(320,710);shot('07-hint');
 for(let i=1;i<6;i++)place(i,[2,0,4,6,8,14][i]);shot('08-won');tap(4,750);shot('09-corner');
 setup();tap(200,40);shot('10-title');tap(100,20);tap(140,20);setup();
@@ -63,14 +64,15 @@ for(let n=1;n<=240;n++){
   const x=83+m%4*78,y=184+Math.floor(m%16/4)*78;
   // Direct model selection avoids rendering thousands of intermediate frames.
   function choose(){u.pick=0;u.turn=m>>4}
-  choose();game.down(x,y);game.down(x,y);
+  choose();game.down(x,y);game.up(x,y);game.down(x,y);game.up(x,y);
   count('second_tap_removes',s.moves[0]===-1);
-  choose();game.down(x,y);game.down(x,y);game.up(10,470);
+  clock+=500;game.down(x,y);game.up(10,470);
   count('swipe_removes',s.moves[0]===-1);
-  choose();game.down(x,y);game.down(200,750);
+  game.down(200,750);game.up(200,750);
   count('below_undo_removes',s.moves[0]===-1);
-  s.moves=Array.from(game.level().solution);game.down(4,750);
+  s.moves=Array.from(game.level().solution);game.down(4,750);game.up(4,750);
   count('bottom_margin_advances',s.stage===n%240+1);
 }
 fs.writeFileSync(out+'repeats.json',JSON.stringify(totals,null,2));
 console.log(totals);
+if(Object.values(totals).some(Boolean))throw Error('Accidental action detected');

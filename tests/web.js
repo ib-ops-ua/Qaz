@@ -5,7 +5,7 @@ const html=fs.readFileSync('build/PerfectOrder.html','utf8');
 const graphics=process.argv.includes('--frames');
 const canvas=graphics?require('@napi-rs/canvas').createCanvas(800,1520):null;
 const callbacks={},cache=new Map();
-const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get width(){return this.w},set height(v){if(canvas)canvas.height=v;this.h=v},get height(){return this.h},getContext:()=>canvas?canvas.getContext('2d'):new Proxy({},{get:()=>()=>{}}),
+const surface={style:{},set width(v){if(canvas)canvas.width=v;this.w=v},get width(){return this.w},set height(v){if(canvas)canvas.height=v;this.h=v},get height(){return this.h},getContext:()=>canvas?canvas.getContext('2d'):new Proxy({},{get:(_,key)=>key==="measureText"?()=>({width:0}):()=>{}}),
   getBoundingClientRect:()=>({width:env.document.body.clientWidth,height:env.document.body.clientHeight,left:0,top:0}),setPointerCapture(){},
   addEventListener:(k,v)=>callbacks[k]=v};
 const env={navigator:{},getComputedStyle:()=>new Proxy({},{get:()=>"0"}),document:{body:{clientWidth:400,clientHeight:760},querySelector:()=>surface},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},
@@ -40,8 +40,8 @@ for(let n=1;n<=240;n++) {
     const x=80+i%3*120,y=545+Math.floor(i/3)*86;
     if(graphics && n>4) {
       game.down(x,y);game.up(x,y);
-      if(m>=16)game.down(80,710);
-      game.down(83+78*(m%4),184+78*((m%16)>>2));
+      if(m>=16)tap(80,710);
+      tap(83+78*(m%4),184+78*((m%16)>>2));
     } else {
       tap(x,y);
       if(m>=16)tap(80,710);
@@ -85,3 +85,44 @@ tap(320,705,80,247);
 assert.equal(game.state.moves[2],4);
 tap(302,35);assert.equal(game.state.moves[2],4);
 console.log('PASS book, flip and normal transitions');
+
+// Cross-check every opening in the shared catalog against the independent
+// enumeration in tests/openings.py. Each plan must preserve the initial move.
+const api=vm.runInNewContext('({suggest,levels,strings,languageFor})',env);
+let good=0,dead=0;
+for(const level of api.levels){
+  for(let i=0;i<6;i++){
+    const seen=new Set([0]);
+    for(const [m,mask] of level.tables[i].entries()){
+      if(seen.has(mask))continue;
+      seen.add(mask);
+      const moves=Array(6).fill(-1);moves[i]=m;
+      const advice=api.suggest(level,moves);
+      if(advice.plan){
+        assert.equal(advice.plan[i],m);
+        let used=0;
+        for(const [j,step] of advice.plan.entries()){
+          const bits=level.tables[j][step];assert(bits && !(bits&used));used|=bits;
+        }
+        assert.equal(used,65535);good++;
+      }else{assert.equal(advice.remove,i);dead++}
+    }
+  }
+  assert.equal(api.suggest(level,Array(6).fill(-1),0).remove,undefined);
+}
+assert.deepEqual([good,dead],[6292,3238]);
+for(const [tag,id] of Object.entries({'zh-TW':'zh-Hant','en_GB':'en-GB','fr-CA':'fr','uk-UA':'uk','hi-IN':'hi','no':'nb','pt-BR':'pt-PT'})){
+  assert.equal(api.strings[api.languageFor(tag,api.strings)].id,id);
+}
+console.log('PASS web openings, timeouts and locale aliases');
+// Exercise RTL and compact coordinates through the production event adapter.
+game.state.stage=1;game.state.moves=Array(6).fill(-1);
+game.state.lang=api.languageFor('ar',api.strings);
+Object.assign(env.document.body,{clientWidth:400,clientHeight:760});
+callbacks.resize();tap(320,545,83,184);assert.equal(game.state.moves[0],0);
+tap(80,710);assert(game.ui.hint>=0);
+game.state.lang=0;game.state.moves=Array(6).fill(-1);game.ui.pick=-1;game.ui.hint=-1;
+Object.assign(env.document.body,{clientWidth:400,clientHeight:560});
+callbacks.resize();tap(80,377,129,155);assert.equal(game.state.moves[0],0);
+tap(200,512);assert.equal(game.state.moves[0],-1);
+console.log('PASS compact and RTL gesture targets');

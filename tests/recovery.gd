@@ -14,6 +14,10 @@ func fixture(path: String, data: Array):
 func _init():
 	var saves = Saves.new()
 	saves.prefix = "user://migration-test-"
+	# Start each migration trial with empty test slots, even on repeat runs.
+	for suffix in ["0","1","0.tmp","1.tmp"]:
+		if FileAccess.file_exists(saves.prefix+suffix):
+			assert(DirAccess.remove_absolute(saves.prefix+suffix)==OK)
 	for stage in range(1,241):
 		var level = Generator.make(stage,0)
 		var moves = level.solution.duplicate()
