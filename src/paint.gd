@@ -210,16 +210,18 @@ func nine(name: String, x: float, y: float, w: float, h: float, k := 1.0, alpha 
 
 
 ## Three-slice: end caps keep their shape at height h, the middle stretches.
-func three(name: String, x: float, y: float, w: float, h: float, cap_k := 0.5) -> void:
+func three(name: String, x: float, y: float, w: float, h: float, cap_k := 0.5, cap_r := -1.0) -> void:
 	if not rects.has(name):
 		return
 	var r: Array = rects[name]
 	var k := h / float(r[3])
-	var cap := minf(r[3] * cap_k, r[2] / 2.0 - 1.0)
-	var dc := minf(cap * k, w / 2.0)
-	ci.draw_texture_rect_region(atlas, Rect2(x, y, dc, h), Rect2(r[0], r[1], cap, r[3]))
-	ci.draw_texture_rect_region(atlas, Rect2(x + dc, y, w - 2 * dc, h), Rect2(r[0] + cap, r[1], r[2] - 2 * cap, r[3]))
-	ci.draw_texture_rect_region(atlas, Rect2(x + w - dc, y, dc, h), Rect2(r[0] + r[2] - cap, r[1], cap, r[3]))
+	var cl := minf(r[3] * cap_k, r[2] / 2.0 - 1.0)
+	var cr := minf(r[3] * (cap_k if cap_r < 0.0 else cap_r), r[2] / 2.0 - 1.0)
+	var dl := minf(cl * k, w / 2.0)
+	var dr := minf(cr * k, w / 2.0)
+	ci.draw_texture_rect_region(atlas, Rect2(x, y, dl, h), Rect2(r[0], r[1], cl, r[3]))
+	ci.draw_texture_rect_region(atlas, Rect2(x + dl, y, w - dl - dr, h), Rect2(r[0] + cl, r[1], r[2] - cl - cr, r[3]))
+	ci.draw_texture_rect_region(atlas, Rect2(x + w - dr, y, dr, h), Rect2(r[0] + r[2] - cr, r[1], cr, r[3]))
 
 
 ## Plates inside windows and progress bars, from the owner's kit.
@@ -405,10 +407,19 @@ func badge(x: float, y: float, r: float, label, fill := Color("#ffd84a")) -> voi
 
 
 func pill(id: String, x: float, y: float, w: float, h: float, icon: String, value, fn: Callable, plus := false) -> void:
-	rr(x, y + 3, w, h, h / 2, Color(0.24, 0.1, 0.02, 0.45))
-	rr_shaded(x, y, w, h, h / 2, Color("#fffaf0"), Color("#fff2d6"), Color("#ffe3b0"), Color("#a2601f"), 2.0)
-	spr(icon, x + h * 0.32, y + h / 2, h * 1.05)
-	text(value, x + h * 0.6 + (w - h * 0.6 - (h * 0.8 if plus else 0.0)) / 2, y + h / 2 + 1, h * 0.5, Color("#5a2a08"), "center", 900, w - h * (1.5 if plus else 0.9))
+	var counters := {"life": "ui_count_life", "i_inf": "ui_count_life", "coin": "ui_count_coin", "star": "ui_count_star"}
+	var art: String = counters.get(icon, "")
+	if art != "" and rects.has(art):
+		var hh := h * 1.3
+		three(art, x - h * 0.12, y + h / 2 - hh / 2, w + h * 0.12, hh, 1.1, 0.5)
+		if icon == "i_inf":
+			spr("i_inf", x + h * 0.32, y + h / 2, h * 1.0)
+	else:
+		rr(x, y + 3, w, h, h / 2, Color(0.24, 0.1, 0.02, 0.45))
+		rr_shaded(x, y, w, h, h / 2, Color("#fffaf0"), Color("#fff2d6"), Color("#ffe3b0"), Color("#a2601f"), 2.0)
+		spr(icon, x + h * 0.32, y + h / 2, h * 1.05)
+	var lx := h * 1.15 if art != "" and rects.has(art) else h * 0.6
+	text(value, x + lx + (w - lx - (h * 0.8 if plus else 0.0)) / 2, y + h / 2 + 1, h * 0.5, Color("#5a2a08"), "center", 900, w - lx - h * (0.9 if plus else 0.3))
 	if plus:
 		spr("plus", x + w - h * 0.42, y + h / 2, h * 0.78)
 	if fn.is_valid():

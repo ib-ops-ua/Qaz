@@ -258,11 +258,13 @@
   PK.three = function (name, x, y, w, h, capK) {
     const r = RECTS[name];
     if (!r) return;
-    const k = h / r[3], cap = Math.min(r[3] * (capK || 0.5), r[2] / 2 - 1);
-    const dc = Math.min(cap * k, w / 2);
-    ctx.drawImage(PK.img.sprites, r[0], r[1], cap, r[3], x, y, dc, h);
-    ctx.drawImage(PK.img.sprites, r[0] + cap, r[1], r[2] - 2 * cap, r[3], x + dc, y, w - 2 * dc, h);
-    ctx.drawImage(PK.img.sprites, r[0] + r[2] - cap, r[1], cap, r[3], x + w - dc, y, dc, h);
+    // capK: one factor for both ends, or [left, right] (an icon on the left end).
+    const k = h / r[3], ck = Array.isArray(capK) ? capK : [capK || 0.5, capK || 0.5];
+    const cl = Math.min(r[3] * ck[0], r[2] / 2 - 1), cr = Math.min(r[3] * ck[1], r[2] / 2 - 1);
+    const dl = Math.min(cl * k, w / 2), dr = Math.min(cr * k, w / 2);
+    ctx.drawImage(PK.img.sprites, r[0], r[1], cl, r[3], x, y, dl, h);
+    ctx.drawImage(PK.img.sprites, r[0] + cl, r[1], r[2] - cl - cr, r[3], x + dl, y, w - dl - dr, h);
+    ctx.drawImage(PK.img.sprites, r[0] + r[2] - cr, r[1], cr, r[3], x + w - dr, y, dr, h);
   };
   // Numbers drawn with the owner's cartoon digits; tone 'c' cream or 'g' gold.
   const DIGITS = '0123456789+-x/:%';
@@ -393,11 +395,20 @@
     PK.text(label, x, y + 0.5, r * 1.25, '#5a2a08', { weight: 900, maxW: r * 1.7 });
   };
   // Pill counter in the top bar: icon, value, optional plus button.
+  const COUNTERS = { life: 'ui_count_life', i_inf: 'ui_count_life', coin: 'ui_count_coin', star: 'ui_count_star' };
   PK.pill = function (id, x, y, w, h, icon, value, fn, plus) {
-    PK.fillRR(x, y + 3, w, h, h / 2, 'rgba(60,25,5,0.45)');
-    PK.fillRR(x, y, w, h, h / 2, PK.grad(x, y, x, y + h, ['#fffaf0', '#ffe9bf']), '#a2601f', 2);
-    PK.spr(icon, x + h * 0.32, y + h / 2, h * 1.05);
-    PK.text(value, x + h * 0.6 + (w - h * 0.6 - (plus ? h * 0.8 : 0)) / 2, y + h / 2 + 1, h * 0.5, '#5a2a08', { weight: 900, maxW: w - h * (plus ? 1.5 : 0.9) });
+    const art = COUNTERS[icon];
+    if (art && RECTS[art]) {
+      const hh = h * 1.3;
+      PK.three(art, x - h * 0.12, y + h / 2 - hh / 2, w + h * 0.12, hh, [1.1, 0.5]);
+      if (icon === 'i_inf') PK.spr('i_inf', x + h * 0.32, y + h / 2, h * 1.0);
+    } else {
+      PK.fillRR(x, y + 3, w, h, h / 2, 'rgba(60,25,5,0.45)');
+      PK.fillRR(x, y, w, h, h / 2, PK.grad(x, y, x, y + h, ['#fffaf0', '#ffe9bf']), '#a2601f', 2);
+      PK.spr(icon, x + h * 0.32, y + h / 2, h * 1.05);
+    }
+    const lx = art && RECTS[art] ? h * 1.15 : h * 0.6;
+    PK.text(value, x + lx + (w - lx - (plus ? h * 0.8 : 0)) / 2, y + h / 2 + 1, h * 0.5, '#5a2a08', { weight: 900, maxW: w - lx - h * (plus ? 0.9 : 0.3) });
     if (plus) PK.spr('plus', x + w - h * 0.42, y + h / 2, h * 0.78);
     if (fn) PK.zone(id, x, y, w, h, fn);
   };
