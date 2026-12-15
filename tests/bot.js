@@ -7,7 +7,7 @@ const clone = E.clone;
 
 function value(st) {
   let v = 0;
-  for (const g of st.goals) v -= g.n * (g.t === E.G_JAR ? 12 : g.t < 5 ? 0.6 : 1);
+  for (const g of st.goals) v -= g.n * (g.t === E.G_JAR ? 12 : g.t === E.G_BOIL ? 6 : g.t === E.G_HONEY ? 1.5 : g.t < 5 ? 0.6 : 1);
   for (let i = 0; i < st.n; i++) {
     const it = st.item[i];
     if (E.isPower(it)) v += it === E.JELLY ? 5 : 2.5;

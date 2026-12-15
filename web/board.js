@@ -34,7 +34,10 @@
     if (v === E.MIX) return 't_mixer';
     if (v === E.PLANE) return 't_plane';
     if (v === E.JELLY) return 't_jelly';
+    if (v === E.SUPER) return 't_super';
     if (v === E.JAR) return 't_jar';
+    if (E.isShell(v)) return 't_shell' + (v - E.SHELL + 1);
+    if (v === E.SAMOVAR) return 't_samovar';
     return null;
   };
 
@@ -45,7 +48,9 @@
     for (let i = 0; i < st.n; i++) if (st.item[i] !== E.EMPTY) B.sprites[st.ids[i]] = { id: st.ids[i], v: st.item[i], x: i % st.w, y: Math.floor(i / st.w), s: 1 };
     B.vb = st.basket.slice();
     B.vc = st.cream.slice();
+    B.vk = st.caramel.slice(); B.vh = st.honey.slice(); B.vq = st.charge.slice();
     B.shake = st.basket.map(() => -9);
+    B.honeyIn = st.honey.map(() => -9);
     B.goalsShown = st.goals.map(g => g.n);
     B.play = null; B.busy = false; B.sel = -1; B.drag = null; B.idle = 0; B.hint = null; B.skip = false;
     B.jars = st.goals.some(g => g.t === E.G_JAR);
@@ -70,6 +75,7 @@
     }
     for (const id in B.sprites) if (!seen[id] && !B.sprites[id].die) delete B.sprites[id];
     B.vb = st.basket.slice(); B.vc = st.cream.slice();
+    B.vk = st.caramel.slice(); B.vh = st.honey.slice(); B.vq = st.charge.slice();
     B.goalsShown = st.goals.map(g => g.n);
   };
 
@@ -131,6 +137,12 @@
         PK.fillRR(x - cs * 0.44, y - cs * 0.44, cs * 0.88, cs * 0.88, cs * 0.2, null, 'rgba(255,255,255,0.85)', 2);
       } else PK.spr('t_cream', x, y, cs * 1.0);
     }
+    // Honey puddles (they grow in when they spread).
+    for (let i = 0; i < st.n; i++) {
+      if (!st.exists[i] || !B.vh[i]) continue;
+      const k = PK.clamp((PK.now - B.honeyIn[i]) / 0.45, 0, 1);
+      PK.spr('t_honeytile', B.px(i), B.py(i), cs * 1.02 * PK.ease.back(k), 0.95);
+    }
     // Exit arrows for jam jars.
     if (B.jars) {
       for (let x = 0; x < st.w; x++) {
@@ -168,6 +180,12 @@
     ctx.clip(B.clipPath);
     const list = Object.values(B.sprites);
     for (const sp of list) drawItem(sp, false);
+    // Caramel glaze over locked fruit.
+    for (let i = 0; i < st.n; i++) {
+      if (!st.exists[i] || !B.vk[i]) continue;
+      const age = PK.now - B.shake[i], wob = age < 0.3 ? Math.sin(age * 50) * (0.3 - age) * 0.4 : 0;
+      PK.spr(B.vk[i] >= 2 ? 't_caramel2' : 't_caramel1', B.px(i), B.py(i), cs * 1.0, 1, wob);
+    }
     ctx.restore();
     for (const sp of list) if (sp.die && sp.die.kind === 'exit') drawItem(sp, true);
     ctx.restore();
@@ -251,6 +269,15 @@
     } else if (v === E.LV) {
       PK.spr(name, p.x, p.y, size * 0.88, p.a, p.rot);
       arrows(p.x, p.y, cs * p.s, true, p.a);
+    } else if (v === E.SAMOVAR) {
+      const i = sp.y * B.st.w + sp.x, q = B.vq[i] || 0;
+      PK.spr(q >= 2 ? 't_samovar_hot' : name, p.x, p.y + (q >= 2 ? Math.sin(PK.now * 30) * cs * 0.015 : 0), size, p.a, p.rot);
+      for (let k = 0; k < 3; k++) {
+        const dx = (k - 1) * cs * 0.2, dy = cs * 0.4;
+        ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, cs * 0.07, 0, Math.PI * 2);
+        ctx.fillStyle = k < q ? '#ffcf3a' : 'rgba(40,20,5,0.55)'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#5a2a08'; ctx.stroke();
+      }
     } else PK.spr(name, p.x, p.y, size, p.a, p.rot);
   }
 
@@ -346,6 +373,9 @@
       for (const e of s.ev) {
         if (e.e === 'basket') B.vb[e.i] = e.hp;
         else if (e.e === 'cream') B.vc[e.i] = e.hp;
+        else if (e.e === 'caramel') B.vk[e.i] = e.hp;
+        else if (e.e === 'honey') B.vh[e.i] = e.hp;
+        else if (e.e === 'charge') B.vq[e.i] = e.hp % 3;
         else if (e.e === 'goal') { B.goalsShown[e.g] = Math.max(0, B.goalsShown[e.g] - 1); }
       }
     }
@@ -422,6 +452,7 @@
         if (old) old.die = { kind: 'fire', t0: PK.now, dur: 0.15 };
         B.sprites[e.id] = { id: e.id, v: e.v, x, y, s: 1, born: PK.now };
         const [px, py] = cellPx(e.i);
+        if (e.from !== undefined) { const [fx, fy] = cellPx(e.from); FX.beam(fx, fy, px, py, 0, 0.25); }
         FX.ring(px, py, cs * 0.2, cs * 0.9, 0.35, '#fff6b0', 5);
         FX.sparks(px, py, 5, cs * 2.5, cs * 0.35);
         PK.sound(e.fromMoves ? 'click' : 'make', e.fromMoves ? 1.4 : 1);
@@ -443,6 +474,50 @@
         if (z) { FX.spin(x, y, B.rect.x + (z.cx + 0.5) * cs, B.rect.y + (z.cy + 0.5) * cs, 4, cs * 3, cs * 0.4, { sprite: 'fx_cream' }); break; }
         FX.debris(x, y, 'fx_cream', 5, cs * 3, cs * 0.4);
         PK.sound('cream');
+        break;
+      }
+      case 'caramel': {
+        B.vk[e.i] = e.hp; B.shake[e.i] = PK.now;
+        const [x, y] = cellPx(e.i);
+        FX.debris(x, y, 'fx_chip', e.hp ? 4 : 8, cs * 3, cs * 0.3);
+        FX.flash(x, y, cs * 0.8, 0.2);
+        PK.sound('basket', 1.5, 0.6);
+        break;
+      }
+      case 'honey': {
+        B.vh[e.i] = e.hp;
+        const [x, y] = cellPx(e.i);
+        if (e.spread) { B.honeyIn[e.i] = PK.now; FX.ring(x, y, cs * 0.2, cs * 0.7, 0.4, '#ffc12e', 5); PK.sound('cream', 0.7); }
+        else { FX.burst(x, y, '#ffb21e', 6, cs * 3, cs * 0.1); PK.sound('cream', 1.2, 0.6); }
+        break;
+      }
+      case 'shell': {
+        if (sp && e.hp > 0) sp.v = E.SHELL + e.hp - 1;
+        const [x, y] = cellPx(e.i);
+        FX.debris(x, y, 'fx_chip', e.hp ? 5 : 11, cs * 3.5, cs * 0.35);
+        FX.shake = Math.max(FX.shake, 0.1);
+        PK.sound('basket', 0.8);
+        break;
+      }
+      case 'crack': {
+        if (sp) sp.die = { kind: 'pop', t0: PK.now, dur: 0.22 };
+        break;
+      }
+      case 'charge': {
+        B.vq[e.i] = e.hp % 3;
+        const [x, y] = cellPx(e.i);
+        FX.ring(x, y, cs * 0.3, cs * 0.8, 0.3, '#ffd76a', 5);
+        PK.sound('click', 0.8 + e.hp * 0.15);
+        break;
+      }
+      case 'boil': {
+        const [x, y] = cellPx(e.i);
+        FX.flash(x, y, cs * 1.6, 0.35);
+        FX.ring(x, y, cs * 0.3, cs * 1.8, 0.45, '#ffffff', 9);
+        FX.burst(x, y - cs * 0.3, '#ffffff', 10, cs * 3, cs * 0.12);
+        FX.shake = Math.max(FX.shake, 0.2);
+        PK.sound('make', 0.7);
+        PK.buzz(20);
         break;
       }
       case 'goal': {
@@ -493,8 +568,8 @@
       case 'beam': {
         const [x0, y0] = cellPx(e.i);
         FX.flash(x0, y0, cs * 1.4, T_CHARGE + 0.1);
-        FX.ring(x0, y0, cs * 1.2, cs * 0.2, T_CHARGE, '#ff9ae6', 6);
-        e.list.forEach((t, k) => { const [x1, y1] = cellPx(t); FX.beam(x0, y0, x1, y1, T_CHARGE + k * T_BEAM, 0.28); });
+        FX.ring(x0, y0, cs * 1.2, cs * 0.2, T_CHARGE, e.gold ? '#ffd23a' : '#ff9ae6', 6);
+        e.list.forEach((t, k) => { const [x1, y1] = cellPx(t); FX.beam(x0, y0, x1, y1, T_CHARGE + k * T_BEAM * (e.gold ? 0.6 : 1), 0.28); });
         PK.sound('jelly');
         break;
       }
@@ -550,6 +625,7 @@
     const c = B.cellAt(x, y);
     if (c !== d.cell) return;
     if (B.sel >= 0 && B.sel !== c && neighbor(B.sel, c)) { const a = B.sel; B.sel = -1; attempt(a, c); return; }
+    if (B.st.caramel[c]) { B.sel = -1; B.shake[c] = PK.now; PK.sound('bad', 1.2, 0.5); return; }
     if (E.isPower(B.st.item[c]) && (!B.tut || !B.tut.move)) { B.sel = -1; PK.S.tapPower(c); return; }
     if (!E.movable(B.st.item[c])) { B.sel = -1; return; }
     B.sel = B.sel === c ? -1 : c;

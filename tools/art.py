@@ -17,6 +17,7 @@ from scipy import ndimage as nd
 
 sys.path.insert(0, os.path.dirname(__file__))
 from art_ui import build_ui  # noqa: E402
+from art_new import build_new  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 ART = os.path.join(ROOT, 'art')
@@ -30,19 +31,32 @@ TILE_NAMES = ['strawberry', 'blueberry', 'lemon', 'mint',
 TILE = 176
 
 
-def clean_tiles():
-    """Cut the sheet and drop the stray coloured specks around each object.
+# Optional sheets the owner generates later (same 4x4 layout, transparent
+# background). When a file exists its pictures replace the drawn stand-ins.
+SHEET_A = ['t_caramel1', 't_caramel2', 't_shell3', 't_shell2', 't_shell1', 't_honeytile', 't_samovar', 't_samovar_hot',
+           't_super', 'i_streak1', 'i_streak2', 'i_streak3', 'i_piggy', 'i_piggy_full', 'i_chest', 'i_chest_open']
+SHEET_B = ['i_calendar', 'i_gift', 'i_flag', 'i_cup1', 'i_cup2', 'i_cup3', 'i_coins1', 'i_coins2',
+           'i_coins3', 'i_coins4', 'i_inf', 'i_hard', 'i_super', 'i_clock', 'i_noads', 'i_crown']
+SHEET_FACES = ['av_timko', 'av_rusia', 'av_bear', 'av_hedgehog', 'av_bunny', 'av_fox']
 
-    The GPT sheet carries faint confetti-like pixels. Keeping the largest
+
+def clean_tiles():
+    return cut_sheet('gpt_tiles.webp', ['t_' + n for n in TILE_NAMES], 4, 4, TILE)
+
+
+def cut_sheet(fname, names, cols, rows, size):
+    """Cut a sheet and drop the stray coloured specks around each object.
+
+    The GPT sheets carry faint confetti-like pixels. Keeping the largest
     opaque component (plus a 2 px rim) removes them without touching the art.
     """
-    im = np.asarray(Image.open(os.path.join(SRC, 'gpt_tiles.webp')).convert('RGBA')).astype(np.float32)
-    cs = im.shape[1] / 4
+    im = np.asarray(Image.open(os.path.join(SRC, fname)).convert('RGBA')).astype(np.float32)
+    cw, ch = im.shape[1] / cols, im.shape[0] / rows
     out = {}
-    for k, name in enumerate(TILE_NAMES):
-        r, c = divmod(k, 4)
-        x0, y0 = int(round(c * cs)), int(round(r * cs))
-        x1, y1 = int(round((c + 1) * cs)), int(round((r + 1) * cs))
+    for k, name in enumerate(names):
+        r, c = divmod(k, cols)
+        x0, y0 = int(round(c * cw)), int(round(r * ch))
+        x1, y1 = int(round((c + 1) * cw)), int(round((r + 1) * ch))
         sub = im[y0:y1, x0:x1].copy()
         solid = sub[..., 3] > 90
         lab, n = nd.label(solid, structure=np.ones((3, 3)))
@@ -61,8 +75,8 @@ def clean_tiles():
         sx0, sy0 = max(0, -ox), max(0, -oy)
         ww, hh = min(w - sx0, side - dx0), min(h - sy0, side - dy0)
         canvas[dy0:dy0 + hh, dx0:dx0 + ww] = sub[sy0:sy0 + hh, sx0:sx0 + ww]
-        tile = Image.fromarray(canvas.clip(0, 255).astype(np.uint8), 'RGBA').resize((TILE, TILE), Image.LANCZOS)
-        out['t_' + name] = tile
+        tile = Image.fromarray(canvas.clip(0, 255).astype(np.uint8), 'RGBA').resize((size, size), Image.LANCZOS)
+        out[name] = tile
     return out
 
 
@@ -108,18 +122,56 @@ def scenes():
     return out
 
 
+# Chapters 5-10: renovation scenes. The owner's GPT pictures
+# (gpt_ch5_after.webp + gpt_ch5_before.webp, ...) replace these stand-ins,
+# which grade an existing scene and derive a run-down "before" from it.
+NEW_CHAPTERS = {5: ('cafe_1', (1.05, 1.0, 0.85)), 6: ('kitchen', (0.95, 1.05, 0.9)), 7: ('cafe_2', (0.9, 1.08, 0.92)),
+                8: ('kitchen', (1.08, 0.98, 0.86)), 9: ('cafe_1', (1.15, 0.92, 0.72)), 10: ('cafe_2', (0.86, 0.95, 1.15))}
+
+
+def chapter_scenes(base):
+    out = {}
+    for n, (src, grade) in NEW_CHAPTERS.items():
+        a_path, b_path = os.path.join(SRC, 'gpt_ch%d_after.webp' % n), os.path.join(SRC, 'gpt_ch%d_before.webp' % n)
+        if os.path.exists(a_path):
+            after = Image.open(a_path).convert('RGB').resize((1024, 576), Image.LANCZOS)
+        else:
+            im = np.asarray(base[src].resize((1024, 576), Image.LANCZOS), np.float32)
+            im = np.clip(im * np.array(grade, np.float32), 0, 255)
+            after = Image.fromarray(im.astype(np.uint8))
+        if os.path.exists(b_path):
+            before = Image.open(b_path).convert('RGB').resize(after.size, Image.LANCZOS)
+        else:
+            a = np.asarray(after, np.float32)
+            grey = a.mean(axis=2, keepdims=True)
+            dull = grey * 0.7 + a * 0.3
+            dull = dull * np.array([0.78, 0.72, 0.64], np.float32) + 18
+            before = Image.fromarray(np.clip(dull, 0, 255).astype(np.uint8))
+        out['ch%d_after' % n] = after
+        out['ch%d_before' % n] = before
+    return out
+
+
 def main():
     os.makedirs(os.path.join(ART, 'scenes'), exist_ok=True)
     sprites = clean_tiles()
     sprites.update(build_ui())
+    sprites.update(build_new(sprites))
+    for fname, names, cols, rows in (('gpt_sheet_a.webp', SHEET_A, 4, 4), ('gpt_sheet_b.webp', SHEET_B, 4, 4),
+                                     ('gpt_faces.webp', SHEET_FACES, 3, 2)):
+        if os.path.exists(os.path.join(SRC, fname)):
+            for name, im in cut_sheet(fname, names, cols, rows, TILE).items():
+                sprites[name] = im.resize(sprites[name].size, Image.LANCZOS)
     sprites['avatar'] = avatar()
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
     with open(os.path.join(ART, 'sprites.json'), 'w') as f:
         json.dump({'image': 'sprites.webp', 'size': list(sheet.size), 'rects': dict(sorted(rects.items()))}, f, indent=1)
     meta = {}
-    for name, im in scenes().items():
-        im.save(os.path.join(ART, 'scenes', name + '.webp'), quality=84, method=6)
+    all_scenes = scenes()
+    all_scenes.update(chapter_scenes(all_scenes))
+    for name, im in all_scenes.items():
+        im.save(os.path.join(ART, 'scenes', name + '.webp'), quality=72 if name.startswith('ch') else 84, method=6)
         meta[name] = list(im.size)
     with open(os.path.join(ART, 'scenes.json'), 'w') as f:
         json.dump(meta, f, indent=1)

@@ -1,20 +1,14 @@
 // Builds data/levels.json: 15 hand-made levels that introduce one idea at a
-// time, then 85 generated levels with a gentle difficulty curve.
+// time, four more hand-made levels that bring in caramel (22), nut shells
+// (32), honey (42) and the samovar (52), and generated levels around them.
+// Every 5th level from 15 on is hard and every 10th from 20 on is very hard.
 // Run: node tools/levels.js   (then node tools/tune.js to fit move counts)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const E = require('../web/engine.js');
 
-const B = E.G_BASKET, C = E.G_CREAM, J = E.G_JAR;
-const names = ['Печиво для Тимка', 'Ягідний крем', 'Лимонад для Русі', 'Серветки Пшінки', 'Теплий пряник',
-  'Лісові ягоди', 'Чай з м’ятою', 'Джем для Тимка', 'Ягідний тарт', 'Кошики для двох', 'Фруктовий лід',
-  'Полуденок у саду', 'Подвійний крем', 'Солодка пошта', 'Вогники в залі', 'Збираємо кошики', 'Вечір із печивом',
-  'На березі озера', 'Скатертина в цвіт', 'Пікнік під ліщиною'];
-const more = ['Медові соти', 'Лимонний пиріг', 'Чорничні вафлі', 'М’ятний лимонад', 'Полуничний пиріг', 'Пряники для гостей',
-  'Ранкова випічка', 'Кошик із ягодами', 'Сирники для Русі', 'Чай біля озера', 'Варення на зиму', 'Свято врожаю',
-  'Яблучний штрудель', 'Ягідне морозиво', 'Тістечка з кремом', 'Пікнік у затінку', 'Горіхове печиво', 'Крихтин рецепт'];
-
+const B = E.G_BASKET, C = E.G_CREAM, J = E.G_JAR, K = E.G_CARAMEL, S = E.G_SHELL, H = E.G_HONEY, T = E.G_BOIL;
 const hand = [
   { // 1 — match beside baskets
     moves: 20, colors: 4,
@@ -115,6 +109,26 @@ const hand = [
   }
 ];
 
+// Levels that introduce the later obstacles (soft text tutorials).
+const intro = {
+  22: { moves: 24, colors: 5,
+    grid: ['........', '........', '........', '.iiiiii.', '.iIiiIi.', '........', '........', '........'],
+    goals: [{ t: K }], tutorial: { kind: 'caramel', text: 'tut.13' } },
+  32: { moves: 26, colors: 5,
+    grid: ['.OO..OO.', '.OO..OO.', '........', '........', '........', '........', '........', '........'],
+    goals: [{ t: S }, { t: 1, n: 18 }], tutorial: { kind: 'text', text: 'tut.14' } },
+  42: { moves: 24, colors: 5,
+    grid: ['........', '........', '........', '........', '........', '........', '........', '........'],
+    honey: ['........', '........', '........', '........', '........', '11....11', '111..111', '11111111'],
+    goals: [{ t: H }], tutorial: { kind: 'text', text: 'tut.15' } },
+  52: { moves: 26, colors: 5,
+    grid: ['........', '........', '........', '...T....', '........', '....T...', '........', '........'],
+    goals: [{ t: T, n: 3 }, { t: 2, n: 24 }], tutorial: { kind: 'text', text: 'tut.16' } }
+};
+const INTRO = { caramel: 22, shell: 32, honey: 42, samovar: 52 };
+
+function tierOf(n) { return n >= 20 && n % 10 === 0 ? 'super' : n >= 15 && n % 10 === 5 ? 'hard' : ''; }
+
 // ---- generator ------------------------------------------------------
 function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -175,12 +189,53 @@ function generate(n, seed, amt) {
     g[0][jx] = 'J';
     goals.push({ t: J });
   }
+  // Later obstacles: the newest one shows up often for ten levels after its
+  // introduction, then joins the general mix.
+  const open = Object.keys(INTRO).filter(k => n > INTRO[k]);
+  const fresh = open.filter(k => n - INTRO[k] <= 10);
+  const extra = [];
+  if (fresh.length && r(100) < 75) extra.push(fresh[fresh.length - 1]);
+  else if (open.length && r(100) < 45 + 25 * amt) extra.push(open[r(open.length)]);
+  const honey = [];
+  for (let y = 0; y < h; y++) honey.push(Array(w).fill('.'));
+  let honeyN = 0;
+  for (const kind of extra) {
+    if (goals.length >= 2) goals.shift();
+    if (kind === 'caramel') {
+      const pattern = r(3), cnt = [];
+      const pick = cells((x, y) => g[y][x] === '.' && y > 0 && (pattern === 0 ? y >= Math.floor(h / 2) - 1 && y <= Math.floor(h / 2) + 1 :
+        pattern === 1 ? (x + y) % 2 === 0 && y >= 2 : (x <= 1 || x >= w - 2)));
+      for (const [x, y] of pick) { if (r(100) < 55 + 35 * amt) { g[y][x] = r(100) < 25 + 55 * amt ? 'I' : 'i'; cnt.push(1); } }
+      if (cnt.length) goals.push({ t: K });
+    } else if (kind === 'shell') {
+      const pick = cells((x, y) => g[y][x] === '.' && y < 3 + Math.round(amt * 2));
+      let cnt = 0;
+      for (const [x, y] of pick) { if (r(100) < 30 + 30 * amt) { g[y][x] = ['o', 'O', 'Q'][Math.min(2, r(2) + Math.round(amt * 1.4))]; cnt++; } }
+      if (cnt) goals.push({ t: S });
+    } else if (kind === 'honey') {
+      const pick = cells((x, y) => g[y][x] === '.' && y >= h - 2 - Math.round(amt * 2) && (x <= 1 + Math.round(amt * 2) || x >= w - 2 - Math.round(amt * 2)) && cream[y][x] === '.');
+      for (const [x, y] of pick) { honey[y][x] = '1'; honeyN++; }
+      if (honeyN) goals.push({ t: H });
+    } else if (kind === 'samovar') {
+      const spots = cells((x, y) => g[y][x] === '.' && y >= 2 && y <= h - 3 && x >= 1 && x <= w - 2);
+      const count = 1 + (amt > 0.5 ? 1 : 0);
+      for (let k = 0; k < count && spots.length; k++) { const [x, y] = spots.splice(r(spots.length), 1)[0]; g[y][x] = 'T'; cream[y][x] = '.'; }
+      goals.push({ t: T, n: 2 + Math.round(amt * 4) });
+    }
+  }
+  // Cream never sits under an obstacle that is not a fruit.
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('oOQT'.indexOf(g[y][x]) >= 0) cream[y][x] = '.';
+  layers = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (cream[y][x] !== '.') layers++;
+  const keep = goals.filter(gg => gg.t !== C || layers);
+  goals.length = 0; keep.forEach(gg => goals.push(gg));
   if (theme === 2 || goals.length === 0) {
     const c1 = r(5);
     goals.push({ t: c1, n: 20 + Math.round(amt * 40) });
   }
   const lvl = { moves: 0, colors: 5, grid: g.map(row => row.join('')), goals };
   if (layers) lvl.cream = cream.map(row => row.join(''));
+  if (honeyN) lvl.honey = honey.map(row => row.join(''));
   if (jars) { lvl.jars = jars - 1; lvl.jarMax = tier > 0.4 ? 2 : 1; }
   lvl.moves = 30;
   return lvl;
@@ -199,26 +254,37 @@ function effort(lv, id) {
 }
 
 function build(n) {
-  // Bot work target rises from 9 to 20 moves, with a breather every 5th level.
+  // Bot work target rises from 9 to 20 moves, with a breather after each
+  // hard level and extra work on hard and very hard ones.
   let target = 9 + 11 * Math.min(1, (n - 16) / 84);
   if (n % 5 === 1) target -= 2;
-  let best = null;
-  for (let step = 0; step <= 10; step++) {
-    const amt = step / 10;
-    const lv = generate(n, 7919 * n + 13, amt);
-    const need = effort(lv, n);
-    best = lv;
-    if (need >= target) break;
+  if (tierOf(n) === 'hard') target *= 1.2;
+  if (tierOf(n) === 'super') target *= 1.35;
+  // A layout that is far too slow for the bot even at its mildest is
+  // replaced by another seed.
+  for (let variant = 0; variant < 6; variant++) {
+    let best = null;
+    for (let step = 0; step <= 10; step++) {
+      const amt = step / 10;
+      const lv = generate(n, 7919 * n + 13 + variant * 104729, amt);
+      if (![1000 + n, 1, 2, 3, 4, 5].every(sd => E.hasMove(E.create(lv, sd)))) { if (best) break; continue; }
+      const need = effort(lv, n);
+      if (need > target * 1.8) break;
+      best = lv;
+      if (need >= target) break;
+    }
+    if (best) return best;
   }
-  return best;
+  throw new Error('no playable layout for level ' + n);
 }
 
 const levels = [];
 hand.forEach((lv, k) => levels.push(Object.assign({ id: k + 1 }, lv)));
 for (let n = 16; n <= 100; n++) {
-  const lv = build(n);
+  const lv = intro[n] ? intro[n] : build(n);
   levels.push(Object.assign({ id: n }, lv));
 }
+for (const lv of levels) { const t = tierOf(lv.id); if (t) lv.tier = t; else delete lv.tier; }
 
 // Every level must be playable from its first seed.
 for (const lv of levels) {

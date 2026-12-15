@@ -18,6 +18,9 @@
     building: null, sceneFade: null, homePointer: false, cont: 0
   };
   const P = () => PK.P;
+  const L = PK.L, ST = PK.store;
+  const TIER_TONE = { '': 'green', hard: 'plum', super: 'berry' };
+  const TIER_ICON = { hard: 'i_hard', super: 'i_super' };
 
   // ---------------------------------------------------------------- helpers
   S.goalSprite = code => (META.goals[String(code)] || {}).sprite || 't_strawberry';
@@ -91,12 +94,12 @@
     const lives = PK.lives(), avail = W - 24 - 46;
     const w = Math.min(150, (avail - gap * 2) / 3);
     let x = 12;
-    const lifeLabel = lives >= EC.maxLives ? lives + '' : lives + '  ' + PK.clock(PK.nextLifeIn());
-    PK.pill('pill-lives', x, y, w, h, 'life', lifeLabel, () => S.open('lives'), false);
+    const lifeLabel = L.infinite() ? '∞ ' + PK.clock(L.infLeft()) : lives >= EC.maxLives ? lives + '' : lives + '  ' + PK.clock(PK.nextLifeIn());
+    PK.pill('pill-lives', x, y, w, h, L.infinite() ? 'i_inf' : 'life', lifeLabel, () => S.open('lives'), false);
     x += w + gap;
     S.coinsShown += (P().coins - S.coinsShown) * Math.min(1, PK.dt * 8);
     if (Math.abs(P().coins - S.coinsShown) < 0.5) S.coinsShown = P().coins;
-    PK.pill('pill-coins', x, y, w, h, 'coin', Math.round(S.coinsShown), () => S.open('shop'), true);
+    PK.pill('pill-coins', x, y, w, h, 'coin', Math.round(S.coinsShown), () => S.open('bank'), true);
     S.coinPos = { x: x + h * 0.32, y: y + h / 2 };
     x += w + gap;
     PK.pill('pill-stars', x, y, w, h, 'star', S.starsShown, () => S.openTasks(), false);
@@ -138,10 +141,25 @@
         ctx.globalAlpha = 1;
       } else S.sceneFade = null;
     } else ctx.drawImage(L.im, v.ox, v.oy, v.vw, v.vh);
+    // Renovated areas: the finished part of the "after" picture fades in.
+    if (ch.after) {
+      const after = PK.img[ch.after], sx = after.width / L.im.width;
+      for (const ti of P().built) {
+        const z = ch.tasks[ti] && ch.tasks[ti].zone;
+        if (!z) continue;
+        let a = 1;
+        if (S.building && S.building.task === ti) { a = PK.clamp((PK.now - S.building.t0) / 0.9, 0, 1); if (a <= 0) continue; }
+        ctx.globalAlpha = PK.ease.inOut(a);
+        ctx.drawImage(after, z[0] * after.width, z[1] * after.height, z[2] * after.width, z[3] * after.height,
+          v.ox + z[0] * v.vw, v.oy + z[1] * v.vh, z[2] * v.vw, z[3] * v.vh);
+        ctx.globalAlpha = 1;
+        void sx;
+      }
+    }
     // Props for finished tasks.
     for (const ti of P().built) {
       const task = ch.tasks[ti];
-      if (!task) continue;
+      if (!task || !task.props) continue;
       let a = 1, sc = 1;
       if (S.building && S.building.task === ti) {
         const k = (PK.now - S.building.t0) / 0.7;
@@ -196,9 +214,10 @@
     const bH = Math.min(64, 58 * u), gap = 10;
     const lw = (inner - gap) * 0.58, tw = inner - gap - lw;
     const lx = cx - inner / 2;
-    const n = P().level;
+    const n = P().level, tier = P().run ? '' : PK.L.tierOf(S.levelDef(n));
     const playLabel = P().run ? T('continue') : T('level', { n });
-    PK.button('play', playLabel, lx, y, lw, bH, () => S.openStart(), 'green', { pulse: !S.pops.length, size: 26 * Math.min(1, u) });
+    PK.button('play', playLabel, lx, y, lw, bH, () => S.openStart(), TIER_TONE[tier], { pulse: !S.pops.length, size: 26 * Math.min(1, u), icon: TIER_ICON[tier] });
+    if (tier) PK.text(T(tier === 'hard' ? 'tierHard' : 'tierSuper'), lx + lw / 2, y - 9 * u, 12 * u, tier === 'hard' ? '#7a32c2' : '#c8323f', { weight: 900, maxW: lw });
     const canBuild = !PK.chapterDone() && nextTaskCost() <= P().stars;
     PK.button('tasks', T('tasks'), lx + lw + gap, y, tw, bH, () => S.openTasks(), 'teal', { icon: 'star', pulse: canBuild && !S.pops.length, size: 19 * Math.min(1, u) });
     if (P().stars > 0) PK.badge(lx + lw + gap + tw - 6, y + 4, 13, P().stars, '#ff5a5a');
@@ -207,6 +226,7 @@
     const lives = PK.lives();
     const note = !PK.storage ? T('noStorage') : lives < EC.maxLives ? T('nextLife', { t: PK.clock(PK.nextLifeIn()) }) : T('cafeWaits');
     if (y < py + ph - 12) PK.text(note, cx, Math.min(y, py + ph - 22), 13 * u, '#8a5a2a', { weight: 700, maxW: inner });
+    liveIcons(L.wide ? 0 : 0, 64, L.wide ? PK.W - (L.panel.w + 30) : PK.W, (L.wide ? PK.H : L.sh) - 70);
     topBar(10, false);
     if (S.homePointer && canBuild && !S.pops.length) {
       const k = (PK.now * 1.4) % 1;
@@ -217,7 +237,8 @@
       if (k > 0 && !S.building.fx) {
         S.building.fx = true;
         const task = ch.tasks[S.building.task], v = S.view;
-        for (const pr of task.props) {
+        const spots = task.props || [[null, task.zone[0] + task.zone[2] * 0.3, task.zone[1] + task.zone[3] * 0.5], [null, task.zone[0] + task.zone[2] * 0.7, task.zone[1] + task.zone[3] * 0.4]];
+        for (const pr of spots) {
           const x = v.ox + pr[1] * v.vw, yy = v.oy + pr[2] * v.vh;
           FX.sparks(x, yy, 14, 220, 26); FX.ring(x, yy, 10, 80, 0.5, '#fff6b0', 6); FX.confetti(x, yy, 18, 2.2);
         }
@@ -258,7 +279,7 @@
     PK.save();
     S.closeAll();
     // Pan the camera to the new prop.
-    if (S.pan) S.pan.target = t.props[0][1];
+    if (S.pan) S.pan.target = t.props ? t.props[0][1] : t.zone[0] + t.zone[2] / 2;
     S.building = { task: k, t0: PK.now + 0.35 };
   }
 
@@ -443,7 +464,7 @@
       const y0 = sp.y - st.h - 1 - (st.w - sp.x) * 0.15;
       sp.mv = { kind: 'fall', x0: sp.x, y0, x1: sp.x, y1: sp.y, t0: PK.now + 0.15 + sp.x * 0.03, dur: Math.sqrt(2 * (sp.y - y0) / 60) };
     }
-    const kinds = [];
+    const kinds = L.streakKinds();
     if (pick) pick.forEach((on, k) => { if (on && P().boosts[k] > 0) { P().boosts[k]--; kinds.push([E.LH, E.MIX, E.JELLY][k]); } });
     P().run = { id: lv.id, st: st, cont: 0 };
     PK.save();
@@ -547,10 +568,8 @@
     P().run = null;
     const lv = S.lvl, st = B.st;
     const bonusMoves = st.moves;
-    const coins = Math.min(EC.winMax, EC.winBase + EC.winPerMove * bonusMoves);
-    if (lv.id === P().level) { P().level++; P().stars++; }
-    P().coins += coins;
-    PK.save();
+    const coins = Math.round(Math.min(EC.winMax, EC.winBase + EC.winPerMove * bonusMoves) * (EC.coinsByTier[L.tierOf(lv)] || 1));
+    S.lastWin = L.onWin(lv, coins);
     S.banner = { t0: PK.now, text: T('yummy') };
     PK.sound('win');
     FX.confetti(PK.W * 0.25, PK.H * 0.55, 40, 1.4);
@@ -565,7 +584,7 @@
   }
   function finishWin(coins) {
     S.banner = null;
-    S.open('win', { coins });
+    S.open('win', { coins, res: S.lastWin });
   }
 
   S.goHome = function (fromWin) {
@@ -585,19 +604,250 @@
   };
 
   function quitLevel() {
-    if (P().run && B.st && B.st.used > 0) PK.loseLife();
+    if (P().run && B.st && B.st.used > 0) { PK.loseLife(); L.onLose(); }
     P().run = null; PK.save();
     S.goHome(false);
+  }
+
+  // ================================================================ EVENTS ON HOME
+  // Round icons over the scene: daily gift, star chest, piggy bank and the
+  // win streak on the left; the race and the coin bank on the right.
+  function liveIcons(x0, y0, w, h) {
+    const d = Math.min(58, Math.max(44, w * 0.13)), lx = x0 + d / 2 + 10, rx = x0 + w - d / 2 - 10;
+    let ly = y0 + d / 2 + 6, ry = ly;
+    const step = d + 26;
+    const icon = (id, x, y, sprite, label, fn, o) => {
+      o = o || {};
+      PK.roundButton(id, x, y, d, sprite, fn, { iconScale: 0.78, active: o.active, dark: '#3a1a05' });
+      if (label !== null && label !== undefined) PK.text(label, x, y + d / 2 + 9, 12.5, '#fffdf0', { weight: 900, stroke: '#3a1a05', strokeW: 3.5, maxW: d + 26 });
+      if (o.dot) { ctx.beginPath(); ctx.arc(x + d * 0.36, y - d * 0.34, 8, 0, Math.PI * 2); ctx.fillStyle = '#ff3b4a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    };
+    if (PK.unlocked('daily')) { icon('live-daily', lx, ly, L.dailyReady() ? 'i_gift' : 'i_calendar', null, () => S.open('daily'), { dot: L.dailyReady(), active: L.dailyReady() }); ly += step; }
+    if (PK.unlocked('chest')) {
+      const ready = L.chestReady();
+      icon('live-chest', lx, ly, ready ? 'i_chest_open' : 'i_chest', ready ? T('open') : Math.min(P().chestStars, META.live.chest.every) + '/' + META.live.chest.every, () => S.open('chest'), { dot: ready, active: ready });
+      ly += step;
+    }
+    if (L.piggyOpen()) { icon('live-piggy', lx, ly, L.piggyReady() ? 'i_piggy_full' : 'i_piggy', P().piggy + '', () => S.open('piggy'), { dot: P().piggy >= META.live.piggy.max }); ly += step; }
+    if (PK.unlocked('streak') && P().streak > 0) { icon('live-streak', lx, ly, 'i_streak' + L.streakLevel(), '×' + P().streak, () => S.open('streak')); ly += step; }
+    if (L.raceOpen()) {
+      const r = P().race;
+      if (r) icon('live-race', rx, ry, 'i_flag', L.raceOver() ? T('raceEnd') : '#' + L.racePlace() + ' · ' + PK.clock(L.raceLeft()), () => S.open('race'), { dot: L.raceOver(), active: L.raceOver() });
+      else icon('live-race', rx, ry, 'i_clock', PK.clock(Math.max(0, P().raceNext - Date.now())), () => S.toast(T('raceSoon')));
+      ry += step;
+    }
+    icon('live-bank', rx, ry, 'i_coins2', T('bank'), () => S.open('bank'));
+  }
+
+  // Pop-ups that ask for attention when the player comes home.
+  S.homeNudges = function () {
+    if (S.screen !== 'home' || S.pops.length || S.building) return;
+    if (P().race && L.raceOver()) { S.open('race'); return; }
+    if (L.dailyReady() && !S.dailyShown) { S.dailyShown = true; S.open('daily'); }
+  };
+
+  function rewardRow(g, cx, y, size) {
+    const items = [];
+    if (g.coins) items.push(['coin', '+' + g.coins]);
+    if (g.tool !== undefined) items.push([META.tools[g.tool].sprite, '+' + (g.n || 1)]);
+    if (g.boost !== undefined) items.push([META.boosts[g.boost].sprite, '+' + (g.n || 1)]);
+    if (g.tools) g.tools.forEach((n, k) => { if (n) items.push([META.tools[k].sprite, '+' + n]); });
+    if (g.boosts) g.boosts.forEach((n, k) => { if (n) items.push([META.boosts[k].sprite, '+' + n]); });
+    if (g.infMin) items.push(['i_inf', g.infMin + ' ' + T('min')]);
+    const gap = size * 1.75, x0 = cx - (items.length - 1) * gap / 2;
+    items.forEach(([spr, label], k) => {
+      PK.spr(spr, x0 + k * gap, y, size);
+      PK.text(label, x0 + k * gap, y + size * 0.66, size * 0.36, '#5a2a08', { weight: 900, stroke: '#fffaf0', strokeW: 3 });
+    });
   }
 
   // ================================================================ POPUPS
   const POP = {};
 
+  POP.daily = function () {
+    const R = META.live.daily.rewards, next = L.dailyNext(), ready = L.dailyReady();
+    const c = card(400, 470, T('daily'), () => S.close());
+    const cx = PK.W / 2;
+    PK.text(T('dailyInfo'), cx, c.y + 52, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
+    const cw = (c.w - 50) / 4, ch = 104;
+    R.forEach((g, k) => {
+      const col = k < 4 ? k : k - 4, row = k < 4 ? 0 : 1;
+      const wide = k === 6;
+      const x = c.x + 25 + (row ? (col * cw) + (wide ? 0 : 0) : col * cw), y = c.y + 78 + row * (ch + 10);
+      const ww = wide ? cw * 2 - 6 : cw - 6;
+      const done = k < next || (!ready && k === next), today = ready && k === next;
+      PK.fillRR(x + 3, y, ww, ch, 14, today ? 'rgba(255,210,80,0.55)' : done ? 'rgba(120,200,120,0.25)' : 'rgba(160,100,40,0.12)', today ? '#e0a030' : null, 2.5);
+      PK.text(T('dayN', { n: k + 1 }), x + 3 + ww / 2, y + 14, 12.5, '#6b3410', { weight: 900, maxW: ww - 8 });
+      const spr = g.coins ? (wide ? 'i_chest_open' : 'coin') : g.tool !== undefined ? META.tools[g.tool].sprite : META.boosts[g.boost].sprite;
+      PK.spr(spr, x + 3 + ww / 2, y + 52, wide ? 56 : 44, done ? 0.45 : 1);
+      PK.text(g.coins ? '+' + g.coins : '+' + (g.n || 1), x + 3 + ww / 2, y + 88, 14, '#5a2a08', { weight: 900 });
+      if (done) PK.spr('check', x + ww - 10, y + 16, 26);
+    });
+    if (ready) PK.button('daily-claim', T('claim'), cx - 110, c.y + c.h - 84, 220, 58, () => {
+      const g = L.dailyClaim();
+      if (!g) return;
+      PK.sound('coin'); FX.confetti(cx, c.y + 160, 30, 1.2);
+      S.close(); S.open('gift', { g, title: T('daily') });
+    }, 'green', { size: 26, pulse: true });
+    else PK.text(T('dailyCome'), cx, c.y + c.h - 56, 15, '#6b3410', { weight: 800, maxW: c.w - 40 });
+    c.after();
+  };
+
+  // Generic "you got" window.
+  POP.gift = function (p) {
+    const c = card(360, 330, p.title || T('reward'), null);
+    const cx = PK.W / 2;
+    const glowR = 64 + Math.sin(PK.now * 3) * 6;
+    const g = ctx.createRadialGradient(cx, c.y + 130, 10, cx, c.y + 130, glowR + 30);
+    g.addColorStop(0, 'rgba(255,240,150,0.9)'); g.addColorStop(1, 'rgba(255,240,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, c.y + 130, glowR + 30, 0, Math.PI * 2); ctx.fill();
+    rewardRow(p.g, cx, c.y + 130, 54);
+    PK.button('gift-ok', T('great'), cx - 90, c.y + c.h - 78, 180, 56, () => S.close(), 'green', { size: 24 });
+    c.after();
+  };
+
+  POP.chest = function () {
+    const C = META.live.chest, have = P().chestStars, ready = L.chestReady();
+    const c = card(360, 380, T('chest'), () => S.close());
+    const cx = PK.W / 2;
+    PK.spr(ready ? 'i_chest_open' : 'i_chest', cx, c.y + 110, 110 + (ready ? Math.sin(PK.now * 5) * 6 : 0));
+    PK.text(T('chestInfo', { n: C.every }), cx, c.y + 186, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
+    const bw = c.w - 90, bx = cx - bw / 2, by = c.y + 220;
+    PK.fillRR(bx, by, bw, 22, 11, '#e2c99a', '#a2601f', 1.5);
+    PK.fillRR(bx + 2, by + 2, Math.max(18, (bw - 4) * Math.min(1, have / C.every)), 18, 9, PK.grad(0, by, 0, by + 22, ['#ffe36a', '#f0a810']));
+    PK.spr('star', bx - 4, by + 11, 34);
+    PK.text(Math.min(have, C.every) + ' / ' + C.every, cx, by + 12, 14, '#4a2208', { weight: 900 });
+    if (ready) PK.button('chest-open', T('open'), cx - 100, c.y + c.h - 80, 200, 58, () => {
+      const g = L.chestOpen();
+      if (!g) return;
+      PK.sound('build'); S.close(); S.open('gift', { g, title: T('chest') });
+    }, 'gold', { size: 26, pulse: true });
+    else PK.button('chest-play', T('playForStars'), cx - 120, c.y + c.h - 80, 240, 56, () => { S.close(); S.openStart(); }, 'green', { size: 20 });
+    c.after();
+  };
+
+  POP.piggy = function () {
+    const G = META.live.piggy, have = P().piggy, ready = L.piggyReady(), full = have >= G.max;
+    const c = card(380, 430, T('piggy'), () => S.close());
+    const cx = PK.W / 2;
+    PK.spr(ready ? 'i_piggy_full' : 'i_piggy', cx, c.y + 108, 120);
+    PK.text(T('piggyInfo', { n: G.perWin }), cx, c.y + 186, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
+    const bw = c.w - 90, bx = cx - bw / 2, by = c.y + 218;
+    PK.fillRR(bx, by, bw, 24, 12, '#e2c99a', '#a2601f', 1.5);
+    PK.fillRR(bx + 2, by + 2, Math.max(20, (bw - 4) * have / G.max), 20, 10, PK.grad(0, by, 0, by + 24, ['#ffe36a', '#f0a810']));
+    const mk = bx + 2 + (bw - 4) * G.min / G.max;
+    ctx.fillStyle = '#7a3d12'; ctx.fillRect(mk - 1, by - 4, 2, 32);
+    PK.spr('coin', bx - 4, by + 12, 34);
+    PK.text(have + ' / ' + G.max, cx, by + 13, 14, '#4a2208', { weight: 900 });
+    if (full) PK.text(T('piggyFull'), cx, by + 44, 14, '#b0402a', { weight: 900, maxW: c.w - 40 });
+    if (ready) PK.button('piggy-break', T('piggyBreak', { p: ST.price('piggy') }), cx - 130, c.y + c.h - 86, 260, 60, () => {
+      ST.buy('piggy', (ok, got) => { if (!ok) return; PK.sound('coin'); S.closeAll(); S.open('gift', { g: { coins: got }, title: T('piggy') }); });
+    }, 'gold', { size: 21 });
+    else PK.text(T('piggyMin', { n: G.min }), cx, c.y + c.h - 58, 15, '#6b3410', { weight: 800, maxW: c.w - 40 });
+    c.after();
+  };
+
+  POP.streak = function () {
+    const c = card(380, 360, T('streakTitle'), () => S.close());
+    const cx = PK.W / 2, n = P().streak;
+    PK.spr('i_streak' + Math.max(1, L.streakLevel()), cx, c.y + 100, 104);
+    PK.text('×' + n, cx + 62, c.y + 132, 30, '#c8323f', { weight: 900, stroke: '#fffaf0', strokeW: 4 });
+    PK.para(T('streakInfo', { n: META.live.streak.superAt }), cx, c.y + 196, c.w - 60, 15, '#4a2208');
+    const kinds = L.streakKinds();
+    kinds.forEach((v, k) => PK.spr(B.spriteOf(v), cx + (k - (kinds.length - 1) / 2) * 56, c.y + 262, 48));
+    PK.button('streak-ok', T('ok'), cx - 80, c.y + c.h - 70, 160, 50, () => S.close(), 'green', { size: 22 });
+    c.after();
+  };
+
+  POP.race = function () {
+    const r = P().race;
+    if (!r) { S.close(); return; }
+    const over = L.raceOver(), rows = L.raceTable(), R = META.live.race;
+    const c = card(400, 520, T('race'), over ? null : () => S.close());
+    const cx = PK.W / 2;
+    PK.text(over ? T('raceDone') : T('raceInfo', { n: R.target, t: PK.clock(L.raceLeft()) }), cx, c.y + 54, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
+    const rh = 58, top = c.y + 80;
+    rows.forEach((row, k) => {
+      const y = top + k * rh;
+      PK.fillRR(c.x + 24, y, c.w - 48, rh - 8, 14, row.me ? 'rgba(255,210,80,0.5)' : 'rgba(160,100,40,0.12)', row.me ? '#e0a030' : null, 2);
+      if (k < 3) PK.spr('i_cup' + (k + 1), c.x + 50, y + rh / 2 - 4, 38); else PK.text(k + 1, c.x + 50, y + rh / 2 - 4, 18, '#6b3410', { weight: 900 });
+      if (row.me) { ctx.save(); ctx.beginPath(); ctx.arc(c.x + 96, y + rh / 2 - 4, 20, 0, Math.PI * 2); ctx.clip(); PK.spr('avatar', c.x + 96, y + rh / 2 - 4, 42); ctx.restore(); }
+      else PK.spr(row.face, c.x + 96, y + rh / 2 - 4, 42);
+      PK.text(row.me ? T('you') : T(row.face), c.x + 124, y + rh / 2 - 4, 15, '#4a2208', { weight: 900, align: 'left', maxW: 110 });
+      const bw = c.w - 300, bx = c.x + c.w - 40 - bw;
+      PK.fillRR(bx, y + rh / 2 - 13, bw, 18, 9, '#e2c99a', '#a2601f', 1);
+      PK.fillRR(bx + 2, y + rh / 2 - 11, Math.max(14, (bw - 4) * row.score / R.target), 14, 7, PK.grad(0, y, 0, y + 20, ['#9be35d', '#3fae3a']));
+      PK.text(row.score + '/' + R.target, bx + bw / 2, y + rh / 2 - 3, 11, '#11402a', { weight: 900 });
+    });
+    const py = top + rows.length * rh + 8;
+    R.prizes.forEach((pz, k) => {
+      const x = cx + (k - 1) * 110;
+      PK.spr('i_cup' + (k + 1), x - 26, py + 20, 30);
+      PK.spr('coin', x + 6, py + 20, 24);
+      PK.text(pz.coins, x + 34, py + 21, 14, '#5a2a08', { weight: 900 });
+    });
+    if (over) PK.button('race-claim', T('claim'), cx - 110, c.y + c.h - 80, 220, 58, () => {
+      const res = L.raceClaim();
+      S.close();
+      if (res.prize) { PK.sound('win'); S.open('gift', { g: { coins: res.prize.coins, boost: res.prize.boost ? 0 : undefined, n: res.prize.boost }, title: T('place', { n: res.place }) }); }
+      else S.toast(T('place', { n: res.place }));
+    }, 'green', { size: 26, pulse: true });
+    else PK.button('race-play', T('play'), cx - 100, c.y + c.h - 78, 200, 56, () => { S.close(); S.openStart(); }, 'green', { size: 24 });
+    c.after();
+  };
+
+  // Real-money coin packs and the starter bundle.
+  POP.bank = function () {
+    const list = ST.products.filter(p => (p.kind === 'coins' || p.kind === 'bundle') && ST.available(p));
+    const rh = 76, c = card(400, 120 + list.length * rh + (ST.test() ? 26 : 0), T('bank'), () => S.close());
+    const cx = PK.W / 2;
+    PK.spr('coin', cx - 40, c.y + 52, 30);
+    PK.text(P().coins, cx + 2, c.y + 53, 20, '#5a2a08', { weight: 900, align: 'left' });
+    list.forEach((p, k) => {
+      const y = c.y + 78 + k * rh;
+      PK.fillRR(c.x + 22, y, c.w - 44, rh - 10, 14, p.kind === 'bundle' ? 'rgba(255,210,80,0.4)' : 'rgba(160,100,40,0.12)', p.kind === 'bundle' ? '#e0a030' : null, 2);
+      PK.spr(p.icon, c.x + 58, y + (rh - 10) / 2, 54);
+      PK.text(p.kind === 'bundle' ? T('starter') : p.coins + '', c.x + 94, y + (p.kind === 'bundle' ? 18 : 22), 17, '#4a2208', { weight: 900, align: 'left', maxW: c.w - 260 });
+      if (p.kind === 'bundle') {
+        const ls = PK.wrap(T('starterInfo', { n: p.coins }), c.w - 270, 11.5, 800).slice(0, 2);
+        ls.forEach((l, j) => PK.text(l, c.x + 94, y + 38 + j * 13, 11.5, '#8a5a2a', { weight: 800, align: 'left', maxW: c.w - 266 }));
+      } else PK.text(T('coinsWord'), c.x + 94, y + 44, 12.5, '#8a5a2a', { weight: 800, align: 'left', maxW: c.w - 260 });
+      if (p.tag) PK.text(T(p.tag), c.x + c.w - 98, y + 6, 11, '#c8323f', { weight: 900, maxW: 120 });
+      PK.button('iap-' + p.id, ST.price(p.id), c.x + c.w - 160, y + 12, 128, 44, () => {
+        ST.buy(p.id, (ok, got) => { if (!ok) return; PK.sound('coin'); S.close(); S.open('gift', { g: p.kind === 'bundle' ? { coins: p.coins, tools: p.tools, boosts: p.boosts, infMin: p.infMin } : { coins: got }, title: T('thanks') }); });
+      }, 'gold', { size: 17 });
+    });
+    if (ST.test()) PK.text(T('testStore'), cx, c.y + c.h - 30, 12, '#b0402a', { weight: 800, maxW: c.w - 40 });
+    c.after();
+  };
+
+  // Shown only when no real store is connected: nothing is charged.
+  POP.payTest = function (p) {
+    const pr = ST.product(p.id);
+    const c = card(360, 320, T('testBuy'), null);
+    const cx = PK.W / 2;
+    PK.spr(pr.icon || 'i_piggy_full', cx, c.y + 96, 80);
+    PK.text(ST.price(p.id), cx, c.y + 156, 24, '#5a2a08', { weight: 900 });
+    PK.para(T('testBuyInfo'), cx, c.y + 194, c.w - 50, 13.5, '#b0402a');
+    PK.button('pay-cancel', T('cancel'), c.x + 26, c.y + c.h - 74, (c.w - 66) / 2, 50, () => { S.close(); p.cb(false, 0); }, 'light', { size: 19 });
+    PK.button('pay-ok', T('testOk'), c.x + 40 + (c.w - 66) / 2, c.y + c.h - 74, (c.w - 66) / 2, 50, () => { S.close(); p.cb(true, ST.deliver(p.id)); }, 'green', { size: 19 });
+    c.after();
+  };
+
+
   POP.start = function (p) {
-    const lv = p.lvl, open = PK.unlocked('boost'), h = open ? 414 : 374;
+    const lv = p.lvl, open = PK.unlocked('boost'), tier = L.tierOf(lv), streakOn = PK.unlocked('streak');
+    const h = (open ? 414 : 374) + (tier ? 34 : 0) + (streakOn ? 62 : 0);
     const c = card(380, h, T('level', { n: lv.id }), () => S.close());
     const cx = PK.W / 2;
     let y = c.y + 50;
+    if (tier) {
+      const col = tier === 'hard' ? '#7a32c2' : '#c8323f';
+      PK.fillRR(c.x + 40, y - 6, c.w - 80, 30, 15, col);
+      PK.spr(TIER_ICON[tier], c.x + 58, y + 9, 34);
+      PK.text(T(tier === 'hard' ? 'tierHard' : 'tierSuper') + ' · +' + L.starsFor(lv) + '★', cx + 8, y + 10, 15, '#fffdf0', { weight: 900, maxW: c.w - 140 });
+      y += 34;
+    }
     y += 4;
     PK.fillRR(c.x + 28, y, c.w - 56, 104, 16, 'rgba(160,100,40,0.12)', 'rgba(160,100,40,0.35)', 1.5);
     PK.text(T('goal'), cx, y + 18, 17, '#0b5a4c', { weight: 900 });
@@ -625,7 +875,18 @@
       PK.spr('hand', cx + 20, y + 50 + Math.sin(PK.now * 6) * 5, 52, 1, -0.3);
     }
     y += open ? 60 : 64;
-    PK.button('go', T('play'), cx - 110, Math.min(y, c.y + c.h - 78), 220, 60, () => { P().seen['bt' + lv.id] = 1; S.startLevel(lv, p.pick); }, 'green', { size: 28, pulse: true });
+    if (streakOn) {
+      const kinds = L.streakKinds();
+      PK.fillRR(c.x + 28, y - 6, c.w - 56, 54, 14, 'rgba(255,120,60,0.14)', 'rgba(200,80,40,0.4)', 1.5);
+      PK.spr('i_streak' + Math.max(1, L.streakLevel()), c.x + 56, y + 21, 42, P().streak ? 1 : 0.5);
+      if (kinds.length) {
+        PK.text(T('streakN', { n: P().streak }), c.x + 84, y + 21, 14, '#a83a10', { weight: 900, align: 'left', maxW: 120 });
+        kinds.forEach((v, k) => PK.spr(B.spriteOf(v), c.x + c.w - 52 - k * 38, y + 21, 34));
+      } else PK.text(T('streakHint'), c.x + 84, y + 21, 13, '#a83a10', { weight: 800, align: 'left', maxW: c.w - 130 });
+      PK.zone('start-streak', c.x + 28, y - 6, c.w - 56, 54, () => S.open('streak'));
+      y += 62;
+    }
+    PK.button('go', T('play'), cx - 110, Math.min(y, c.y + c.h - 78), 220, 60, () => { P().seen['bt' + lv.id] = 1; S.startLevel(lv, p.pick); }, TIER_TONE[tier], { size: 28, pulse: true });
     c.after();
   };
 
@@ -643,7 +904,7 @@
     list.forEach((o, k) => {
       const ry = y + k * rh;
       PK.fillRR(c.x + 22, ry, c.w - 44, rh - 8, 14, k % 2 ? 'rgba(160,100,40,0.10)' : 'rgba(160,100,40,0.16)');
-      PK.spr(o.t.props[0][0], c.x + 50, ry + (rh - 8) / 2, 42);
+      PK.spr(o.t.props ? o.t.props[0][0] : o.t.icon, c.x + 50, ry + (rh - 8) / 2, 42);
       const tw = c.w - 78 - 112, lines = PK.wrap(PK.taskName(o.k), tw, 15, 800);
       lines.slice(0, 2).forEach((l, j) => PK.text(l, c.x + 78, ry + (rh - 8) / 2 + (j - (Math.min(2, lines.length) - 1) / 2) * 17, 15, '#4a2208', { align: 'left', weight: 800, maxW: tw }));
       const can = P().stars >= o.t.cost;
@@ -686,7 +947,7 @@
 
   POP.win = function (p) {
     if (!S.lvl) { S.close(); return; }
-    const c = card(370, 400, T('level', { n: S.lvl.id }), null);
+    const c = card(370, 430, T('level', { n: S.lvl.id }), null);
     const cx = PK.W / 2, cy = c.y + 140;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(PK.now * 0.4);
     for (let k = 0; k < 12; k++) {
@@ -698,7 +959,16 @@
     const k = PK.clamp((PK.now - p.t0 - 0.2) / 0.5, 0, 1);
     PK.spr('star_big', cx, cy, 150 * PK.ease.elastic(k));
     PK.text(T('great'), cx, c.y + 58, 34, '#ffd24a', { weight: 900, stroke: '#7a3d12', strokeW: 6 });
-    PK.text('+1', cx + 70, cy + 52, 30, '#fffdf0', { weight: 900, stroke: '#7a3d12', strokeW: 5 });
+    const res = p.res || { stars: 1 };
+    if (res.stars) PK.text('+' + res.stars, cx + 70, cy + 52, 30, '#fffdf0', { weight: 900, stroke: '#7a3d12', strokeW: 5 });
+    const extra = [];
+    if (res.piggy) extra.push(['i_piggy', '+' + res.piggy]);
+    if (res.race) extra.push(['i_flag', res.race + '/' + META.live.race.target]);
+    if (P().streak > 0 && PK.unlocked('streak')) extra.push(['i_streak' + L.streakLevel(), '×' + P().streak]);
+    extra.forEach(([spr, txt], k) => {
+      const x = cx + (k - (extra.length - 1) / 2) * 96;
+      PK.spr(spr, x - 18, c.y + 306, 32); PK.text(txt, x + 16, c.y + 307, 15, '#5a2a08', { weight: 900 });
+    });
     PK.spr('coin', cx - 40, c.y + 262, 38);
     PK.text('+' + p.coins, cx + 12, c.y + 263, 26, '#5a2a08', { weight: 900 });
     PK.button('win-next', T('next'), cx - 100, c.y + c.h - 82, 200, 58, () => S.goHome(true), 'green', { size: 28, pulse: true });
@@ -709,7 +979,7 @@
     if (!B.st) { S.close(); return; }
     const st = B.st, cost = EC.continueCost[Math.min(S.cont, EC.continueCost.length - 1)];
     const canBuy = S.cont < EC.continueCost.length;
-    const c = card(380, 380, T('outOfMoves'), null);
+    const c = card(380, P().streak > 0 ? 420 : 380, T('outOfMoves'), null);
     const cx = PK.W / 2;
     PK.text(T('leftToCollect'), cx, c.y + 62, 17, '#6b3410', { weight: 800 });
     const left = st.goals.filter(g => g.n > 0);
@@ -718,7 +988,7 @@
       PK.text(T('moreMoves', { n: EC.continueMoves }), cx, c.y + 180, 18, '#0b5a4c', { weight: 900, maxW: c.w - 40 });
       const can = P().coins >= cost;
       PK.button('cont', cost + '', cx - 110, c.y + 208, 220, 58, () => {
-        if (P().coins < cost) { S.open('shop'); return; }
+        if (P().coins < cost) { S.open('bank'); return; }
         P().coins -= cost; S.cont++;
         st.moves += EC.continueMoves;
         saveRun();
@@ -726,8 +996,12 @@
       }, can ? 'green' : 'off', { icon: 'coin', size: 26 });
       if (!can) PK.text(T('noCoins'), cx, c.y + 280, 14, '#b0402a', { weight: 800 });
     }
+    if (P().streak > 0) {
+      PK.spr('i_streak' + L.streakLevel(), c.x + 46, c.y + c.h - 100, 34);
+      PK.text(T('streakLose', { n: P().streak }), cx + 14, c.y + c.h - 100, 13.5, '#b0402a', { weight: 900, maxW: c.w - 100 });
+    }
     PK.button('giveup', T('giveUp'), cx - 90, c.y + c.h - 72, 180, 50, () => {
-      PK.loseLife(); P().run = null; PK.save();
+      PK.loseLife(); L.onLose(); P().run = null; PK.save();
       S.close(); S.open('lost'); PK.sound('lose');
     }, 'berry', { size: 22 });
     c.after();
@@ -751,7 +1025,7 @@
     const c = card(360, 330, T('lives'), () => S.close());
     const cx = PK.W / 2;
     for (let k = 0; k < EC.maxLives; k++) PK.spr('life', cx + (k - 2) * 50, c.y + 90, 46, k < lives ? 1 : 0.25);
-    PK.text(lives >= EC.maxLives ? T('livesFull') : T('nextIn', { t: PK.clock(PK.nextLifeIn()) }), cx, c.y + 145, 18, '#6b3410', { weight: 800 });
+    PK.text(L.infinite() ? T('infLives', { t: PK.clock(L.infLeft()) }) : lives >= EC.maxLives ? T('livesFull') : T('nextIn', { t: PK.clock(PK.nextLifeIn()) }), cx, c.y + 145, 18, '#6b3410', { weight: 800 });
     PK.text(T('lifeRule'), cx, c.y + 175, 14, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
     if (lives < EC.maxLives) {
       const can = P().coins >= EC.refillCost;
@@ -766,7 +1040,7 @@
   POP.shop = function (p) {
     const items = META.tools.map((t, k) => ({ kind: 'tool', k, t, price: EC.toolPrice[k], open: PK.unlocked(PK.toolKeys[k]), have: P().tools[k] }))
       .concat(META.boosts.map((t, k) => ({ kind: 'boost', k, t, price: EC.boostPrice[k], open: PK.unlocked('boost'), have: P().boosts[k] })));
-    const c = card(400, 520, T('shop'), () => S.close());
+    const c = card(400, 560, T('shop'), () => S.close());
     const cx = PK.W / 2;
     PK.spr('coin', cx - 40, c.y + 56, 32);
     PK.text(P().coins, cx + 4, c.y + 57, 22, '#5a2a08', { weight: 900, align: 'left' });
@@ -788,7 +1062,8 @@
         PK.save(); PK.sound('coin');
       }, can ? 'gold' : 'off', { icon: 'coin', size: 16, iconSize: 22 });
     });
-    PK.text(T('coinsInfo'), cx, c.y + c.h - 30, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.button('shop-bank', T('bank'), cx - 90, c.y + c.h - 62, 180, 44, () => S.open('bank'), 'gold', { icon: 'i_coins2', size: 18 });
+    PK.text(T('coinsInfo'), cx, c.y + c.h - 76, 12, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
     c.after();
   };
 
@@ -886,6 +1161,8 @@
 
   // Called every frame before drawing.
   S.update = function (dt) {
+    S.tickT = (S.tickT || 0) + dt;
+    if (S.tickT > 1) { S.tickT = 0; L.tick(); S.homeNudges(); }
     if (S.pan && S.pan.target !== undefined) {
       S.pan.x += (S.pan.target - S.pan.x) * Math.min(1, dt * 4);
       if (Math.abs(S.pan.target - S.pan.x) < 0.002) S.pan.target = undefined;

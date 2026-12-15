@@ -28,7 +28,7 @@ for (const k of Object.keys(scenes)) assets.scenes[k] = uri('art/scenes/' + k + 
 for (const w of ['700', '800', '900']) assets.fonts[w] = uri('art/fonts/Nunito-' + w + '.ttf', 'font/ttf');
 for (const f of fs.readdirSync(path.join(root, 'art/sfx')).filter(n => n.endsWith('.wav')).sort()) assets.sfx[f.replace('.wav', '')] = uri('art/sfx/' + f, 'audio/wav');
 
-const code = ['engine', 'base', 'fx', 'board', 'screens', 'main'].map(n => read('web/' + n + '.js').toString()).join('\n');
+const code = ['engine', 'base', 'fx', 'board', 'live', 'screens', 'main'].map(n => read('web/' + n + '.js').toString()).join('\n');
 const page = read('web/page.html').toString()
   .replace('/*DATA*/', () => 'window.GAME_DATA=' + JSON.stringify(data) + ';window.GAME_ASSETS=' + JSON.stringify(assets) + ';')
   .replace('/*CODE*/', () => code);

@@ -278,6 +278,7 @@
     berry: ['#ff9f8a', '#ee5450', '#c8323f', '#8c1e2c', '#fffde8'],
     light: ['#fffbe8', '#ffe8b8', '#ffd690', '#a8641f', '#6b3410'],
     gold: ['#fff38a', '#ffc72c', '#f09a0e', '#a35a06', '#fffde8'],
+    plum: ['#e0b4ff', '#a45ae6', '#7a32c2', '#4a137a', '#fffde8'],
     off: ['#eee6d2', '#ddd2b8', '#cbbd9e', '#9a8a68', '#7a6a50']
   };
   PK.button = function (id, label, x, y, w, h, fn, tone, o) {
@@ -393,12 +394,14 @@
 
   // Lives regenerate one by one; each lost life stores its return time.
   PK.lives = function () {
+    if (PK.L && PK.L.infinite()) return EC.maxLives;
     const t = Date.now();
     const keep = PK.P.lost.filter(x => x > t);
     if (keep.length !== PK.P.lost.length) { PK.P.lost = keep; PK.save(); }
     return EC.maxLives - keep.length;
   };
   PK.loseLife = function () {
+    if (PK.L && PK.L.infinite()) return;
     const t = Date.now(), step = EC.lifeMinutes * 60000;
     const last = PK.P.lost.length ? Math.max(...PK.P.lost) : t;
     PK.P.lost.push(Math.max(t, last) + step);
@@ -410,6 +413,7 @@
   };
   PK.clock = function (ms) {
     const s = Math.ceil(ms / 1000);
+    if (s >= 3600) return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
   PK.unlocked = function (key) { return PK.P.level >= PK.META.unlocks[key].level; };

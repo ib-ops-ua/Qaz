@@ -25,6 +25,10 @@ var rect := {"x": 0.0, "y": 0.0, "cs": 40.0, "w": 0.0, "h": 0.0, "frame": 8.0}
 var sprites: Dictionary = {}
 var vb: Array = []
 var vc: Array = []
+var vk: Array = []
+var vh: Array = []
+var vq: Array = []
+var honey_in: Array = []
 var shake_t: Array = []
 var goals_shown: Array = []
 var play: Dictionary = {}
@@ -56,8 +60,14 @@ static func sprite_of(v: int) -> String:
 		return "t_plane"
 	if v == M3.JELLY:
 		return "t_jelly"
+	if v == M3.SUPER:
+		return "t_super"
 	if v == M3.JAR:
 		return "t_jar"
+	if M3.is_shell(v):
+		return "t_shell%d" % (v - M3.SHELL + 1)
+	if v == M3.SAMOVAR:
+		return "t_samovar"
 	return ""
 
 
@@ -69,9 +79,14 @@ func load_state(s: Dictionary) -> void:
 			sprites[st.ids[i]] = {"id": st.ids[i], "v": st.item[i], "x": float(i % st.w), "y": float(i / st.w), "s": 1.0}
 	vb = st.basket.duplicate()
 	vc = st.cream.duplicate()
+	vk = st.caramel.duplicate()
+	vh = st.honey.duplicate()
+	vq = st.charge.duplicate()
 	shake_t = []
+	honey_in = []
 	for i in st.n:
 		shake_t.append(-9.0)
+		honey_in.append(-9.0)
 	goals_shown = []
 	for g in st.goals:
 		goals_shown.append(g.n)
@@ -111,6 +126,9 @@ func sync() -> void:
 			sprites.erase(id)
 	vb = st.basket.duplicate()
 	vc = st.cream.duplicate()
+	vk = st.caramel.duplicate()
+	vh = st.honey.duplicate()
+	vq = st.charge.duplicate()
 	goals_shown = []
 	for g in st.goals:
 		goals_shown.append(g.n)
@@ -182,6 +200,12 @@ func draw_under(p: Paint) -> void:
 			p.ci.draw_style_box(sb, Rect2(x - cs * 0.44, y - cs * 0.44, cs * 0.88, cs * 0.88))
 		else:
 			p.spr("t_cream", x, y, cs)
+	# Honey puddles (they grow in when they spread).
+	for i in st.n:
+		if not st.exists[i] or vh[i] == 0:
+			continue
+		var k := clampf((main.now - honey_in[i]) / 0.45, 0.0, 1.0)
+		p.spr("t_honeytile", px(i), py(i), cs * 1.02 * Ui.ease_back(k), 0.95)
 	if jars:
 		for x in st.w:
 			var b := -1
@@ -236,6 +260,16 @@ func draw_mask(p: Paint) -> void:
 func draw_items(p: Paint, outside: bool) -> void:
 	for sp in sprites.values():
 		_draw_item(p, sp, outside)
+	if outside:
+		return
+	# Caramel glaze over locked fruit.
+	var cs: float = rect.cs
+	for i in st.n:
+		if not st.exists[i] or vk[i] == 0:
+			continue
+		var age: float = main.now - shake_t[i]
+		var wob := sin(age * 50.0) * (0.3 - age) * 0.4 if age < 0.3 else 0.0
+		p.spr("t_caramel2" if vk[i] >= 2 else "t_caramel1", px(i), py(i), cs, 1.0, wob)
 
 
 func _place(sp: Dictionary) -> Dictionary:
@@ -345,6 +379,15 @@ func _draw_item(p: Paint, sp: Dictionary, outside: bool) -> void:
 	elif v == M3.LV:
 		p.spr(name, q.x, q.y, size * 0.88, q.a, q.rot)
 		_arrows(p, q.x, q.y, cs * q.s, true, q.a)
+	elif v == M3.SAMOVAR:
+		var ci: int = int(sp.y) * st.w + int(sp.x)
+		var ch: int = vq[ci] if ci >= 0 and ci < vq.size() else 0
+		var jig := sin(main.now * 30.0) * cs * 0.015 if ch >= 2 else 0.0
+		p.spr("t_samovar_hot" if ch >= 2 else name, q.x, q.y + jig, size, q.a, q.rot)
+		for k in 3:
+			var dx := (k - 1) * cs * 0.2
+			p.circle(q.x + dx, q.y + cs * 0.4, cs * 0.085, Color("#5a2a08"))
+			p.circle(q.x + dx, q.y + cs * 0.4, cs * 0.065, Color("#ffcf3a") if k < ch else Color(0.16, 0.08, 0.02, 0.55))
 	else:
 		p.spr(name, q.x, q.y, size, q.a, q.rot)
 
@@ -460,6 +503,12 @@ func _apply_quiet(s: Dictionary) -> void:
 			vb[e.i] = e.hp
 		elif e.e == "cream":
 			vc[e.i] = e.hp
+		elif e.e == "caramel":
+			vk[e.i] = e.hp
+		elif e.e == "honey":
+			vh[e.i] = e.hp
+		elif e.e == "charge":
+			vq[e.i] = int(e.hp) % 3
 		elif e.e == "goal":
 			goals_shown[e.g] = maxi(0, goals_shown[e.g] - 1)
 
@@ -562,6 +611,8 @@ func _apply(e: Dictionary) -> void:
 				if not o.has("die") and not o.has("mv") and o.x == x and o.y == y and o.id != e.id:
 					o.die = {"kind": "fire", "t0": now, "dur": 0.15}
 			sprites[e.id] = {"id": e.id, "v": e.v, "x": x, "y": y, "s": 1.0, "born": now}
+			if e.has("from"):
+				fx.beam(px(e.from), py(e.from), px(e.i), py(e.i), 0.0, 0.25)
 			fx.ring(px(e.i), py(e.i), cs * 0.2, cs * 0.9, 0.35, Color("#fff6b0"), 5.0)
 			fx.sparks(px(e.i), py(e.i), 5, cs * 2.5, cs * 0.35)
 			if e.has("fromMoves"):
@@ -586,6 +637,41 @@ func _apply(e: Dictionary) -> void:
 				return
 			fx.debris(px(e.i), py(e.i), "fx_cream", 5, cs * 3.0, cs * 0.4)
 			main.sound("cream")
+		"caramel":
+			vk[e.i] = e.hp
+			shake_t[e.i] = now
+			fx.debris(px(e.i), py(e.i), "fx_chip", 4 if e.hp > 0 else 8, cs * 3.0, cs * 0.3)
+			fx.flash(px(e.i), py(e.i), cs * 0.8, 0.2)
+			main.sound("basket", 1.5, 0.6)
+		"honey":
+			vh[e.i] = e.hp
+			if e.has("spread"):
+				honey_in[e.i] = now
+				fx.ring(px(e.i), py(e.i), cs * 0.2, cs * 0.7, 0.4, Color("#ffc12e"), 5.0)
+				main.sound("cream", 0.7)
+			else:
+				fx.burst(px(e.i), py(e.i), Color("#ffb21e"), 6, cs * 3.0, cs * 0.1)
+				main.sound("cream", 1.2, 0.6)
+		"shell":
+			if not sp.is_empty() and e.hp > 0:
+				sp.v = M3.SHELL + int(e.hp) - 1
+			fx.debris(px(e.i), py(e.i), "fx_chip", 5 if e.hp > 0 else 11, cs * 3.5, cs * 0.35)
+			fx.shake = maxf(fx.shake, 0.1)
+			main.sound("basket", 0.8)
+		"crack":
+			if not sp.is_empty():
+				sp.die = {"kind": "pop", "t0": now, "dur": 0.22}
+		"charge":
+			vq[e.i] = int(e.hp) % 3
+			fx.ring(px(e.i), py(e.i), cs * 0.3, cs * 0.8, 0.3, Color("#ffd76a"), 5.0)
+			main.sound("click", 0.8 + e.hp * 0.15)
+		"boil":
+			fx.flash(px(e.i), py(e.i), cs * 1.6, 0.35)
+			fx.ring(px(e.i), py(e.i), cs * 0.3, cs * 1.8, 0.45, Color.WHITE, 9.0)
+			fx.burst(px(e.i), py(e.i) - cs * 0.3, Color.WHITE, 10, cs * 3.0, cs * 0.12)
+			fx.shake = maxf(fx.shake, 0.2)
+			main.sound("make", 0.7)
+			main.buzz(20)
 		"goal":
 			var to: Dictionary = main.ui.goal_slot(e.g)
 			var g: int = e.g
@@ -625,10 +711,11 @@ func _apply(e: Dictionary) -> void:
 			main.sound("plane")
 		"beam":
 			fx.flash(px(e.i), py(e.i), cs * 1.4, T_CHARGE + 0.1)
-			fx.ring(px(e.i), py(e.i), cs * 1.2, cs * 0.2, T_CHARGE, Color("#ff9ae6"), 6.0)
+			var gold: bool = e.has("gold")
+			fx.ring(px(e.i), py(e.i), cs * 1.2, cs * 0.2, T_CHARGE, Color("#ffd23a") if gold else Color("#ff9ae6"), 6.0)
 			var k := 0
 			for t in e.list:
-				fx.beam(px(e.i), py(e.i), px(t), py(t), T_CHARGE + k * T_BEAM, 0.28)
+				fx.beam(px(e.i), py(e.i), px(t), py(t), T_CHARGE + k * T_BEAM * (0.6 if gold else 1.0), 0.28)
 				k += 1
 			main.sound("jelly")
 		"combo":
@@ -701,6 +788,11 @@ func up(x: float, y: float) -> void:
 		var a := sel
 		sel = -1
 		_attempt(a, c)
+		return
+	if st.caramel[c] > 0:
+		sel = -1
+		shake_t[c] = main.now
+		main.sound("bad", 1.2, 0.5)
 		return
 	if M3.is_power(st.item[c]) and not tut.has("move"):
 		sel = -1
