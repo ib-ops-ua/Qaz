@@ -1,0 +1,350 @@
+// ============================================================
+// MODULE: Base layer of the portable client
+// FILE: web/base.js
+//
+// PURPOSE:
+// Canvas, clock, assets, drawing primitives, sound, saves and the
+// economy helpers. Everything else builds on window.PK from here.
+//
+// DEPENDENCIES: web/engine.js (window.M3), build-time GAME_DATA/GAME_ASSETS.
+// ============================================================
+(function () {
+  'use strict';
+  const PK = window.PK = {};
+  const DATA = window.GAME_DATA, ASSETS = window.GAME_ASSETS;
+  PK.E = window.M3;
+  PK.DATA = DATA;
+  PK.META = DATA.meta;
+  PK.LEVELS = DATA.levels;
+
+  // ---------------------------------------------------------------- canvas
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  PK.cv = cv;
+  PK.ctx = ctx;
+  PK.W = 0; PK.H = 0; PK.DPR = 1;
+  PK.now = 0;           // seconds since start, advanced by the main loop
+  PK.dt = 0;
+
+  PK.resize = function () {
+    const vv = window.visualViewport;
+    const w = Math.round(vv ? vv.width : window.innerWidth);
+    const h = Math.round(vv ? vv.height : window.innerHeight);
+    PK.W = Math.max(280, w); PK.H = Math.max(360, h);
+    PK.DPR = Math.min(2.5, window.devicePixelRatio || 1);
+    cv.width = Math.round(PK.W * PK.DPR);
+    cv.height = Math.round(PK.H * PK.DPR);
+    cv.style.width = PK.W + 'px';
+    cv.style.height = PK.H + 'px';
+    PK.layoutDirty = true;
+  };
+
+  // ---------------------------------------------------------------- math
+  PK.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  PK.lerp = (a, b, t) => a + (b - a) * t;
+  PK.ease = {
+    out: t => 1 - Math.pow(1 - t, 3),
+    in: t => t * t,
+    inOut: t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+    back: t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+    elastic: t => t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI) / 3) + 1
+  };
+
+  // ---------------------------------------------------------------- assets
+  PK.img = {};
+  PK.sfx = {};
+  PK.loadAssets = function () {
+    const jobs = [];
+    const load = (key, src) => jobs.push(new Promise((ok, fail) => {
+      const im = new Image();
+      im.onload = () => { PK.img[key] = im; ok(); };
+      im.onerror = fail;
+      im.src = src;
+    }));
+    load('sprites', ASSETS.sprites);
+    for (const k in ASSETS.scenes) load(k, ASSETS.scenes[k]);
+    if (window.FontFace && document.fonts) {
+      for (const w of ['700', '800', '900']) {
+        const f = new FontFace('Nunito', 'url(' + ASSETS.fonts[w] + ')', { weight: w });
+        jobs.push(f.load().then(ff => document.fonts.add(ff)).catch(() => {}));
+      }
+    }
+    return Promise.all(jobs);
+  };
+
+  const RECTS = DATA.sprites.rects;
+  // Draw sprite centred at (x, y); size is the drawn width.
+  PK.spr = function (name, x, y, size, alpha, rot, sy) {
+    const r = RECTS[name];
+    if (!r) return;
+    const w = size, h = size * r[3] / r[2] * (sy || 1);
+    if (alpha !== undefined && alpha < 1) { if (alpha <= 0) return; ctx.globalAlpha = alpha; }
+    if (rot) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.drawImage(PK.img.sprites, r[0], r[1], r[2], r[3], -w / 2, -h / 2, w, h);
+      ctx.restore();
+    } else ctx.drawImage(PK.img.sprites, r[0], r[1], r[2], r[3], x - w / 2, y - h / 2, w, h);
+    if (alpha !== undefined) ctx.globalAlpha = 1;
+  };
+
+  // ---------------------------------------------------------------- text
+  PK.FONT = 'Nunito, "Trebuchet MS", sans-serif';
+  PK.text = function (s, x, y, size, color, o) {
+    o = o || {};
+    s = String(s);
+    const weight = o.weight || 800;
+    ctx.font = weight + ' ' + size + 'px ' + PK.FONT;
+    if (o.maxW) {
+      const w = ctx.measureText(s).width;
+      if (w > o.maxW) { size = size * o.maxW / w; ctx.font = weight + ' ' + size + 'px ' + PK.FONT; }
+    }
+    ctx.textAlign = o.align || 'center';
+    ctx.textBaseline = 'middle';
+    if (o.shadow) {
+      ctx.fillStyle = o.shadow;
+      ctx.fillText(s, x, y + Math.max(1.5, size * 0.07));
+    }
+    if (o.stroke) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = o.strokeW || Math.max(2, size * 0.18);
+      ctx.strokeStyle = o.stroke;
+      ctx.strokeText(s, x, y);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(s, x, y);
+    return size;
+  };
+  PK.wrap = function (s, maxW, size, weight) {
+    ctx.font = (weight || 700) + ' ' + size + 'px ' + PK.FONT;
+    const words = String(s).split(' '), lines = [];
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  PK.para = function (s, x, y, maxW, size, color, o) {
+    o = o || {};
+    const lines = PK.wrap(s, maxW, size, o.weight || 700), lh = size * 1.22;
+    const top = y - (lines.length - 1) * lh / 2;
+    lines.forEach((l, k) => PK.text(l, x, top + k * lh, size, color, Object.assign({ weight: 700 }, o)));
+    return lines.length * lh;
+  };
+
+  // ---------------------------------------------------------------- shapes
+  PK.rr = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+  // Same rounded rectangle as a sub-path, for even-odd cut-outs.
+  PK.rrPath = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+  PK.grad = function (x0, y0, x1, y1, stops) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+    return g;
+  };
+  PK.fillRR = function (x, y, w, h, r, fill, stroke, lw) {
+    PK.rr(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  };
+
+  // Warm wood frame used by panels, the board and buttons.
+  PK.wood = function (x, y, w, h, r) {
+    PK.fillRR(x, y + 4, w, h, r, '#6b3410');
+    PK.fillRR(x, y, w, h, r, PK.grad(x, y, x, y + h, ['#e8a052', '#c97a30', '#a85d1f']), '#7a3d12', 1.5);
+    PK.fillRR(x + 2, y + 2, w - 4, h - 4, r - 2, null, 'rgba(255,224,160,0.75)', 1.5);
+  };
+  PK.paper = function (x, y, w, h, r) {
+    PK.fillRR(x, y, w, h, r, PK.grad(x, y, x, y + h, ['#fffaf0', '#fff0cf']));
+  };
+  // Red picnic gingham.
+  PK.gingham = function (x, y, w, h, size) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = '#fff6e4'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(214,58,52,0.42)';
+    for (let k = 0; k < w; k += size * 2) ctx.fillRect(x + k, y, size, h);
+    for (let k = 0; k < h; k += size * 2) ctx.fillRect(x, y + k, w, size);
+    ctx.restore();
+  };
+  // Cover-fit an image into a rect with focus point fx, fy (0..1).
+  PK.cover = function (im, x, y, w, h, fx, fy, alpha) {
+    const s = Math.max(w / im.width, h / im.height);
+    const sw = w / s, sh = h / s;
+    const sx = PK.clamp((im.width - sw) * (fx === undefined ? 0.5 : fx), 0, im.width - sw);
+    const sy = PK.clamp((im.height - sh) * (fy === undefined ? 0.5 : fy), 0, im.height - sh);
+    if (alpha !== undefined) ctx.globalAlpha = alpha;
+    ctx.drawImage(im, sx, sy, sw, sh, x, y, w, h);
+    ctx.globalAlpha = 1;
+  };
+
+  // ---------------------------------------------------------------- buttons
+  // Hit zones are rebuilt on every frame by whatever draws them.
+  PK.zones = [];
+  PK.press = null;
+  PK.zone = function (id, x, y, w, h, fn, opts) { PK.zones.push({ id, x, y, w, h, fn, opts: opts || {} }); };
+  const TONES = {
+    green: ['#9be35d', '#4dbb3f', '#23903a', '#11632a', '#fffde8'],
+    teal: ['#6fd8c0', '#22a68e', '#0b7663', '#06524a', '#fffde8'],
+    berry: ['#ff9f8a', '#ee5450', '#c8323f', '#8c1e2c', '#fffde8'],
+    light: ['#fffbe8', '#ffe8b8', '#ffd690', '#a8641f', '#6b3410'],
+    gold: ['#fff38a', '#ffc72c', '#f09a0e', '#a35a06', '#fffde8'],
+    off: ['#eee6d2', '#ddd2b8', '#cbbd9e', '#9a8a68', '#7a6a50']
+  };
+  PK.button = function (id, label, x, y, w, h, fn, tone, o) {
+    o = o || {};
+    const c = TONES[tone || 'green'];
+    const down = PK.press && PK.press.id === id && PK.press.inside;
+    const pulse = o.pulse ? 1 + Math.sin(PK.now * 5) * 0.035 : 1;
+    ctx.save();
+    if (pulse !== 1) { ctx.translate(x + w / 2, y + h / 2); ctx.scale(pulse, pulse); ctx.translate(-x - w / 2, -y - h / 2); }
+    const dy = down ? 3 : 0, r = Math.min(h * 0.42, 22);
+    PK.fillRR(x, y + 5, w, h, r, c[3]);
+    PK.fillRR(x, y + dy, w, h, r, PK.grad(x, y + dy, x, y + dy + h, [c[0], c[1], c[2]]), 'rgba(255,240,190,0.9)', 2);
+    PK.fillRR(x + w * 0.08, y + dy + 3, w * 0.84, h * 0.32, r * 0.7, 'rgba(255,255,255,0.28)');
+    let tx = x + w / 2;
+    if (o.icon) {
+      const isz = o.iconSize || h * 0.62;
+      if (label) { PK.spr(o.icon, x + h * 0.48, y + dy + h / 2, isz); tx = x + h * 0.48 + (w - h * 0.48) / 2 + isz * 0.1; }
+      else PK.spr(o.icon, x + w / 2, y + dy + h / 2, isz);
+    }
+    if (label) PK.text(label, tx, y + dy + h * 0.5, o.size || Math.min(h * 0.42, 26), c[4], {
+      maxW: w - (o.icon ? h * 0.95 : 18) - 8, stroke: tone === 'light' || tone === 'off' ? null : c[3], strokeW: 3.5, weight: 900
+    });
+    ctx.restore();
+    if (fn && tone !== 'off') PK.zone(id, x, y, w, h + 5, fn, o);
+  };
+  // Round icon button (tools, settings).
+  PK.roundButton = function (id, x, y, d, icon, fn, o) {
+    o = o || {};
+    const down = PK.press && PK.press.id === id && PK.press.inside;
+    const dy = down ? 2 : 0;
+    ctx.beginPath(); ctx.arc(x, y + 4, d / 2, 0, Math.PI * 2); ctx.fillStyle = o.dark || '#0b5246'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y + dy, d / 2, 0, Math.PI * 2);
+    ctx.fillStyle = o.active ? PK.grad(x, y - d / 2, x, y + d / 2, ['#fff59a', '#ffc93a', '#ef9612']) :
+      o.disabled ? PK.grad(x, y - d / 2, x, y + d / 2, ['#c9d6cf', '#9db3a9', '#7d958a']) :
+        PK.grad(x, y - d / 2, x, y + d / 2, ['#a8ecc8', '#3fbf95', '#11806a']);
+    ctx.fill();
+    ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff3c4'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y + dy - d * 0.22, d * 0.3, d * 0.13, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
+    if (icon) PK.spr(icon, x, y + dy, d * (o.iconScale || 0.7), o.disabled ? 0.55 : 1);
+    if (fn) PK.zone(id, x - d / 2, y - d / 2, d, d + 4, fn, o);
+  };
+  PK.badge = function (x, y, r, label, fill) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill || '#ffd84a'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#7a3d12'; ctx.stroke();
+    PK.text(label, x, y + 0.5, r * 1.25, '#5a2a08', { weight: 900, maxW: r * 1.7 });
+  };
+  // Pill counter in the top bar: icon, value, optional plus button.
+  PK.pill = function (id, x, y, w, h, icon, value, fn, plus) {
+    PK.fillRR(x, y + 3, w, h, h / 2, 'rgba(60,25,5,0.45)');
+    PK.fillRR(x, y, w, h, h / 2, PK.grad(x, y, x, y + h, ['#fffaf0', '#ffe9bf']), '#a2601f', 2);
+    PK.spr(icon, x + h * 0.32, y + h / 2, h * 1.05);
+    PK.text(value, x + h * 0.6 + (w - h * 0.6 - (plus ? h * 0.8 : 0)) / 2, y + h / 2 + 1, h * 0.5, '#5a2a08', { weight: 900, maxW: w - h * (plus ? 1.5 : 0.9) });
+    if (plus) PK.spr('plus', x + w - h * 0.42, y + h / 2, h * 0.78);
+    if (fn) PK.zone(id, x, y, w, h, fn);
+  };
+
+  // ---------------------------------------------------------------- sound
+  let audio = null;
+  const buffers = {};
+  let lastPlay = {};
+  PK.unlockAudio = function () {
+    if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { audio = new AC(); } catch (e) { audio = null; return; }
+    for (const k in ASSETS.sfx) {
+      const b64 = ASSETS.sfx[k].split(',')[1], bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      audio.decodeAudioData(arr.buffer, buf => { buffers[k] = buf; }, () => {});
+    }
+  };
+  PK.sound = function (name, rate, vol) {
+    if (!audio || !PK.P.sound || !buffers[name]) return;
+    const t = audio.currentTime;
+    if (lastPlay[name] && t - lastPlay[name] < 0.035) return;
+    lastPlay[name] = t;
+    const src = audio.createBufferSource(), g = audio.createGain();
+    src.buffer = buffers[name];
+    src.playbackRate.value = rate || 1;
+    g.gain.value = vol === undefined ? 0.9 : vol;
+    src.connect(g); g.connect(audio.destination);
+    src.start();
+  };
+  PK.buzz = function (ms) { if (PK.P.sound && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
+
+  // ---------------------------------------------------------------- profile
+  const KEY = 'picnic.hazel.v4';
+  const EC = PK.META.economy;
+  PK.blank = function () {
+    return {
+      v: 4, level: 1, coins: EC.startCoins, stars: 0, lost: [], chapter: 0, built: [],
+      tools: [0, 0, 0, 0], boosts: [0, 0, 0], seen: {}, sound: true, run: null, tries: 0, best: 0
+    };
+  };
+  PK.storage = true;
+  PK.load = function () {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.v === 4 && p.level >= 1 && Array.isArray(p.tools) && Array.isArray(p.built)) return Object.assign(PK.blank(), p);
+      }
+    } catch (e) { PK.storage = false; }
+    return PK.blank();
+  };
+  PK.save = function () {
+    try { localStorage.setItem(KEY, JSON.stringify(PK.P)); PK.storage = true; } catch (e) { PK.storage = false; }
+  };
+  PK.P = PK.load();
+
+  // Lives regenerate one by one; each lost life stores its return time.
+  PK.lives = function () {
+    const t = Date.now();
+    const keep = PK.P.lost.filter(x => x > t);
+    if (keep.length !== PK.P.lost.length) { PK.P.lost = keep; PK.save(); }
+    return EC.maxLives - keep.length;
+  };
+  PK.loseLife = function () {
+    const t = Date.now(), step = EC.lifeMinutes * 60000;
+    const last = PK.P.lost.length ? Math.max(...PK.P.lost) : t;
+    PK.P.lost.push(Math.max(t, last) + step);
+    PK.save();
+  };
+  PK.nextLifeIn = function () {
+    if (!PK.P.lost.length) return 0;
+    return Math.max(0, Math.min(...PK.P.lost) - Date.now());
+  };
+  PK.clock = function (ms) {
+    const s = Math.ceil(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
+  PK.unlocked = function (key) { return PK.P.level >= PK.META.unlocks[key].level; };
+  PK.toolKeys = ['spoon', 'wheel', 'honey', 'whisk'];
+
+  // Chapter helpers.
+  PK.chapter = function () { return PK.META.chapters[Math.min(PK.P.chapter, PK.META.chapters.length - 1)]; };
+  PK.chapterDone = function () {
+    const ch = PK.chapter();
+    return PK.P.chapter >= PK.META.chapters.length - 1 && PK.P.built.length >= ch.tasks.length;
+  };
+})();

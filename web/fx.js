@@ -1,0 +1,158 @@
+// ============================================================
+// MODULE: Visual effects
+// FILE: web/fx.js
+//
+// PURPOSE:
+// Particles, icons that fly to the HUD, lemonade streaks, mixer
+// waves, plane flights, jelly beams, confetti and screen shake.
+// Effects never touch game rules; they only read positions.
+// ============================================================
+(function () {
+  'use strict';
+  const PK = window.PK, ctx = PK.ctx;
+  const FX = PK.FX = { parts: [], flyers: [], fx: [], shake: 0 };
+
+  // Juice colours per fruit (strawberry, blueberry, lemon, mint, cookie).
+  FX.JUICE = ['#ff3346', '#3d6cff', '#ffd52e', '#58d23e', '#e0a050'];
+
+  FX.clear = function () { FX.parts.length = 0; FX.flyers.length = 0; FX.fx.length = 0; FX.shake = 0; };
+
+  FX.burst = function (x, y, color, n, speed, size) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);
+      FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, g: speed * 2.2, t: 0,
+        life: 0.35 + Math.random() * 0.3, size: size * (0.5 + Math.random() * 0.6), color, kind: 'dot' });
+    }
+  };
+  FX.sparks = function (x, y, n, speed, size) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random());
+      FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, t: 0, life: 0.3 + Math.random() * 0.35,
+        size: size * (0.5 + Math.random() * 0.7), sprite: 'fx_spark', rot: Math.random() * 6, vr: 4 });
+    }
+  };
+  FX.debris = function (x, y, sprite, n, speed, size) {
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = speed * (0.5 + Math.random() * 0.8);
+      FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: speed * 3, t: 0, life: 0.55 + Math.random() * 0.35,
+        size: size * (0.6 + Math.random() * 0.6), sprite, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14 });
+    }
+  };
+  FX.confetti = function (x, y, n, spread) {
+    const cols = ['#ff4f6a', '#ffd23a', '#3fd14a', '#2f8cff', '#ff8fd0', '#ffffff'];
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * spread, v = 380 + Math.random() * 420;
+      FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, drag: 1.6, t: 0, life: 1.6 + Math.random() * 0.8,
+        size: 7 + Math.random() * 6, kind: 'paper', color: cols[k % cols.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 16 });
+    }
+  };
+  FX.ring = function (x, y, r0, r1, dur, color, width) {
+    FX.fx.push({ kind: 'ring', x, y, r0, r1, t: 0, dur, color: color || '#ffffff', width: width || 6 });
+  };
+  FX.flash = function (x, y, r, dur) { FX.fx.push({ kind: 'flash', x, y, r, t: 0, dur: dur || 0.3 }); };
+  // Bright streak travelling from (x, y) in both directions along an axis.
+  FX.streak = function (x, y, vertical, speed, lenMax, clip) {
+    FX.fx.push({ kind: 'streak', x, y, vertical, speed, t: 0, dur: lenMax / speed + 0.25, lenMax, clip });
+  };
+  FX.beam = function (x0, y0, x1, y1, delay, dur) { FX.fx.push({ kind: 'beam', x0, y0, x1, y1, t: -delay, dur }); };
+  FX.flight = function (sprite, x0, y0, x1, y1, dur, size, carry) {
+    FX.fx.push({ kind: 'flight', sprite, x0, y0, x1, y1, t: 0, dur, size, carry });
+  };
+  // An icon that travels to the HUD (goal counter, coins, stars).
+  FX.fly = function (sprite, x0, y0, x1, y1, size, dur, delay, onArrive, size1) {
+    FX.flyers.push({ sprite, x0, y0, x1, y1, size, size1: size1 || size * 0.8, dur, t: -(delay || 0), onArrive, done: false });
+  };
+
+  FX.update = function (dt) {
+    for (const p of FX.parts) {
+      p.t += dt;
+      if (p.drag) { p.vx -= p.vx * p.drag * dt; p.vy -= p.vy * p.drag * 0.4 * dt; }
+      p.vy += p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.vr) p.rot += p.vr * dt;
+    }
+    FX.parts = FX.parts.filter(p => p.t < p.life);
+    for (const f of FX.fx) f.t += dt;
+    FX.fx = FX.fx.filter(f => f.t < f.dur);
+    for (const f of FX.flyers) {
+      f.t += dt;
+      if (!f.done && f.t >= f.dur) { f.done = true; if (f.onArrive) f.onArrive(); }
+    }
+    FX.flyers = FX.flyers.filter(f => !f.done);
+    FX.shake = Math.max(0, FX.shake - dt * 2.5);
+  };
+
+  FX.drawFx = function () {
+    for (const f of FX.fx) {
+      const k = PK.clamp(f.t / f.dur, 0, 1);
+      if (f.t < 0) continue;
+      if (f.kind === 'ring') {
+        const r = PK.lerp(f.r0, f.r1, PK.ease.out(k));
+        ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+        ctx.lineWidth = f.width * (1 - k) + 1; ctx.strokeStyle = f.color; ctx.globalAlpha = 1 - k; ctx.stroke(); ctx.globalAlpha = 1;
+      } else if (f.kind === 'flash') {
+        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * (0.6 + k));
+        g.addColorStop(0, 'rgba(255,250,210,' + (0.9 * (1 - k)) + ')');
+        g.addColorStop(1, 'rgba(255,220,120,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + k), 0, Math.PI * 2); ctx.fill();
+      } else if (f.kind === 'streak') {
+        const head = Math.min(f.lenMax, f.t * f.speed), fade = PK.clamp((f.t * f.speed - f.lenMax) / (f.speed * 0.25), 0, 1);
+        ctx.save();
+        if (f.clip) { ctx.beginPath(); ctx.rect(f.clip.x, f.clip.y, f.clip.w, f.clip.h); ctx.clip(); }
+        for (const dir of [-1, 1]) {
+          const hx = f.vertical ? f.x : f.x + dir * head, hy = f.vertical ? f.y + dir * head : f.y;
+          const tail = Math.max(0, head - 160);
+          const tx = f.vertical ? f.x : f.x + dir * tail, ty = f.vertical ? f.y + dir * tail : f.y;
+          const g = ctx.createLinearGradient(tx, ty, hx, hy);
+          g.addColorStop(0, 'rgba(255,240,120,0)');
+          g.addColorStop(1, 'rgba(255,250,200,' + (0.95 * (1 - fade)) + ')');
+          ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = 16;
+          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,' + (1 - fade) + ')';
+          ctx.beginPath(); ctx.moveTo(PK.lerp(tx, hx, 0.5), PK.lerp(ty, hy, 0.5)); ctx.lineTo(hx, hy); ctx.stroke();
+          if (fade < 1) PK.spr('t_lemonade', hx, hy, 34, 1 - fade, f.vertical ? (dir < 0 ? 0 : Math.PI) : dir * Math.PI / 2);
+        }
+        ctx.restore();
+      } else if (f.kind === 'beam') {
+        const a = Math.sin(k * Math.PI);
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a) + ')'; ctx.lineWidth = 5 * a + 1;
+        ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,120,220,' + (0.5 * a) + ')'; ctx.lineWidth = 12 * a + 1;
+        ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
+      } else if (f.kind === 'flight') {
+        const e = PK.ease.inOut(k), x = PK.lerp(f.x0, f.x1, e), y = PK.lerp(f.y0, f.y1, e) - Math.sin(k * Math.PI) * 90;
+        const dx = f.x1 - f.x0, dy = f.y1 - f.y0 - Math.cos(k * Math.PI) * 280;
+        if (f.carry) PK.spr(f.carry, x + 6, y + 12, f.size * 0.7);
+        PK.spr(f.sprite, x, y, f.size * (1 + 0.25 * Math.sin(k * Math.PI)), 1, Math.atan2(dy, dx) * 0.35);
+        if (Math.random() < 0.6) FX.parts.push({ x, y, vx: 0, vy: 0, g: 0, t: 0, life: 0.35, size: 10, sprite: 'fx_spark', rot: 0, vr: 3 });
+      }
+    }
+  };
+
+  FX.drawParts = function () {
+    for (const p of FX.parts) {
+      const k = p.t / p.life, a = k > 0.6 ? (1 - k) / 0.4 : 1;
+      if (p.sprite) PK.spr(p.sprite, p.x, p.y, p.size, a, p.rot);
+      else if (p.kind === 'paper') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.rot * 1.7));
+        ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7); ctx.restore();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.globalAlpha = a; ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 - k * 0.5), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+
+  FX.drawFlyers = function () {
+    for (const f of FX.flyers) {
+      if (f.t < 0) continue;
+      const k = PK.clamp(f.t / f.dur, 0, 1), e = PK.ease.inOut(k);
+      const x = PK.lerp(f.x0, f.x1, e) + Math.sin(k * Math.PI) * (f.x1 > f.x0 ? -40 : 40);
+      const y = PK.lerp(f.y0, f.y1, e) - Math.sin(k * Math.PI) * 50;
+      const s = PK.lerp(f.size, f.size1, e) * (1 + 0.25 * Math.sin(k * Math.PI));
+      PK.spr(f.sprite, x, y, s);
+    }
+  };
+})();
