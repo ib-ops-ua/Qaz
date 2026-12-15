@@ -168,15 +168,17 @@ func _card(w: float, h: float, title: String, closable: bool) -> Dictionary:
 	var pp: Dictionary = pops[pops.size() - 1]
 	var W: float = main.W
 	var H: float = main.H
-	w = minf(w, W - 24)
-	h = minf(h, H - 30)
+	# The card keeps its designed size and the whole card (content and tap
+	# zones) is scaled down when the screen is too small, so nothing overlaps.
+	var fit := minf(1.0, minf((W - 16) / (w + 24), (H - 24) / (h + 56)))
 	var x := (W - w) / 2
 	var y := (H - h) / 2 + 12
 	var k := clampf((main.now - pp.t0) / 0.28, 0.0, 1.0)
-	var s := maxf(0.01, ease_back(k))
+	var s := maxf(0.01, ease_back(k)) * fit
 	p.ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.12, 0.09, 0.62 * minf(1.0, k * 2.0)))
 	var c := Vector2(W / 2, y + h / 2)
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, c * (1.0 - s)))
+	p.zone_xf = Transform2D(0.0, Vector2(fit, fit), 0.0, c * (1.0 - fit)) if fit < 1.0 else Transform2D.IDENTITY
 	p.nine("ui_panel", x - 10, y - 8, w + 20, h + 20, 0.42)
 	if title != "":
 		_ribbon(title, W / 2, y + 4, minf(w * 0.86, 330))
@@ -187,6 +189,7 @@ func _card_end(c: Dictionary) -> void:
 	if c.closable:
 		p.spr("close", c.x + c.w - 10, c.y + 10, 48)
 		p.zone("pop-close", c.x + c.w - 36, c.y - 16, 52, 52, close)
+	p.zone_xf = Transform2D.IDENTITY
 	p.reset_xf()
 
 
@@ -292,7 +295,15 @@ func _draw_scene(L: Dictionary) -> void:
 		else:
 			scene_fade = {}
 	# Renovated areas: the finished part of the "after" picture fades in.
-	if ch.has("after"):
+	if ch.has("after") and ch.get("reveal", "") == "fade":
+		# Pictures whose before/after shapes differ: the whole "after" fades in
+		# a step per finished task, so there are no seams between areas.
+		var n := float(P().built.size())
+		if not building.is_empty() and P().built.has(building.task):
+			n -= 1.0 - Fx.ease_inout(clampf((main.now - building.t0) / 0.9, 0.0, 1.0))
+		if n > 0.0:
+			p.ci.draw_texture_rect(p.scenes[ch.after], Rect2(v.ox, v.oy, v.vw, v.vh), false, Color(1, 1, 1, minf(1.0, n / ch.tasks.size())))
+	elif ch.has("after"):
 		var after: Texture2D = p.scenes[ch.after]
 		var aw := float(after.get_width())
 		var ah := float(after.get_height())
@@ -470,10 +481,10 @@ func _play_layout() -> Dictionary:
 	var top := 8 + top_inset + hud + 6
 	var avail := H - top - tools - 8
 	var fr := clampf(W * 0.025, 6, 14)
-	var cs := minf(minf((W - 16 - fr * 2) / st.w, (avail - fr * 2) / st.h), 78.0)
+	var cs := minf(minf((W - 16 - fr * 2) / st.w, (avail - fr * 2) / st.h), 84.0)
 	var need: float = cs * st.h + fr * 2
 	var spare := maxf(0.0, avail - need)
-	return {"wide": false, "hud": hud, "tools": tools, "board": Rect2(8, top + spare * 0.82, W - 16, need)}
+	return {"wide": false, "hud": hud, "tools": tools, "board": Rect2(8, top + spare * 0.55, W - 16, need)}
 
 
 func play_layout() -> void:
@@ -488,14 +499,16 @@ func play_draw_under() -> void:
 	var L: Dictionary = main.play_l
 	p.ci.draw_rect(Rect2(0, 0, W, H), Color("#3f9a4a"))
 	p.ci.draw_rect(Rect2(0, 0, W, H * 0.5), Color(0.49, 0.76, 0.36, 0.5))
+	# The current chapter's café scene fills the whole background, a little dimmed.
+	var ch: Dictionary = chapter()
+	var key: String = ch.scene if p.scenes.has(ch.scene) else "header"
 	if L.wide:
-		p.scene_cover("header", 0, 0, L.side, H, 0.3, 0.5)
-		p.ci.draw_rect(Rect2(0, 0, L.side, H), Color(0, 0, 0, 0.12))
+		p.scene_cover(key, 0, 0, W - L.right, H, 0.5, 0.5)
+		p.ci.draw_rect(Rect2(0, 0, W - L.right, H), Color(0.04, 0.12, 0.08, 0.28))
 		p.gingham(W - L.right, 0, L.right, H, 14)
 	else:
-		var hb: float = b.rect.y - b.rect.frame + 30
-		p.scene_cover("header", 0, 0, W, hb, 0.42, 0.62)
-		p.ci.draw_rect(Rect2(0, hb - 22, W, 22), Color(0.2, 0.47, 0.24, 0.35))
+		p.scene_cover(key, 0, 0, W, H - L.tools - 10, float(ch.get("focus", 0.5)), 0.5)
+		p.ci.draw_rect(Rect2(0, 0, W, H - L.tools - 10), Color(0.04, 0.12, 0.08, 0.25))
 		p.gingham(0, H - L.tools - 10, W, L.tools + 10, 14)
 		p.ci.draw_rect(Rect2(0, H - L.tools - 10, W, 3), Color(0.47, 0.16, 0.08, 0.25))
 	b.draw_under(p)
@@ -1057,11 +1070,11 @@ func _pop_win(pp: Dictionary) -> void:
 	p.three("ui_cloth", c.x + 14, c.y + c.h - 18, c.w - 28, 44, 1.4)
 	p.spr("deco_flower2", c.x + 30, c.y + c.h - 14, 84, 1.0, -0.15)
 	p.spr("deco_nuts", c.x + c.w - 34, c.y + c.h - 10, 70, 1.0, 0.1)
-	p.spr("fx_sunburst", cx, cy, 300, 0.75, main.now * 0.3)
-	p.spr("fx_glow2", cx, cy, 230, 0.7)
+	p.spr("fx_sunburst", cx, cy, 300, 0.4, main.now * 0.3)
+	p.spr("fx_glow2", cx, cy, 220, 0.3)
+	p.spr("fx_sparks", cx + 6, cy - 6, 230, 0.3 + 0.2 * sin(main.now * 4.0))
 	var k2 := clampf((main.now - pp.t0 - 0.2) / 0.5, 0.0, 1.0)
 	p.spr("ui_star", cx, cy, 150 * ease_elastic(k2))
-	p.spr("fx_sparks", cx + 6, cy - 6, 200, 0.5 + 0.35 * sin(main.now * 4.0))
 	var res: Dictionary = pp.get("res", {"stars": 1})
 	if int(res.get("stars", 0)) > 0:
 		p.num("+%d" % int(res.stars), cx + 76, cy + 54, 40, "c")
@@ -1081,7 +1094,7 @@ func _pop_win(pp: Dictionary) -> void:
 		if not p.num(extra[k][1], ex + 4, c.y + 369, 22, "c", "left"):
 			p.text(extra[k][1], ex + 14, c.y + 369, 15, Color("#5a2a08"), "center", 900)
 	var hop := absf(sin(main.now * 4.0)) * 8.0
-	p.spr("kr_jump", c.x + 46, c.y + 252 - hop, 136, 1.0, sin(main.now * 4.0) * 0.05)
+	p.spr("kr_jump", c.x + 62, c.y + 252 - hop, 130, 1.0, sin(main.now * 4.0) * 0.05)
 	p.button("win-next", T("next"), main.W / 2 - 110, c.y + c.h - 92, 220, 62, func(): go_home(true), "green", {"size": 30, "pulse": true})
 	_card_end(c)
 
@@ -1393,7 +1406,7 @@ func _draw_banner() -> void:
 	var s := maxf(0.01, ease_back(k))
 	var cy := H * 0.42
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, Vector2(W / 2, cy) * (1.0 - s)))
-	p.spr("kr_cake", W / 2, cy - 104, 146)
+	p.spr("kr_wave", W / 2, cy - 104, 146)
 	_ribbon("", W / 2, cy + 14, minf(W - 30, 360.0))
 	p.text(banner.text, W / 2, cy + 12, 46, Color("#fff5b8"), "center", 900, 0.0, Color("#7a3d12"), 7)
 	p.reset_xf()
@@ -1488,32 +1501,39 @@ func _pop_daily(_pp: Dictionary) -> void:
 	var R: Array = meta().live.daily.rewards
 	var nxt := L().daily_next()
 	var ready := L().daily_ready()
-	var c := _card(400, 470, T("daily"), true)
+	var c := _card(400, 400, T("daily"), true)
 	var cx: float = main.W / 2
-	p.text(T("dailyInfo"), cx, c.y + 52, 14, Color("#6b3410"), "center", 800, c.w - 50)
+	p.text(T("dailyInfo"), cx, c.y + 50, 14, Color("#6b3410"), "center", 800, c.w - 50)
 	var cw: float = (c.w - 50) / 4
-	var chh := 104.0
+	var chh := 112.0
 	for k in R.size():
 		var g: Dictionary = R[k]
 		var col := k if k < 4 else k - 4
 		var row := 0 if k < 4 else 1
 		var wide := k == 6
 		var x: float = c.x + 25 + col * cw
-		var y: float = c.y + 78 + row * (chh + 10)
+		var y: float = c.y + 70 + row * (chh + 8)
 		var ww: float = cw * 2 - 6 if wide else cw - 6
 		var done := k < nxt or (not ready and k == nxt)
 		var today := ready and k == nxt
-		p.plate(x + 3, y, ww, chh, "hi" if today else ("ok" if done else ""))
-		p.text(T("dayN", {"n": k + 1}), x + 3 + ww / 2, y + 14, 12.5, Color("#6b3410"), "center", 900, ww - 8)
+		# Today glows gold, claimed days are green, the big day 7 is always golden.
+		var pulse := 1.0 + sin(main.now * 5.0) * 0.04 if today else 1.0
+		p.plate(x + 3, y, ww, chh, "hi" if (today or wide) else ("ok" if done else ""))
+		p.text(T("dayN", {"n": k + 1}), x + 3 + ww / 2, y + 15, 12.5, Color("#6b3410"), "center", 900, ww - 8)
 		var spr := ""
 		if g.has("coins"):
-			spr = "i_chest_open" if wide else "coin"
+			var cn := int(g.coins)
+			spr = "i_chest_open" if wide else ("ui_coins" if cn >= 150 else ("i_coins1" if cn >= 100 else "coin"))
 		elif g.has("tool"):
 			spr = meta().tools[int(g.tool)].sprite
 		else:
 			spr = meta().boosts[int(g.boost)].sprite
-		p.spr(spr, x + 3 + ww / 2, y + 52, 56 if wide else 44, 0.45 if done else 1.0)
-		p.text("+%d" % (int(g.coins) if g.has("coins") else int(g.get("n", 1))), x + 3 + ww / 2, y + 88, 14, Color("#5a2a08"), "center", 900)
+		if wide or today:
+			p.spr("fx_glow2", x + 3 + ww / 2, y + 56, 110.0 if wide else 80.0, 0.6 if today else 0.35)
+		p.spr(spr, x + 3 + ww / 2, y + 56, (74.0 if wide else 50.0) * pulse, 0.45 if done else 1.0)
+		var val := "+%d" % (int(g.coins) if g.has("coins") else int(g.get("n", 1)))
+		if not p.num(val, x + 3 + ww / 2, y + 94, 22, "g" if g.has("coins") else "c"):
+			p.text(val, x + 3 + ww / 2, y + 94, 14, Color("#5a2a08"), "center", 900)
 		if done:
 			p.spr("check", x + ww - 10, y + 16, 26)
 	if ready:
@@ -1525,9 +1545,9 @@ func _pop_daily(_pp: Dictionary) -> void:
 			main.fx.confetti(cx, c.y + 160, 30, 1.2)
 			close()
 			open("gift", {"g": got, "title": T("daily")})
-		p.button("daily-claim", T("claim"), cx - 110, c.y + c.h - 84, 220, 58, claim, "green", {"size": 26, "pulse": true})
+		p.button("daily-claim", T("claim"), cx - 110, c.y + c.h - 76, 220, 58, claim, "green", {"size": 26, "pulse": true})
 	else:
-		p.text(T("dailyCome"), cx, c.y + c.h - 56, 15, Color("#6b3410"), "center", 800, c.w - 40)
+		p.text(T("dailyCome"), cx, c.y + c.h - 48, 15, Color("#6b3410"), "center", 800, c.w - 40)
 	_card_end(c)
 
 
@@ -1607,7 +1627,7 @@ func _pop_streak(_pp: Dictionary) -> void:
 	var c := _card(380, 360, T("streakTitle"), true)
 	var cx: float = main.W / 2
 	p.spr("i_streak%d" % maxi(1, L().streak_level()), cx, c.y + 100, 104)
-	p.spr("mood_cool", c.x + 68, c.y + 104, 92)
+	p.spr("kr_cool", c.x + 66, c.y + 108, 96)
 	p.text("×%d" % int(P().streak), cx + 62, c.y + 132, 30, Color("#c8323f"), "center", 900, 0.0, Color("#fffaf0"), 4)
 	p.para(T("streakInfo", {"n": int(meta().live.streak.superAt)}), cx, c.y + 196, c.w - 60, 15, Color("#4a2208"))
 	var kinds := L().streak_kinds()

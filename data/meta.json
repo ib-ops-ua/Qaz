@@ -616,7 +616,8 @@
      ],
      "icon": "t_basket"
     }
-   ]
+   ],
+   "reveal": "fade"
   },
   {
    "scene": "ch9_before",
@@ -673,7 +674,8 @@
      ],
      "icon": "i_flag"
     }
-   ]
+   ],
+   "reveal": "fade"
   },
   {
    "scene": "ch10_before",
@@ -730,7 +732,8 @@
      ],
      "icon": "i_chest_open"
     }
-   ]
+   ],
+   "reveal": "fade"
   }
  ],
  "goals": {

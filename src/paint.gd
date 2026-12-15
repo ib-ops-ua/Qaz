@@ -330,7 +330,16 @@ func poly(points: PackedVector2Array, col: Color) -> void:
 
 
 # ---------------------------------------------------------------- widgets
+var zone_xf := Transform2D.IDENTITY
+
+
 func zone(id: String, x: float, y: float, w: float, h: float, fn: Callable, opts := {}) -> void:
+	if zone_xf != Transform2D.IDENTITY:
+		var p0: Vector2 = zone_xf * Vector2(x, y)
+		w *= zone_xf.x.x
+		h *= zone_xf.y.y
+		x = p0.x
+		y = p0.y
 	zones.append({"id": id, "x": x, "y": y, "w": w, "h": h, "fn": fn, "opts": opts})
 
 

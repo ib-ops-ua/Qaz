@@ -42,13 +42,16 @@
   function card(w, h, title, onClose) {
     const p = S.pops[S.pops.length - 1];
     const W = PK.W, H = PK.H;
-    w = Math.min(w, W - 24); h = Math.min(h, H - 30);
+    // The card keeps its designed size and the whole card (content and tap
+    // zones) is scaled down when the screen is too small, so nothing overlaps.
+    const fit = Math.min(1, (W - 16) / (w + 24), (H - 24) / (h + 56));
     const x = (W - w) / 2, y = (H - h) / 2 + 12;
     const k = PK.clamp((PK.now - p.t0) / 0.28, 0, 1), s = PK.ease.back(k);
     ctx.fillStyle = 'rgba(8,30,24,' + (0.62 * Math.min(1, k * 2)) + ')';
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    ctx.translate(W / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-W / 2, -y - h / 2);
+    ctx.translate(W / 2, y + h / 2); ctx.scale(s * fit, s * fit); ctx.translate(-W / 2, -y - h / 2);
+    PK.zoneXf = fit < 1 ? { s: fit, cx: W / 2, cy: y + h / 2 } : null;
     PK.nine('ui_panel', x - 10, y - 8, w + 20, h + 20, 0.42);
     if (title) ribbon(title, W / 2, y + 4, Math.min(w * 0.86, 330));
     return { x, y, w, h, s, after: () => {
@@ -56,6 +59,7 @@
         PK.spr('close', x + w - 10, y + 10, 48);
         PK.zone('pop-close', x + w - 36, y - 16, 52, 52, onClose);
       }
+      PK.zoneXf = null;
       ctx.restore();
     } };
   }
@@ -147,7 +151,13 @@
       } else S.sceneFade = null;
     } else ctx.drawImage(L.im, v.ox, v.oy, v.vw, v.vh);
     // Renovated areas: the finished part of the "after" picture fades in.
-    if (ch.after) {
+    if (ch.after && ch.reveal === 'fade') {
+      // Pictures whose before/after shapes differ: the whole "after" fades in
+      // a step per finished task, so there are no seams between areas.
+      let n = P().built.length;
+      if (S.building && P().built.includes(S.building.task)) n -= 1 - PK.ease.inOut(PK.clamp((PK.now - S.building.t0) / 0.9, 0, 1));
+      if (n > 0) { ctx.globalAlpha = Math.min(1, n / ch.tasks.length); ctx.drawImage(PK.img[ch.after], v.ox, v.oy, v.vw, v.vh); ctx.globalAlpha = 1; }
+    } else if (ch.after) {
       const after = PK.img[ch.after], sx = after.width / L.im.width;
       for (const ti of P().built) {
         const z = ch.tasks[ti] && ch.tasks[ti].zone;
@@ -297,9 +307,9 @@
     const hud = PK.clamp(W * 0.25, 92, 124), tools = PK.clamp(W * 0.2, 78, 100);
     const top = 8 + hud + 6, avail = H - top - tools - 8;
     const fr = Math.max(6, Math.min(14, W * 0.025));
-    const cs = Math.min((W - 16 - fr * 2) / st.w, (avail - fr * 2) / st.h, 78);
+    const cs = Math.min((W - 16 - fr * 2) / st.w, (avail - fr * 2) / st.h, 84);
     const need = cs * st.h + fr * 2, spare = Math.max(0, avail - need);
-    const band = spare * 0.82;
+    const band = spare * 0.55;
     return { wide, hud, tools, band, board: { x: 8, y: top + band, w: W - 16, h: need } };
   }
 
@@ -309,16 +319,16 @@
     // Background: meadow, the GPT scene above the board, cloth below.
     ctx.fillStyle = PK.grad(0, 0, 0, H, ['#7cc35c', '#3f9a4a', '#2a7a40']);
     ctx.fillRect(0, 0, W, H);
-    const head = PK.img.header;
+    // The current chapter's café scene fills the whole background, a little dimmed.
+    const scene = PK.img[PK.chapter().scene] || PK.img.header;
     if (L.wide) {
-      PK.cover(head, 0, 0, L.side, H, 0.3, 0.5);
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, 0, L.side, H);
+      PK.cover(scene, 0, 0, W - L.right, H, 0.5, 0.5);
+      ctx.fillStyle = 'rgba(10,30,20,0.28)'; ctx.fillRect(0, 0, W - L.right, H);
       PK.gingham(W - L.right, 0, L.right, H, 14);
     } else {
-      const hb = B.rect.y - B.rect.frame + 30;
-      PK.cover(head, 0, 0, W, hb, 0.42, 0.62);
-      ctx.fillStyle = PK.grad(0, hb - 40, 0, hb, ['rgba(50,120,60,0)', 'rgba(50,120,60,0.55)']);
-      ctx.fillRect(0, hb - 40, W, 40);
+      PK.cover(scene, 0, 0, W, H - L.tools - 10, PK.chapter().focus || 0.5, 0.5);
+      ctx.fillStyle = PK.grad(0, 0, 0, H, ['rgba(10,30,20,0.15)', 'rgba(10,30,20,0.38)']);
+      ctx.fillRect(0, 0, W, H - L.tools - 10);
       PK.gingham(0, H - L.tools - 10, W, L.tools + 10, 14);
       ctx.fillStyle = 'rgba(120,40,20,0.25)'; ctx.fillRect(0, H - L.tools - 10, W, 3);
     }
@@ -668,30 +678,36 @@
 
   POP.daily = function () {
     const R = META.live.daily.rewards, next = L.dailyNext(), ready = L.dailyReady();
-    const c = card(400, 470, T('daily'), () => S.close());
+    const c = card(400, 400, T('daily'), () => S.close());
     const cx = PK.W / 2;
-    PK.text(T('dailyInfo'), cx, c.y + 52, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
-    const cw = (c.w - 50) / 4, ch = 104;
+    PK.text(T('dailyInfo'), cx, c.y + 50, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
+    const cw = (c.w - 50) / 4, ch = 112;
     R.forEach((g, k) => {
       const col = k < 4 ? k : k - 4, row = k < 4 ? 0 : 1;
       const wide = k === 6;
-      const x = c.x + 25 + (row ? (col * cw) + (wide ? 0 : 0) : col * cw), y = c.y + 78 + row * (ch + 10);
+      const x = c.x + 25 + col * cw, y = c.y + 70 + row * (ch + 8);
       const ww = wide ? cw * 2 - 6 : cw - 6;
       const done = k < next || (!ready && k === next), today = ready && k === next;
-      PK.plate(x + 3, y, ww, ch, today ? 'hi' : done ? 'ok' : '');
-      PK.text(T('dayN', { n: k + 1 }), x + 3 + ww / 2, y + 14, 12.5, '#6b3410', { weight: 900, maxW: ww - 8 });
-      const spr = g.coins ? (wide ? 'i_chest_open' : 'coin') : g.tool !== undefined ? META.tools[g.tool].sprite : META.boosts[g.boost].sprite;
-      PK.spr(spr, x + 3 + ww / 2, y + 52, wide ? 56 : 44, done ? 0.45 : 1);
-      PK.text(g.coins ? '+' + g.coins : '+' + (g.n || 1), x + 3 + ww / 2, y + 88, 14, '#5a2a08', { weight: 900 });
+      // Today glows gold, claimed days are green, the big day 7 is always golden.
+      const pulse = today ? 1 + Math.sin(PK.now * 5) * 0.04 : 1;
+      PK.plate(x + 3, y, ww, ch, today || wide ? 'hi' : done ? 'ok' : '');
+      PK.text(T('dayN', { n: k + 1 }), x + 3 + ww / 2, y + 15, 12.5, '#6b3410', { weight: 900, maxW: ww - 8 });
+      const spr = g.coins ? (wide ? 'i_chest_open' : g.coins >= 150 ? 'ui_coins' : g.coins >= 100 ? 'i_coins1' : 'coin') :
+        g.tool !== undefined ? META.tools[g.tool].sprite : META.boosts[g.boost].sprite;
+      if (wide || today) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; PK.spr('fx_glow2', x + 3 + ww / 2, y + 56, wide ? 110 : 80, today ? 0.6 : 0.35); ctx.restore(); }
+      PK.spr(spr, x + 3 + ww / 2, y + 56, (wide ? 74 : 50) * pulse, done ? 0.45 : 1);
+      const val = g.coins ? '+' + g.coins : '+' + (g.n || 1);
+      if (!PK.num(val, x + 3 + ww / 2, y + 94, 22, g.coins ? 'g' : 'c'))
+        PK.text(val, x + 3 + ww / 2, y + 94, 14, '#5a2a08', { weight: 900 });
       if (done) PK.spr('check', x + ww - 10, y + 16, 26);
     });
-    if (ready) PK.button('daily-claim', T('claim'), cx - 110, c.y + c.h - 84, 220, 58, () => {
+    if (ready) PK.button('daily-claim', T('claim'), cx - 110, c.y + c.h - 76, 220, 58, () => {
       const g = L.dailyClaim();
       if (!g) return;
       PK.sound('coin'); FX.confetti(cx, c.y + 160, 30, 1.2);
       S.close(); S.open('gift', { g, title: T('daily') });
     }, 'green', { size: 26, pulse: true });
-    else PK.text(T('dailyCome'), cx, c.y + c.h - 56, 15, '#6b3410', { weight: 800, maxW: c.w - 40 });
+    else PK.text(T('dailyCome'), cx, c.y + c.h - 48, 15, '#6b3410', { weight: 800, maxW: c.w - 40 });
     c.after();
   };
 
@@ -751,7 +767,7 @@
     const c = card(380, 360, T('streakTitle'), () => S.close());
     const cx = PK.W / 2, n = P().streak;
     PK.spr('i_streak' + Math.max(1, L.streakLevel()), cx, c.y + 100, 104);
-    PK.spr('mood_cool', c.x + 68, c.y + 104, 92);
+    PK.spr('kr_cool', c.x + 66, c.y + 108, 96);
     PK.text('×' + n, cx + 62, c.y + 132, 30, '#c8323f', { weight: 900, stroke: '#fffaf0', strokeW: 4 });
     PK.para(T('streakInfo', { n: META.live.streak.superAt }), cx, c.y + 196, c.w - 60, 15, '#4a2208');
     const kinds = L.streakKinds();
@@ -971,14 +987,12 @@
     PK.spr('deco_nuts', c.x + c.w - 34, c.y + c.h - 10, 70, 1, 0.1);
     // Sun rays behind the star (drawn as light).
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    PK.spr('fx_sunburst', cx, cy, 300, 0.9, PK.now * 0.3);
-    PK.spr('fx_glow2', cx, cy, 230, 0.8);
+    PK.spr('fx_sunburst', cx, cy, 300, 0.45, PK.now * 0.3);
+    PK.spr('fx_glow2', cx, cy, 220, 0.35);
+    PK.spr('fx_sparks', cx + 6, cy - 6, 230, 0.35 + 0.25 * Math.sin(PK.now * 4));
     ctx.restore();
     const k = PK.clamp((PK.now - p.t0 - 0.2) / 0.5, 0, 1);
     PK.spr('ui_star', cx, cy, 150 * PK.ease.elastic(k));
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    PK.spr('fx_sparks', cx + 6, cy - 6, 200, 0.6 + 0.4 * Math.sin(PK.now * 4));
-    ctx.restore();
     const res = p.res || { stars: 1 };
     if (res.stars) PK.num('+' + res.stars, cx + 76, cy + 54, 40, 'c');
     ribbon(T('great'), PK.W / 2, c.y + 80, Math.min(c.w - 120, 250), 'ui_ribbon_red', true);
@@ -994,7 +1008,7 @@
       if (!PK.num(txt, x + 4, c.y + 369, 22, 'c', 'left')) PK.text(txt, x + 14, c.y + 369, 15, '#5a2a08', { weight: 900 });
     });
     const hop = Math.abs(Math.sin(PK.now * 4)) * 8;
-    PK.spr('kr_jump', c.x + 46, c.y + 252 - hop, 136, 1, Math.sin(PK.now * 4) * 0.05);
+    PK.spr('kr_jump', c.x + 62, c.y + 252 - hop, 130, 1, Math.sin(PK.now * 4) * 0.05);
     PK.button('win-next', T('next'), PK.W / 2 - 110, c.y + c.h - 92, 220, 62, () => S.goHome(true), 'green', { size: 30, pulse: true });
     c.after();
   };
@@ -1223,7 +1237,7 @@
     ctx.fillStyle = 'rgba(8,30,24,' + 0.45 * k + ')'; ctx.fillRect(0, 0, W, H);
     const s = PK.ease.back(k), cy = H * 0.42;
     ctx.save(); ctx.translate(W / 2, cy); ctx.scale(s, s);
-    PK.spr('kr_cake', 0, -104, 150);
+    PK.spr('kr_wave', 0, -104, 150);
     const bw = Math.min(W - 30, 360);
     ribbon('', 0, 14, bw);
     PK.text(S.banner.text, 0, 12, 46, '#fff5b8', { weight: 900, stroke: '#7a3d12', strokeW: 7 });

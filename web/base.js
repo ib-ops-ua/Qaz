@@ -326,7 +326,12 @@
   // Hit zones are rebuilt on every frame by whatever draws them.
   PK.zones = [];
   PK.press = null;
-  PK.zone = function (id, x, y, w, h, fn, opts) { PK.zones.push({ id, x, y, w, h, fn, opts: opts || {} }); };
+  PK.zoneXf = null;
+  PK.zone = function (id, x, y, w, h, fn, opts) {
+    const t = PK.zoneXf;
+    if (t) { x = t.cx + (x - t.cx) * t.s; y = t.cy + (y - t.cy) * t.s; w *= t.s; h *= t.s; }
+    PK.zones.push({ id, x, y, w, h, fn, opts: opts || {} });
+  };
   const TONES = {
     green: ['#9be35d', '#4dbb3f', '#23903a', '#11632a', '#fffde8'],
     teal: ['#6fd8c0', '#22a68e', '#0b7663', '#06524a', '#fffde8'],

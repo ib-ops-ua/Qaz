@@ -129,6 +129,15 @@ SLICES4 = {'ui_panel': [175, 62, 150, 148], 'ui_plate': [34, 34, 34, 34], 'ui_pl
            'ui_plate_ok': [34, 34, 34, 34], 'ui_plate_off': [34, 34, 34, 34]}
 
 
+# Single GPT pictures on white: (file, box or None for the whole picture, longest side).
+SINGLES = {
+    'kr_cool': ('gpt_kr_cool.webp', None, 260), 'kr_think': ('gpt_kr_think.webp', None, 260),
+    'kr_wave': ('gpt_kr_wave.webp', None, 260), 'kr_whisk': ('gpt_kr_poses.webp', (1590, 0, 582, 724), 260),
+    'avatar': ('gpt_icon.webp', None, 192),
+}
+CUPS = ('gpt_cups.webp', ['i_cup1', 'i_cup2', 'i_cup3'])
+
+
 def build():
     path = os.path.join(SRC, 'gpt_ui3.webp')
     if not os.path.exists(path):
@@ -169,6 +178,23 @@ def build():
     for tone, boxes in DIGIT_BOXES.items():
         for ch, b in zip(DIGITS, boxes):
             out['d%s_%d' % (tone, DIGITS.index(ch))] = tight(key(crop(b)))
+    for name, (fname, box, most) in SINGLES.items():
+        path1 = os.path.join(SRC, fname)
+        if not os.path.exists(path1):
+            continue
+        im = Image.open(path1).convert('RGB')
+        if box:
+            im = im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
+        im = tight(biggest(key(im)))
+        k = most / max(im.size)
+        out[name] = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    path1 = os.path.join(SRC, CUPS[0])
+    if os.path.exists(path1):
+        im = key(Image.open(path1).convert('RGB'))
+        for name, part in zip(CUPS[1], split(im, 1, 3)):
+            part = tight(part)
+            k = 128 / max(part.size)
+            out[name] = part.resize((round(part.width * k), round(part.height * k)), Image.LANCZOS)
     slices = dict(SLICES)
     path4 = os.path.join(SRC, 'gpt_ui4.webp')
     if os.path.exists(path4):
