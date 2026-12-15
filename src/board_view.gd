@@ -374,10 +374,10 @@ func _draw_item(p: Paint, sp: Dictionary, outside: bool) -> void:
 		p.spr("fx_glow", q.x, q.y, cs * 1.25, 0.75 * pulse * q.a, 0.0, Color(1, 0.95, 0.6))
 	var size: float = cs * (0.9 if M3.is_fruit(v) else 0.92) * q.s
 	if v == M3.LH:
-		p.spr(name, q.x, q.y, size * 0.88, q.a, PI / 2 + q.rot)
+		p.spr(name, q.x, q.y, size * 0.86, q.a, q.rot)
 		_arrows(p, q.x, q.y, cs * q.s, false, q.a)
 	elif v == M3.LV:
-		p.spr(name, q.x, q.y, size * 0.88, q.a, q.rot)
+		p.spr(name, q.x, q.y, size * 0.86, q.a, q.rot)
 		_arrows(p, q.x, q.y, cs * q.s, true, q.a)
 	elif v == M3.SAMOVAR:
 		var ci: int = int(sp.y) * st.w + int(sp.x)

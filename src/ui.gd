@@ -1031,22 +1031,49 @@ func _pop_chapter(_pp: Dictionary) -> void:
 	_card_end(c)
 
 
+## Red banner with swallow-tail ends, for the big word on the win card.
+func _banner(label: String, cx: float, y: float, w: float) -> void:
+	var h := 56.0
+	for sgn in [-1.0, 1.0]:
+		p.poly(PackedVector2Array([
+			Vector2(cx + sgn * (w / 2 - 10), y - h / 2 + 12), Vector2(cx + sgn * (w / 2 + 30), y - h / 2 + 12),
+			Vector2(cx + sgn * (w / 2 + 16), y + 12), Vector2(cx + sgn * (w / 2 + 30), y + h / 2 + 12),
+			Vector2(cx + sgn * (w / 2 - 10), y + h / 2 + 12)]), Color("#9e1e22"))
+	p.rr(cx - w / 2, y - h / 2 + 4, w, h, 14, Color("#6e1016"))
+	p.rr_shaded(cx - w / 2, y - h / 2, w, h, 14, Color("#ff6a5a"), Color("#e02f32"), Color("#b01e26"), Color("#ffd98a"), 2)
+	p.text(label, cx, y + 2, 40, Color("#ffe14a"), "center", 900, w - 20, Color("#6a2a08"), 7)
+
+
 func _pop_win(pp: Dictionary) -> void:
 	if lvl.is_empty():
 		close()
 		return
-	var c := _card(370, 430, T("level", {"n": int(lvl.id)}), false)
-	var cx: float = main.W / 2
-	var cy: float = c.y + 140
-	for k in 12:
-		var a: float = main.now * 0.4 + k * PI / 6
-		p.poly(PackedVector2Array([Vector2(cx, cy), Vector2(cx + cos(a - 0.13) * 120, cy + sin(a - 0.13) * 120), Vector2(cx + cos(a + 0.13) * 120, cy + sin(a + 0.13) * 120)]), Color(1, 0.82, 0.31, 0.22))
+	var c := _card(380, 480, T("level", {"n": int(lvl.id)}), false)
+	var cx: float = main.W / 2 + 14
+	var cy: float = c.y + 196
+	# Tablecloth hanging under the card, with flowers and nuts on the corners.
+	p.gingham(c.x + 26, c.y + c.h - 10, c.w - 52, 30, 9)
+	p.spr("deco_flower", c.x + 22, c.y + c.h - 10, 64, 1.0, -0.3)
+	p.spr("deco_nut", c.x + 58, c.y + c.h + 2, 40, 1.0, 0.2)
+	p.spr("deco_flower", c.x + c.w - 22, c.y + c.h - 10, 64, 1.0, 0.3)
+	p.spr("deco_flower", c.x + 20, c.y + 22, 54, 1.0, -0.6)
+	p.spr("deco_flower", c.x + c.w - 20, c.y + 22, 54, 1.0, 0.6)
+	for k in 14:
+		var a: float = main.now * 0.35 + k * PI / 7
+		p.poly(PackedVector2Array([Vector2(cx, cy), Vector2(cx + cos(a - 0.11) * 130, cy + sin(a - 0.11) * 130), Vector2(cx + cos(a + 0.11) * 130, cy + sin(a + 0.11) * 130)]), Color(1, 0.84, 0.35, 0.28))
+	p.spr("fx_glow", cx, cy, 240, 0.85, 0.0, Color(1, 0.97, 0.78))
 	var k2 := clampf((main.now - pp.t0 - 0.2) / 0.5, 0.0, 1.0)
-	p.spr("star_big", cx, cy, 150 * ease_elastic(k2))
-	p.text(T("great"), cx, c.y + 58, 34, Color("#ffd24a"), "center", 900, 0.0, Color("#7a3d12"), 6)
+	p.spr("star_big", cx, cy, 160 * ease_elastic(k2))
+	for j in 4:
+		var a2: float = j * 1.7 + main.now * 0.8
+		var r: float = 96 + 8 * sin(main.now * 3 + j)
+		p.spr("fx_spark", cx + cos(a2) * r, cy + sin(a2) * r * 0.8, 18 + 6 * sin(main.now * 5 + j), 0.9)
 	var res: Dictionary = pp.get("res", {"stars": 1})
 	if int(res.get("stars", 0)) > 0:
-		p.text("+%d" % int(res.stars), cx + 70, cy + 52, 30, Color("#fffdf0"), "center", 900, 0.0, Color("#7a3d12"), 5)
+		p.text("+%d" % int(res.stars), cx + 78, cy + 50, 36, Color("#fffdf0"), "center", 900, 0.0, Color("#6a2a08"), 7)
+	_banner(T("great"), main.W / 2, c.y + 78, minf(c.w - 90, 280))
+	p.spr("i_coins1", cx - 44, c.y + 320, 62)
+	p.text("+%d" % int(pp.coins), cx + 22, c.y + 322, 34, Color("#fffdf0"), "center", 900, 0.0, Color("#6a2a08"), 7)
 	var extra: Array = []
 	if int(res.get("piggy", 0)) > 0:
 		extra.append(["i_piggy", "+%d" % int(res.piggy)])
@@ -1055,12 +1082,13 @@ func _pop_win(pp: Dictionary) -> void:
 	if int(P().streak) > 0 and unlocked("streak"):
 		extra.append(["i_streak%d" % L().streak_level(), "×%d" % int(P().streak)])
 	for k in extra.size():
-		var ex := cx + (k - (extra.size() - 1) / 2.0) * 96
-		p.spr(extra[k][0], ex - 18, c.y + 306, 32)
-		p.text(extra[k][1], ex + 16, c.y + 307, 15, Color("#5a2a08"), "center", 900)
-	p.spr("coin", cx - 40, c.y + 262, 38)
-	p.text("+%d" % int(pp.coins), cx + 12, c.y + 263, 26, Color("#5a2a08"), "center", 900)
-	p.button("win-next", T("next"), cx - 100, c.y + c.h - 82, 200, 58, func(): go_home(true), "green", {"size": 28, "pulse": true})
+		var ex := cx + (k - (extra.size() - 1) / 2.0) * 92
+		p.spr(extra[k][0], ex - 18, c.y + 366, 30)
+		p.text(extra[k][1], ex + 14, c.y + 367, 15, Color("#5a2a08"), "center", 900)
+	# Krykhta dances on the left edge of the card.
+	var hop := absf(sin(main.now * 4.0)) * 8.0
+	p.spr("kr_wave", c.x + 34, c.y + 250 - hop, 150, 1.0, sin(main.now * 4.0) * 0.05)
+	p.button("win-next", T("next"), main.W / 2 - 110, c.y + c.h - 86, 220, 62, func(): go_home(true), "green", {"size": 30, "pulse": true})
 	_card_end(c)
 
 

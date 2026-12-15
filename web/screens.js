@@ -946,33 +946,70 @@
     c.after();
   };
 
+  // Red banner with swallow-tail ends, for the big word on the win card.
+  function banner(text, cx, y, w) {
+    const h = 56;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sgn * (w / 2 - 10), y - h / 2 + 12);
+      ctx.lineTo(cx + sgn * (w / 2 + 30), y - h / 2 + 12);
+      ctx.lineTo(cx + sgn * (w / 2 + 16), y + 12);
+      ctx.lineTo(cx + sgn * (w / 2 + 30), y + h / 2 + 12);
+      ctx.lineTo(cx + sgn * (w / 2 - 10), y + h / 2 + 12);
+      ctx.fillStyle = '#9e1e22'; ctx.fill();
+    }
+    PK.fillRR(cx - w / 2, y - h / 2 + 4, w, h, 14, '#6e1016');
+    PK.fillRR(cx - w / 2, y - h / 2, w, h, 14, PK.grad(0, y - h / 2, 0, y + h / 2, ['#ff6a5a', '#e02f32', '#b01e26']), '#ffd98a', 2);
+    PK.text(text, cx, y + 2, 40, '#ffe14a', { weight: 900, maxW: w - 20, stroke: '#6a2a08', strokeW: 7 });
+  }
+
   POP.win = function (p) {
     if (!S.lvl) { S.close(); return; }
-    const c = card(370, 430, T('level', { n: S.lvl.id }), null);
-    const cx = PK.W / 2, cy = c.y + 140;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(PK.now * 0.4);
-    for (let k = 0; k < 12; k++) {
-      ctx.rotate(Math.PI / 6);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -120); ctx.lineTo(16, -120); ctx.closePath();
-      ctx.fillStyle = 'rgba(255,210,80,0.22)'; ctx.fill();
+    const c = card(380, 480, T('level', { n: S.lvl.id }), null);
+    const cx = PK.W / 2 + 14, cy = c.y + 196;
+    // Tablecloth hanging under the card, with flowers and nuts on the corners.
+    PK.gingham(c.x + 26, c.y + c.h - 10, c.w - 52, 30, 9);
+    ctx.save(); ctx.translate(PK.W / 2, c.y + c.h + 20);
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#7a1a10'; ctx.fillRect(-(c.w - 52) / 2, -2, c.w - 52, 3); ctx.restore(); ctx.globalAlpha = 1;
+    PK.spr('deco_flower', c.x + 22, c.y + c.h - 10, 64, 1, -0.3);
+    PK.spr('deco_nut', c.x + 58, c.y + c.h + 2, 40, 1, 0.2);
+    PK.spr('deco_flower', c.x + c.w - 22, c.y + c.h - 10, 64, 1, 0.3);
+    PK.spr('deco_flower', c.x + 20, c.y + 22, 54, 1, -0.6);
+    PK.spr('deco_flower', c.x + c.w - 20, c.y + 22, 54, 1, 0.6);
+    // Sun rays and the star.
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(PK.now * 0.35);
+    for (let k = 0; k < 14; k++) {
+      ctx.rotate(Math.PI / 7);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-14, -130); ctx.lineTo(14, -130); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,214,90,0.28)'; ctx.fill();
     }
     ctx.restore();
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 110);
+    g.addColorStop(0, 'rgba(255,248,200,0.9)'); g.addColorStop(1, 'rgba(255,230,140,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 110, 0, Math.PI * 2); ctx.fill();
     const k = PK.clamp((PK.now - p.t0 - 0.2) / 0.5, 0, 1);
-    PK.spr('star_big', cx, cy, 150 * PK.ease.elastic(k));
-    PK.text(T('great'), cx, c.y + 58, 34, '#ffd24a', { weight: 900, stroke: '#7a3d12', strokeW: 6 });
+    PK.spr('star_big', cx, cy, 160 * PK.ease.elastic(k));
+    for (let j = 0; j < 4; j++) {
+      const a = j * 1.7 + PK.now * 0.8, r = 96 + 8 * Math.sin(PK.now * 3 + j);
+      PK.spr('fx_spark', cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 18 + 6 * Math.sin(PK.now * 5 + j), 0.9);
+    }
     const res = p.res || { stars: 1 };
-    if (res.stars) PK.text('+' + res.stars, cx + 70, cy + 52, 30, '#fffdf0', { weight: 900, stroke: '#7a3d12', strokeW: 5 });
+    if (res.stars) PK.text('+' + res.stars, cx + 78, cy + 50, 36, '#fffdf0', { weight: 900, stroke: '#6a2a08', strokeW: 7 });
+    banner(T('great'), PK.W / 2, c.y + 78, Math.min(c.w - 90, 280));
+    PK.spr('i_coins1', cx - 44, c.y + 320, 62);
+    PK.text('+' + p.coins, cx + 22, c.y + 322, 34, '#fffdf0', { weight: 900, stroke: '#6a2a08', strokeW: 7 });
     const extra = [];
     if (res.piggy) extra.push(['i_piggy', '+' + res.piggy]);
     if (res.race) extra.push(['i_flag', res.race + '/' + META.live.race.target]);
     if (P().streak > 0 && PK.unlocked('streak')) extra.push(['i_streak' + L.streakLevel(), '×' + P().streak]);
-    extra.forEach(([spr, txt], k) => {
-      const x = cx + (k - (extra.length - 1) / 2) * 96;
-      PK.spr(spr, x - 18, c.y + 306, 32); PK.text(txt, x + 16, c.y + 307, 15, '#5a2a08', { weight: 900 });
+    extra.forEach(([spr, txt], j) => {
+      const x = cx + (j - (extra.length - 1) / 2) * 92;
+      PK.spr(spr, x - 18, c.y + 366, 30); PK.text(txt, x + 14, c.y + 367, 15, '#5a2a08', { weight: 900 });
     });
-    PK.spr('coin', cx - 40, c.y + 262, 38);
-    PK.text('+' + p.coins, cx + 12, c.y + 263, 26, '#5a2a08', { weight: 900 });
-    PK.button('win-next', T('next'), cx - 100, c.y + c.h - 82, 200, 58, () => S.goHome(true), 'green', { size: 28, pulse: true });
+    // Krykhta dances on the left edge of the card.
+    const hop = Math.abs(Math.sin(PK.now * 4)) * 8;
+    PK.spr('kr_wave', c.x + 34, c.y + 250 - hop, 150, 1, Math.sin(PK.now * 4) * 0.05);
+    PK.button('win-next', T('next'), PK.W / 2 - 110, c.y + c.h - 86, 220, 62, () => S.goHome(true), 'green', { size: 30, pulse: true });
     c.after();
   };
 

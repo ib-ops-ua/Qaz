@@ -43,13 +43,22 @@ MOODS = {'mood_yum': (622, 426, 140, 112), 'mood_love': (345, 424, 132, 114), 'm
          'mood_cool': (1003, 428, 113, 111), 'mood_sleep': (1117, 421, 126, 117), 'mood_whisk': (467, 425, 147, 114)}
 
 
+# Full-height Krykhta and small decor from the owner's UI sheets: (sheet, box, longest side).
+EXTRAS = {'kr_wave': ('gpt_ui2.webp', (2, 404, 222, 281), 220), 'deco_flower': ('gpt_ui1.webp', (244, 1084, 71, 52), 72),
+          'deco_nut': ('gpt_ui1.webp', (436, 1086, 45, 46), 48)}
+
+
 def moods():
     path = os.path.join(SRC, 'gpt_ui2.webp')
     if not os.path.exists(path):
         return {}
-    im = Image.open(path).convert('RGBA')
+    sheets = {}
+    jobs = [(n, 'gpt_ui2.webp', b, 128) for n, b in MOODS.items()] + [(n, f, b, m) for n, (f, b, m) in EXTRAS.items()]
     out = {}
-    for name, (x, y, w, h) in MOODS.items():
+    for name, fname, (x, y, w, h), most in jobs:
+        if fname not in sheets:
+            sheets[fname] = Image.open(os.path.join(SRC, fname)).convert('RGBA')
+        im = sheets[fname]
         sub = im.crop((x, y, x + w, y + h))
         # Drop bits of neighbouring stickers that poke in at the crop edges.
         a = np.array(sub)
@@ -60,7 +69,7 @@ def moods():
             if i != big and (bx == 0 or bx + bw >= w):
                 a[lab == i, 3] = 0
         sub = Image.fromarray(a, 'RGBA')
-        k = 128 / max(w, h)
+        k = most / max(w, h)
         out[name] = sub.resize((round(w * k), round(h * k)), Image.LANCZOS)
     return out
 
@@ -269,6 +278,13 @@ def main():
     sprites['avatar'] = avatar()
     sprites.update(moods())
     sprites.update(power_parts())
+    if 'p_lem_jug' in sprites:
+        jug, size = sprites['p_lem_jug'], sprites['t_lemonade'].size
+        k = size[1] * 0.92 / jug.height
+        sm = jug.resize((round(jug.width * k), round(jug.height * k)), Image.LANCZOS)
+        tile = Image.new('RGBA', size, (0, 0, 0, 0))
+        tile.alpha_composite(sm, ((size[0] - sm.width) // 2, (size[1] - sm.height) // 2))
+        sprites['t_lemonade'] = tile
     if 'p_mix_on' in sprites:
         # One blender everywhere: the board tile matches the whirl animation.
         on, size = sprites['p_mix_on'], sprites['t_mixer'].size

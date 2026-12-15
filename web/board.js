@@ -264,10 +264,10 @@
     }
     const size = cs * (E.isFruit(v) ? 0.9 : 0.92) * p.s;
     if (v === E.LH) {
-      PK.spr(name, p.x, p.y, size * 0.88, p.a, Math.PI / 2 + p.rot);
+      PK.spr(name, p.x, p.y, size * 0.86, p.a, p.rot);
       arrows(p.x, p.y, cs * p.s, false, p.a);
     } else if (v === E.LV) {
-      PK.spr(name, p.x, p.y, size * 0.88, p.a, p.rot);
+      PK.spr(name, p.x, p.y, size * 0.86, p.a, p.rot);
       arrows(p.x, p.y, cs * p.s, true, p.a);
     } else if (v === E.SAMOVAR) {
       const i = sp.y * B.st.w + sp.x, q = B.vq[i] || 0;
