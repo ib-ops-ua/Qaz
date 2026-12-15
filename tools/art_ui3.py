@@ -114,6 +114,21 @@ def split(im, axis, n):
     return out
 
 
+# The owner's later, sharper sheet of window parts (art/source/gpt_ui4.webp); it wins where both have a part.
+BOXES4 = {
+    'ui_panel': (687, 7, 458, 483),
+    'ui_ribbon_green': (1163, 16, 355, 84), 'ui_ribbon_red': (1163, 101, 355, 84), 'ui_ribbon_gold': (1163, 186, 355, 85),
+    'ui_ribbon_gray': (1163, 272, 355, 83), 'ui_ribbon_purple': (1163, 357, 355, 82), 'ui_ribbon_blue': (1163, 441, 355, 81),
+    'ui_btn_green': (1134, 547, 195, 73), 'ui_btn_purple': (1339, 547, 193, 73), 'ui_btn_yellow': (1134, 632, 195, 73),
+    'ui_btn_blue': (1339, 632, 193, 73), 'ui_btn_red': (1134, 717, 195, 73), 'ui_btn_gray': (1339, 717, 193, 73),
+    'ui_plate': (18, 858, 148, 143), 'ui_plate_hi': (177, 851, 160, 155), 'ui_plate_ok': (346, 858, 149, 143),
+    'ui_plate_off': (511, 858, 148, 143), 'ui_bar': (691, 894, 278, 61), 'ui_bar_green': (985, 894, 270, 61),
+    'ui_bar_gold': (1270, 894, 261, 61), 'deco_nuts': (704, 688, 178, 128), 'deco_flower2': (900, 715, 196, 103),
+}
+SLICES4 = {'ui_panel': [175, 62, 150, 148], 'ui_plate': [34, 34, 34, 34], 'ui_plate_hi': [40, 40, 40, 40],
+           'ui_plate_ok': [34, 34, 34, 34], 'ui_plate_off': [34, 34, 34, 34]}
+
+
 def build():
     path = os.path.join(SRC, 'gpt_ui3.webp')
     if not os.path.exists(path):
@@ -154,4 +169,12 @@ def build():
     for tone, boxes in DIGIT_BOXES.items():
         for ch, b in zip(DIGITS, boxes):
             out['d%s_%d' % (tone, DIGITS.index(ch))] = tight(key(crop(b)))
-    return out, dict(SLICES)
+    slices = dict(SLICES)
+    path4 = os.path.join(SRC, 'gpt_ui4.webp')
+    if os.path.exists(path4):
+        sheet4 = Image.open(path4).convert('RGB')
+        for name, b in BOXES4.items():
+            im = tight(key(sheet4.crop((b[0] - 2, b[1] - 2, b[0] + b[2] + 2, b[1] + b[3] + 2))))
+            out[name] = tight(biggest(im)) if name.startswith('ui_ribbon') else im
+        slices.update(SLICES4)
+    return out, slices

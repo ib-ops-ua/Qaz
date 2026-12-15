@@ -222,6 +222,35 @@ func three(name: String, x: float, y: float, w: float, h: float, cap_k := 0.5) -
 	ci.draw_texture_rect_region(atlas, Rect2(x + w - dc, y, dc, h), Rect2(r[0] + r[2] - cap, r[1], cap, r[3]))
 
 
+## Plates inside windows and progress bars, from the owner's kit.
+func plate(x: float, y: float, w: float, h: float, st := "") -> void:
+	var names := {"hi": "ui_plate_hi", "ok": "ui_plate_ok", "off": "ui_plate_off"}
+	nine(names.get(st, "ui_plate"), x, y, w, h, 0.36)
+
+
+func bar(x: float, y: float, w: float, h: float, frac: float, tone := "green") -> void:
+	three("ui_bar", x, y, w, h)
+	frac = clampf(frac, 0.0, 1.0)
+	if frac <= 0.0 or not rects.has("ui_bar_green"):
+		return
+	# Draw the fill three-slice with its right end cut at the filled width.
+	var name := "ui_bar_gold" if tone == "gold" else "ui_bar_green"
+	var r: Array = rects[name]
+	var k := h / float(r[3])
+	var cap := minf(r[3] * 0.5, r[2] / 2.0 - 1.0)
+	var dc := minf(cap * k, w / 2.0)
+	var fw := maxf(h, w * frac)
+	var segs := [[x, dc, r[0], cap], [x + dc, w - 2 * dc, r[0] + cap, r[2] - 2 * cap], [x + w - dc, dc, r[0] + r[2] - cap, cap]]
+	for sg in segs:
+		var sx: float = sg[0]
+		var sw: float = sg[1]
+		var vis := clampf(x + fw - sx, 0.0, sw)
+		if vis <= 0.0:
+			continue
+		var srcw: float = sg[3] * vis / sw
+		ci.draw_texture_rect_region(atlas, Rect2(sx, y, vis, h), Rect2(sg[2], r[1], srcw, r[3]))
+
+
 const DIGITS := "0123456789+-x/:%"
 
 
@@ -317,7 +346,7 @@ func button(id: String, label: String, x: float, y: float, w: float, h: float, f
 	var art: String = BTN_ART.get(tone, "")
 	if art != "" and rects.has(art):
 		if tone == "light":
-			nine(art, x, y + dy, w, h + 4, 0.8)
+			nine(art, x, y + dy, w, h + 4, 0.4)
 		else:
 			three(art, x - 3, y + dy - 2, w + 6, h + 9)
 	else:

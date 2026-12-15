@@ -49,7 +49,7 @@
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.translate(W / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-W / 2, -y - h / 2);
-    PK.nine('ui_panel', x - 10, y - 8, w + 20, h + 20, 0.72);
+    PK.nine('ui_panel', x - 10, y - 8, w + 20, h + 20, 0.42);
     if (title) ribbon(title, W / 2, y + 4, Math.min(w * 0.86, 330));
     return { x, y, w, h, s, after: () => {
       if (onClose) {
@@ -198,7 +198,7 @@
     else { px = 8; py = L.sh - 26; pw = W - 16; ph = H - py - 8; }
     ctx.fillStyle = 'rgba(0,0,0,0)';
     if (!L.wide) PK.gingham(0, L.sh - 8, W, H - L.sh + 8, 16);
-    PK.nine('ui_panel', px - 8, py - 8, pw + 16, ph + 16, 0.72);
+    PK.nine('ui_panel', px - 8, py - 8, pw + 16, ph + 16, 0.42);
     const cx = px + pw / 2, inner = pw - 40;
     const u = Math.min(ph / 290, 1.25);
     let y = py + 30 * u;
@@ -210,9 +210,8 @@
     y += (24 + sl * 19) * u;
     // Progress bar of the chapter.
     const bw = inner * 0.82, bx = cx - bw / 2 + 14, bh = 20 * u;
-    PK.fillRR(bx, y - bh / 2, bw, bh, bh / 2, '#e2c99a', '#a2601f', 1.5);
-    if (done) PK.fillRR(bx + 2, y - bh / 2 + 2, Math.max(bh - 4, (bw - 4) * done / total), bh - 4, (bh - 4) / 2, PK.grad(0, y - bh / 2, 0, y + bh / 2, ['#9be35d', '#3fae3a']));
-    PK.text(done + ' / ' + total, bx + bw / 2, y + 1, 13 * u, '#4a2208', { weight: 900 });
+    PK.bar(bx, y - bh / 2 - 2, bw, bh + 4, done / total, 'green');
+    PK.text(done + ' / ' + total, bx + bw / 2, y + 1, 13 * u, '#fffdf0', { weight: 900, stroke: '#3a1d06', strokeW: 3 });
     PK.spr('t_basket', bx - 18, y, 36 * u);
     y += 34 * u;
     const bH = Math.min(64, 58 * u), gap = 10;
@@ -679,7 +678,7 @@
       const x = c.x + 25 + (row ? (col * cw) + (wide ? 0 : 0) : col * cw), y = c.y + 78 + row * (ch + 10);
       const ww = wide ? cw * 2 - 6 : cw - 6;
       const done = k < next || (!ready && k === next), today = ready && k === next;
-      PK.fillRR(x + 3, y, ww, ch, 14, today ? 'rgba(255,210,80,0.55)' : done ? 'rgba(120,200,120,0.25)' : 'rgba(160,100,40,0.12)', today ? '#e0a030' : null, 2.5);
+      PK.plate(x + 3, y, ww, ch, today ? 'hi' : done ? 'ok' : '');
       PK.text(T('dayN', { n: k + 1 }), x + 3 + ww / 2, y + 14, 12.5, '#6b3410', { weight: 900, maxW: ww - 8 });
       const spr = g.coins ? (wide ? 'i_chest_open' : 'coin') : g.tool !== undefined ? META.tools[g.tool].sprite : META.boosts[g.boost].sprite;
       PK.spr(spr, x + 3 + ww / 2, y + 52, wide ? 56 : 44, done ? 0.45 : 1);
@@ -716,10 +715,9 @@
     PK.spr(ready ? 'i_chest_open' : 'i_chest', cx, c.y + 110, 110 + (ready ? Math.sin(PK.now * 5) * 6 : 0));
     PK.text(T('chestInfo', { n: C.every }), cx, c.y + 186, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
     const bw = c.w - 90, bx = cx - bw / 2, by = c.y + 220;
-    PK.fillRR(bx, by, bw, 22, 11, '#e2c99a', '#a2601f', 1.5);
-    PK.fillRR(bx + 2, by + 2, Math.max(18, (bw - 4) * Math.min(1, have / C.every)), 18, 9, PK.grad(0, by, 0, by + 22, ['#ffe36a', '#f0a810']));
+    PK.bar(bx, by - 2, bw, 26, have / C.every, 'gold');
     PK.spr('star', bx - 4, by + 11, 34);
-    PK.text(Math.min(have, C.every) + ' / ' + C.every, cx, by + 12, 14, '#4a2208', { weight: 900 });
+    PK.text(Math.min(have, C.every) + ' / ' + C.every, cx, by + 12, 14, '#fffdf0', { weight: 900, stroke: '#3a1d06', strokeW: 3 });
     if (ready) PK.button('chest-open', T('open'), cx - 100, c.y + c.h - 80, 200, 58, () => {
       const g = L.chestOpen();
       if (!g) return;
@@ -736,12 +734,11 @@
     PK.spr(ready ? 'i_piggy_full' : 'i_piggy', cx, c.y + 108, 120);
     PK.text(T('piggyInfo', { n: G.perWin }), cx, c.y + 186, 14, '#6b3410', { weight: 800, maxW: c.w - 50 });
     const bw = c.w - 90, bx = cx - bw / 2, by = c.y + 218;
-    PK.fillRR(bx, by, bw, 24, 12, '#e2c99a', '#a2601f', 1.5);
-    PK.fillRR(bx + 2, by + 2, Math.max(20, (bw - 4) * have / G.max), 20, 10, PK.grad(0, by, 0, by + 24, ['#ffe36a', '#f0a810']));
+    PK.bar(bx, by - 2, bw, 28, have / G.max, 'gold');
     const mk = bx + 2 + (bw - 4) * G.min / G.max;
     ctx.fillStyle = '#7a3d12'; ctx.fillRect(mk - 1, by - 4, 2, 32);
     PK.spr('coin', bx - 4, by + 12, 34);
-    PK.text(have + ' / ' + G.max, cx, by + 13, 14, '#4a2208', { weight: 900 });
+    PK.text(have + ' / ' + G.max, cx, by + 13, 14, '#fffdf0', { weight: 900, stroke: '#3a1d06', strokeW: 3 });
     if (full) PK.text(T('piggyFull'), cx, by + 44, 14, '#b0402a', { weight: 900, maxW: c.w - 40 });
     if (ready) PK.button('piggy-break', T('piggyBreak', { p: ST.price('piggy') }), cx - 130, c.y + c.h - 86, 260, 60, () => {
       ST.buy('piggy', (ok, got) => { if (!ok) return; PK.sound('coin'); S.closeAll(); S.open('gift', { g: { coins: got }, title: T('piggy') }); });
@@ -773,15 +770,14 @@
     const rh = 58, top = c.y + 80;
     rows.forEach((row, k) => {
       const y = top + k * rh;
-      PK.fillRR(c.x + 24, y, c.w - 48, rh - 8, 14, row.me ? 'rgba(255,210,80,0.5)' : 'rgba(160,100,40,0.12)', row.me ? '#e0a030' : null, 2);
+      PK.plate(c.x + 24, y, c.w - 48, rh - 8, row.me ? 'hi' : '');
       if (k < 3) PK.spr('i_cup' + (k + 1), c.x + 50, y + rh / 2 - 4, 38); else PK.text(k + 1, c.x + 50, y + rh / 2 - 4, 18, '#6b3410', { weight: 900 });
       if (row.me) { ctx.save(); ctx.beginPath(); ctx.arc(c.x + 96, y + rh / 2 - 4, 20, 0, Math.PI * 2); ctx.clip(); PK.spr('avatar', c.x + 96, y + rh / 2 - 4, 42); ctx.restore(); }
       else PK.spr(row.face, c.x + 96, y + rh / 2 - 4, 42);
       PK.text(row.me ? T('you') : T(row.face), c.x + 124, y + rh / 2 - 4, 15, '#4a2208', { weight: 900, align: 'left', maxW: 110 });
       const bw = c.w - 300, bx = c.x + c.w - 40 - bw;
-      PK.fillRR(bx, y + rh / 2 - 13, bw, 18, 9, '#e2c99a', '#a2601f', 1);
-      PK.fillRR(bx + 2, y + rh / 2 - 11, Math.max(14, (bw - 4) * row.score / R.target), 14, 7, PK.grad(0, y, 0, y + 20, ['#9be35d', '#3fae3a']));
-      PK.text(row.score + '/' + R.target, bx + bw / 2, y + rh / 2 - 3, 11, '#11402a', { weight: 900 });
+      PK.bar(bx, y + rh / 2 - 15, bw, 22, row.score / R.target, 'green');
+      PK.text(row.score + '/' + R.target, bx + bw / 2, y + rh / 2 - 3, 11, '#fffdf0', { weight: 900, stroke: '#11402a', strokeW: 3 });
     });
     const py = top + rows.length * rh + 8;
     R.prizes.forEach((pz, k) => {
@@ -809,7 +805,7 @@
     PK.text(P().coins, cx + 2, c.y + 53, 20, '#5a2a08', { weight: 900, align: 'left' });
     list.forEach((p, k) => {
       const y = c.y + 78 + k * rh;
-      PK.fillRR(c.x + 22, y, c.w - 44, rh - 10, 14, p.kind === 'bundle' ? 'rgba(255,210,80,0.4)' : 'rgba(160,100,40,0.12)', p.kind === 'bundle' ? '#e0a030' : null, 2);
+      PK.plate(c.x + 22, y, c.w - 44, rh - 10, p.kind === 'bundle' ? 'hi' : '');
       PK.spr(p.icon, c.x + 58, y + (rh - 10) / 2, 54);
       PK.text(p.kind === 'bundle' ? T('starter') : p.coins + '', c.x + 94, y + (p.kind === 'bundle' ? 18 : 22), 17, '#4a2208', { weight: 900, align: 'left', maxW: c.w - 260 });
       if (p.kind === 'bundle') {
@@ -853,7 +849,7 @@
       y += 34;
     }
     y += 4;
-    PK.fillRR(c.x + 28, y, c.w - 56, 104, 16, 'rgba(160,100,40,0.12)', 'rgba(160,100,40,0.35)', 1.5);
+    PK.plate(c.x + 28, y, c.w - 56, 104);
     PK.text(T('goal'), cx, y + 18, 17, '#0b5a4c', { weight: 900 });
     const pre = E.create(lv, 1);
     goalRow(pre.goals, cx, y + 64, 46);
@@ -881,7 +877,7 @@
     y += open ? 60 : 64;
     if (streakOn) {
       const kinds = L.streakKinds();
-      PK.fillRR(c.x + 28, y - 6, c.w - 56, 54, 14, 'rgba(255,120,60,0.14)', 'rgba(200,80,40,0.4)', 1.5);
+      PK.plate(c.x + 28, y - 6, c.w - 56, 54, 'hi');
       PK.spr('i_streak' + Math.max(1, L.streakLevel()), c.x + 56, y + 21, 42, P().streak ? 1 : 0.5);
       if (kinds.length) {
         PK.text(T('streakN', { n: P().streak }), c.x + 84, y + 21, 14, '#a83a10', { weight: 900, align: 'left', maxW: 120 });
@@ -907,7 +903,7 @@
     if (!list.length) PK.para(PK.chText('done'), cx, y + 40, c.w - 60, 17, '#0b5a4c');
     list.forEach((o, k) => {
       const ry = y + k * rh;
-      PK.fillRR(c.x + 22, ry, c.w - 44, rh - 8, 14, k % 2 ? 'rgba(160,100,40,0.10)' : 'rgba(160,100,40,0.16)');
+      PK.plate(c.x + 22, ry, c.w - 44, rh - 8);
       PK.spr(o.t.props ? o.t.props[0][0] : o.t.icon, c.x + 50, ry + (rh - 8) / 2, 42);
       const tw = c.w - 78 - 112, lines = PK.wrap(PK.taskName(o.k), tw, 15, 800);
       lines.slice(0, 2).forEach((l, j) => PK.text(l, c.x + 78, ry + (rh - 8) / 2 + (j - (Math.min(2, lines.length) - 1) / 2) * 17, 15, '#4a2208', { align: 'left', weight: 800, maxW: tw }));
@@ -1078,7 +1074,7 @@
       const col = n % cols, row = Math.floor(n / cols);
       const x = c.x + 25 + col * cw, y = c.y + 84 + row * rh;
       const focus = (p.focus === it.k && it.kind === 'tool') || (p.boost === it.k && it.kind === 'boost');
-      PK.fillRR(x + 4, y, cw - 8, rh - 10, 14, focus ? 'rgba(255,210,80,0.35)' : 'rgba(160,100,40,0.12)', focus ? '#e0a030' : null, 2);
+      PK.plate(x + 4, y, cw - 8, rh - 10, focus ? 'hi' : '');
       PK.spr(it.t.sprite, x + 34, y + 34, 50, it.open ? 1 : 0.4);
       PK.text(it.kind === 'tool' ? T('tool.' + it.t.id) : T('p.' + it.t.id), x + 64, y + 22, 14, '#4a2208', { align: 'left', weight: 800, maxW: cw - 76 });
       PK.text(T('have', { n: it.have }), x + 64, y + 44, 13, '#8a5a2a', { align: 'left', weight: 700, maxW: cw - 76 });
@@ -1168,7 +1164,7 @@
     PK.para(T('helpIntro'), cx, c.y + 70, c.w - 50, 15, '#4a2208');
     META.powers.forEach((pw, k) => {
       const y = c.y + 120 + k * 82;
-      PK.fillRR(c.x + 20, y, c.w - 40, 72, 14, 'rgba(160,100,40,0.12)');
+      PK.plate(c.x + 20, y, c.w - 40, 72);
       PK.spr(pw.sprite, c.x + 54, y + 36, 54);
       PK.text(T(pw.key) + ' — ' + T(pw.key + '.how'), c.x + 92, y + 20, 16, '#0b5a4c', { align: 'left', weight: 900, maxW: c.w - 120 });
       const lines = PK.wrap(T(pw.key + '.does'), c.w - 124, 13, 700);

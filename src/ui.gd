@@ -177,7 +177,7 @@ func _card(w: float, h: float, title: String, closable: bool) -> Dictionary:
 	p.ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.12, 0.09, 0.62 * minf(1.0, k * 2.0)))
 	var c := Vector2(W / 2, y + h / 2)
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, c * (1.0 - s)))
-	p.nine("ui_panel", x - 10, y - 8, w + 20, h + 20, 0.72)
+	p.nine("ui_panel", x - 10, y - 8, w + 20, h + 20, 0.42)
 	if title != "":
 		_ribbon(title, W / 2, y + 4, minf(w * 0.86, 330))
 	return {"x": x, "y": y, "w": w, "h": h, "closable": closable}
@@ -356,7 +356,7 @@ func _home_draw() -> void:
 		pw = W - 16
 		ph = H - py - 8
 		p.gingham(0, L.sh - 8, W, H - L.sh + 8, 16)
-	p.nine("ui_panel", px - 8, py - 8, pw + 16, ph + 16, 0.72)
+	p.nine("ui_panel", px - 8, py - 8, pw + 16, ph + 16, 0.42)
 	var cx := px + pw / 2
 	var inner := pw - 40
 	var u := minf(ph / 290.0, 1.25)
@@ -370,10 +370,8 @@ func _home_draw() -> void:
 	var bw := inner * 0.82
 	var bx := cx - bw / 2 + 14
 	var bh := 20 * u
-	p.rr(bx, y - bh / 2, bw, bh, bh / 2, Color("#e2c99a"), Color("#a2601f"), 1.5)
-	if done > 0:
-		p.rr(bx + 2, y - bh / 2 + 2, maxf(bh - 4, (bw - 4) * done / total), bh - 4, (bh - 4) / 2, Color("#6cc84a"))
-	p.text("%d / %d" % [done, total], bx + bw / 2, y + 1, 13 * u, Color("#4a2208"), "center", 900)
+	p.bar(bx, y - bh / 2 - 2, bw, bh + 4, float(done) / float(total), "green")
+	p.text("%d / %d" % [done, total], bx + bw / 2, y + 1, 13 * u, Color("#fffdf0"), "center", 900, 0.0, Color("#3a1d06"), 3)
 	p.spr("t_basket", bx - 18, y, 36 * u)
 	y += 34 * u
 	var b_h := minf(64.0, 58 * u)
@@ -917,7 +915,7 @@ func _pop_start(pp: Dictionary) -> void:
 		p.text(T("tierHard" if tier == "hard" else "tierSuper") + " · +%d★" % L().stars_for(lv), cx + 8, y + 10, 15, Color("#fffdf0"), "center", 900, c.w - 140)
 		y += 34
 	y += 4
-	p.rr(c.x + 28, y, c.w - 56, 104, 16, Color(0.63, 0.39, 0.16, 0.12), Color(0.63, 0.39, 0.16, 0.35), 1.5)
+	p.plate(c.x + 28, y, c.w - 56, 104)
 	p.text(T("goal"), cx, y + 18, 17, Color("#0b5a4c"), "center", 900)
 	var pre := M3.create(lv, 1)
 	_goal_row(pre.goals, cx, y + 64, 46)
@@ -951,7 +949,7 @@ func _pop_start(pp: Dictionary) -> void:
 	y += 60 if is_open else 64
 	if streak_on:
 		var kinds := L().streak_kinds()
-		p.rr(c.x + 28, y - 6, c.w - 56, 54, 14, Color(1, 0.47, 0.24, 0.14), Color(0.78, 0.31, 0.16, 0.4), 1.5)
+		p.plate(c.x + 28, y - 6, c.w - 56, 54, "hi")
 		p.spr("i_streak%d" % maxi(1, L().streak_level()), c.x + 56, y + 21, 42, 1.0 if int(P().streak) > 0 else 0.5)
 		if not kinds.is_empty():
 			p.text(T("streakN", {"n": int(P().streak)}), c.x + 84, y + 21, 14, Color("#a83a10"), "left", 900, 120)
@@ -989,7 +987,7 @@ func _pop_tasks(_pp: Dictionary) -> void:
 		var k: int = list[n]
 		var t: Dictionary = ch.tasks[k]
 		var ry := y + n * rh
-		p.rr(c.x + 22, ry, c.w - 44, rh - 8, 14, Color(0.63, 0.39, 0.16, 0.10 if n % 2 else 0.16))
+		p.plate(c.x + 22, ry, c.w - 44, rh - 8)
 		p.spr(t.props[0][0] if t.has("props") else String(t.icon), c.x + 50, ry + (rh - 8) / 2, 42)
 		var tw: float = c.w - 78 - 112
 		var lines := p.wrap_lines(main.task_name(k), tw, 15, 800)
@@ -1194,7 +1192,7 @@ func _pop_shop(pp: Dictionary) -> void:
 		var x: float = c.x + 25 + (n % 2) * cw
 		var y: float = c.y + 84 + (n / 2) * rh
 		var focus: bool = (it.kind == "tool" and pp.get("focus", -1) == it.k) or (it.kind == "boost" and pp.get("boost", -1) == it.k)
-		p.rr(x + 4, y, cw - 8, rh - 10, 14, Color(1, 0.82, 0.31, 0.35) if focus else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if focus else Color(0, 0, 0, 0), 2)
+		p.plate(x + 4, y, cw - 8, rh - 10, "hi" if focus else "")
 		p.spr(it.t.sprite, x + 34, y + 34, 50, 1.0 if it.open else 0.4)
 		p.text(T("tool." + String(it.t.id)) if it.kind == "tool" else T("p." + String(it.t.id)), x + 64, y + 22, 14, Color("#4a2208"), "left", 800, cw - 76)
 		p.text(T("have", {"n": it.have}), x + 64, y + 44, 13, Color("#8a5a2a"), "left", 700, cw - 76)
@@ -1317,7 +1315,7 @@ func _pop_help(_pp: Dictionary) -> void:
 	var k := 0
 	for pw in meta().powers:
 		var y: float = c.y + 120 + k * 82
-		p.rr(c.x + 20, y, c.w - 40, 72, 14, Color(0.63, 0.39, 0.16, 0.12))
+		p.plate(c.x + 20, y, c.w - 40, 72)
 		p.spr(pw.sprite, c.x + 54, y + 36, 54)
 		p.text("%s — %s" % [T(String(pw.key)), T(String(pw.key) + ".how")], c.x + 92, y + 20, 16, Color("#0b5a4c"), "left", 900, c.w - 120)
 		var lines := p.wrap_lines(T(String(pw.key) + ".does"), c.w - 124, 13, 700)
@@ -1483,8 +1481,7 @@ func _reward_row(g: Dictionary, cx: float, y: float, size: float) -> void:
 
 
 func _bar(x: float, y: float, w: float, h: float, k: float, col_a: Color) -> void:
-	p.rr(x, y, w, h, h / 2, Color("#e2c99a"), Color("#a2601f"), 1.5)
-	p.rr(x + 2, y + 2, maxf(h - 4, (w - 4) * clampf(k, 0.0, 1.0)), h - 4, (h - 4) / 2, col_a)
+	p.bar(x, y - 2, w, h + 4, k, "gold" if col_a.r > 0.9 else "green")
 
 
 func _pop_daily(_pp: Dictionary) -> void:
@@ -1506,8 +1503,7 @@ func _pop_daily(_pp: Dictionary) -> void:
 		var ww: float = cw * 2 - 6 if wide else cw - 6
 		var done := k < nxt or (not ready and k == nxt)
 		var today := ready and k == nxt
-		var fill := Color(1, 0.82, 0.31, 0.55) if today else (Color(0.47, 0.78, 0.47, 0.25) if done else Color(0.63, 0.39, 0.16, 0.12))
-		p.rr(x + 3, y, ww, chh, 14, fill, Color("#e0a030") if today else Color(0, 0, 0, 0), 2.5)
+		p.plate(x + 3, y, ww, chh, "hi" if today else ("ok" if done else ""))
 		p.text(T("dayN", {"n": k + 1}), x + 3 + ww / 2, y + 14, 12.5, Color("#6b3410"), "center", 900, ww - 8)
 		var spr := ""
 		if g.has("coins"):
@@ -1591,7 +1587,7 @@ func _pop_piggy(_pp: Dictionary) -> void:
 	var mk := bx + 2 + (bw - 4) * float(G.min) / float(G.max)
 	p.ci.draw_rect(Rect2(mk - 1, by - 4, 2, 32), Color("#7a3d12"))
 	p.spr("coin", bx - 4, by + 12, 34)
-	p.text("%d / %d" % [have, int(G.max)], cx, by + 13, 14, Color("#4a2208"), "center", 900)
+	p.text("%d / %d" % [have, int(G.max)], cx, by + 13, 14, Color("#fffdf0"), "center", 900, 0.0, Color("#3a1d06"), 3)
 	if have >= int(G.max):
 		p.text(T("piggyFull"), cx, by + 44, 14, Color("#b0402a"), "center", 900, c.w - 40)
 	if ready:
@@ -1636,7 +1632,7 @@ func _pop_race(_pp: Dictionary) -> void:
 	for k in rows.size():
 		var row: Dictionary = rows[k]
 		var y: float = top + k * rh
-		p.rr(c.x + 24, y, c.w - 48, rh - 8, 14, Color(1, 0.82, 0.31, 0.5) if row.me else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if row.me else Color(0, 0, 0, 0), 2)
+		p.plate(c.x + 24, y, c.w - 48, rh - 8, "hi" if row.me else "")
 		if k < 3:
 			p.spr("i_cup%d" % (k + 1), c.x + 50, y + rh / 2 - 4, 38)
 		else:
@@ -1687,7 +1683,7 @@ func _pop_bank(_pp: Dictionary) -> void:
 		var pr: Dictionary = list[k]
 		var y: float = c.y + 78 + k * rh
 		var bundle: bool = pr.kind == "bundle"
-		p.rr(c.x + 22, y, c.w - 44, rh - 10, 14, Color(1, 0.82, 0.31, 0.4) if bundle else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if bundle else Color(0, 0, 0, 0), 2)
+		p.plate(c.x + 22, y, c.w - 44, rh - 10, "hi" if bundle else "")
 		p.spr(String(pr.icon), c.x + 58, y + (rh - 10) / 2, 54)
 		p.text(T("starter") if bundle else str(int(pr.coins)), c.x + 94, y + (18 if bundle else 22), 17, Color("#4a2208"), "left", 900, c.w - 260)
 		if bundle:

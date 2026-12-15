@@ -280,6 +280,17 @@
     });
     return true;
   };
+  // Plates inside windows and progress bars, from the owner's kit.
+  const PLATES = { hi: 'ui_plate_hi', ok: 'ui_plate_ok', off: 'ui_plate_off' };
+  PK.plate = function (x, y, w, h, st) { PK.nine(PLATES[st] || 'ui_plate', x, y, w, h, 0.36); };
+  PK.bar = function (x, y, w, h, frac, tone) {
+    PK.three('ui_bar', x, y, w, h);
+    frac = PK.clamp(frac, 0, 1);
+    if (frac <= 0) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y - 2, Math.max(h, w * frac), h + 4); ctx.clip();
+    PK.three(tone === 'gold' ? 'ui_bar_gold' : 'ui_bar_green', x, y, w, h);
+    ctx.restore();
+  };
   PK.wood = function (x, y, w, h, r) {
     PK.fillRR(x, y + 4, w, h, r, '#6b3410');
     PK.fillRR(x, y, w, h, r, PK.grad(x, y, x, y + h, ['#e8a052', '#c97a30', '#a85d1f']), '#7a3d12', 1.5);
@@ -334,7 +345,7 @@
     const dy = down ? 3 : 0, r = Math.min(h * 0.42, 22);
     const art = BTN_ART[tone || 'green'];
     if (art && RECTS[art]) {
-      if (tone === 'light') PK.nine(art, x, y + dy, w, h + 4, 0.8);
+      if (tone === 'light') PK.nine(art, x, y + dy, w, h + 4, 0.4);
       else PK.three(art, x - 3, y + dy - 2, w + 6, h + 9);
     } else {
       PK.fillRR(x, y + 5, w, h, r, c[3]);
