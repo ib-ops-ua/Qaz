@@ -26,10 +26,13 @@
   var MIX = 12;    // mixer, clears a round area
   var PLANE = 13;  // napkin plane, flies to the most useful target
   var JELLY = 14;  // rainbow jelly, clears one kind of fruit
+  var SUPER = 15;  // golden jelly (win-streak reward), clears two kinds
   var JAR = 20;    // jam jar, must reach the bottom of its column
+  var SHELL = 21;  // hazelnut shell: 21..23 = 1..3 layers left; falls, never swaps
+  var SAMOVAR = 24; // fixed; three hits make it boil and pour out bonuses
 
   // Goal codes: fruits use their item code.
-  var G_JAR = 20, G_BASKET = 30, G_CREAM = 31;
+  var G_JAR = 20, G_BASKET = 30, G_CREAM = 31, G_CARAMEL = 32, G_SHELL = 33, G_HONEY = 34, G_BOIL = 35;
 
   // Activation kinds beyond the single power-ups.
   var HIT = 1;                 // single cell (spoon)
@@ -45,7 +48,8 @@
   var T_CHARGE = 0.3;   // jelly charge before beams
 
   function isFruit(v) { return v >= 0 && v <= 4; }
-  function isPower(v) { return v >= 10 && v <= 14; }
+  function isPower(v) { return v >= 10 && v <= 15; }
+  function isShell(v) { return v >= SHELL && v <= SHELL + 2; }
   function movable(v) { return isFruit(v) || isPower(v); }
 
   // xorshift32; identical sequence in GDScript (masked shifts there).
@@ -62,7 +66,8 @@
   // ---- creation ----------------------------------------------------
   // level: {grid:[strings], cream:[strings]?, moves, colors, goals:[{t,n}], jars?:extra}
   var CH_FRUIT = { s: 0, u: 1, l: 2, m: 3, c: 4 };
-  var CH_POWER = { H: LH, V: LV, X: MIX, P: PLANE, Y: JELLY };
+  var CH_POWER = { H: LH, V: LV, X: MIX, P: PLANE, Y: JELLY, Z: SUPER };
+  var CH_SHELL = { o: 1, O: 2, Q: 3 };
 
   function create(level, seed) {
     var h = level.grid.length, w = 0, x, y, i;
@@ -72,13 +77,15 @@
       w: w, h: h, n: n, seed: (seed >>> 0) || 0x9E3779B9, nextId: 1,
       colors: level.colors || 5, moves: level.moves,
       exists: [], item: [], ids: [], basket: [], cream: [], moved: [],
+      caramel: [], honey: [], charge: [],
       goals: [], jarQueue: level.jars || 0, jarMax: level.jarMax || 1,
-      used: 0
+      used: 0, honeyCut: 0
     };
     var random = [];
     for (i = 0; i < n; i++) {
       st.exists.push(0); st.item.push(EMPTY); st.ids.push(0);
       st.basket.push(0); st.cream.push(0); st.moved.push(0);
+      st.caramel.push(0); st.honey.push(0); st.charge.push(0);
     }
     for (y = 0; y < h; y++) {
       var row = level.grid[y];
@@ -91,6 +98,9 @@
         else if (ch === 'b') st.basket[i] = 1;
         else if (ch === 'B') st.basket[i] = 2;
         else if (ch === 'J') st.item[i] = JAR;
+        else if (ch === 'i' || ch === 'I') { st.caramel[i] = ch === 'i' ? 1 : 2; random.push(i); }
+        else if (CH_SHELL[ch] !== undefined) st.item[i] = SHELL + CH_SHELL[ch] - 1;
+        else if (ch === 'T') st.item[i] = SAMOVAR;
         else if (CH_FRUIT[ch] !== undefined) st.item[i] = CH_FRUIT[ch];
         else if (CH_POWER[ch] !== undefined) st.item[i] = CH_POWER[ch];
         // '_' leaves an empty cell that gravity may fill later.
@@ -106,6 +116,15 @@
         }
       }
     }
+    if (level.honey) {
+      for (y = 0; y < h; y++) {
+        var hr = level.honey[y] || '';
+        for (x = 0; x < w; x++) {
+          i = y * w + x;
+          if (st.exists[i] && x < hr.length && hr.charAt(x) === '1') st.honey[i] = 1;
+        }
+      }
+    }
     for (var k = 0; k < random.length; k++) fillCell(st, random[k]);
     if (!level.fixed) {
       var tries = 0;
@@ -118,6 +137,9 @@
       if (t === G_BASKET) { cnt = 0; for (i = 0; i < n; i++) if (st.basket[i] > 0) cnt++; }
       if (t === G_CREAM) { cnt = 0; for (i = 0; i < n; i++) cnt += st.cream[i]; }
       if (t === G_JAR) { cnt = st.jarQueue; for (i = 0; i < n; i++) if (st.item[i] === JAR) cnt++; }
+      if (t === G_CARAMEL) { cnt = 0; for (i = 0; i < n; i++) cnt += st.caramel[i]; }
+      if (t === G_SHELL) { cnt = 0; for (i = 0; i < n; i++) if (isShell(st.item[i])) cnt++; }
+      if (t === G_HONEY) { cnt = 0; for (i = 0; i < n; i++) cnt += st.honey[i]; }
       st.goals.push({ t: t, n: cnt, total: cnt });
     }
     return st;
@@ -286,6 +308,62 @@
     if (st.basket[i] === 0) goalHit(ctx, G_BASKET, i, d);
   }
 
+  function caramelHit(ctx, i, d) {
+    var st = ctx.st;
+    st.caramel[i]--;
+    push(ctx, { e: 'caramel', i: i, hp: st.caramel[i], d: d });
+    goalHit(ctx, G_CARAMEL, i, d);
+  }
+
+  function honeyHit(ctx, i, d) {
+    var st = ctx.st;
+    if (st.honey[i] > 0) {
+      st.honey[i] = 0;
+      st.honeyCut = 1;
+      push(ctx, { e: 'honey', i: i, hp: 0, d: d });
+      goalHit(ctx, G_HONEY, i, d);
+    }
+  }
+
+  function shellHit(ctx, i, d) {
+    var st = ctx.st, v = st.item[i];
+    if (v === SHELL) {
+      push(ctx, { e: 'shell', i: i, hp: 0, d: d });
+      removeItem(ctx, i, d, 'crack', -1);
+      goalHit(ctx, G_SHELL, i, d);
+    } else {
+      st.item[i] = v - 1;
+      push(ctx, { e: 'shell', i: i, id: st.ids[i], hp: v - SHELL, d: d });
+    }
+  }
+
+  // Fruit that may become a bonus (not locked, not made in this wave).
+  function freeFruit(ctx) {
+    var st = ctx.st, cells = [];
+    for (var i = 0; i < st.n; i++) if (isFruit(st.item[i]) && st.caramel[i] === 0 && !ctx.fresh[i]) cells.push(i);
+    return cells;
+  }
+
+  // The samovar boils on its third hit and turns two fruit into bonuses.
+  function chargeHit(ctx, i, d) {
+    var st = ctx.st;
+    st.charge[i]++;
+    push(ctx, { e: 'charge', i: i, hp: st.charge[i], d: d });
+    if (st.charge[i] < 3) return;
+    st.charge[i] = 0;
+    push(ctx, { e: 'boil', i: i, d: d + 0.1 });
+    goalHit(ctx, G_BOIL, i, d + 0.1);
+    for (var k = 0; k < 2; k++) {
+      var cells = freeFruit(ctx);
+      if (!cells.length) break;
+      var c = cells[rngInt(st, cells.length)], v = [LH, LV, PLANE][rngInt(st, 3)];
+      st.item[c] = v;
+      st.ids[c] = st.nextId++;
+      ctx.fresh[c] = 1;
+      push(ctx, { e: 'make', i: c, id: st.ids[c], v: v, d: d + 0.3 + k * 0.12, from: i });
+    }
+  }
+
   function enqueue(ctx, a) {
     a.seq = ctx.seq++;
     var q = ctx.queue, k = q.length;
@@ -298,8 +376,11 @@
     var st = ctx.st;
     if (i < 0 || i >= st.n || !st.exists[i]) return;
     if (st.basket[i] > 0) { basketHit(ctx, i, d); return; }
+    if (st.caramel[i] > 0) { caramelHit(ctx, i, d); return; }
     var v = st.item[i];
     if (v === JAR) return;
+    if (v === SAMOVAR) { chargeHit(ctx, i, d); return; }
+    if (isShell(v)) { shellHit(ctx, i, d); return; }
     if (v !== EMPTY && ctx.fresh[i]) return;
     if (isFruit(v)) {
       removeItem(ctx, i, d, 'pop', -1);
@@ -310,6 +391,7 @@
       removeItem(ctx, i, d, 'fire', -1);
     }
     creamHit(ctx, i, d);
+    honeyHit(ctx, i, d);
   }
 
   function cellAt(st, x, y) {
@@ -352,6 +434,7 @@
     var st = ctx.st, best = 0, list = [], i;
     var fx = from % st.w, fy = (from - fx) / st.w;
     var wantB = goalLeft(st, G_BASKET), wantC = goalLeft(st, G_CREAM), wantJ = goalLeft(st, G_JAR);
+    var wantK = goalLeft(st, G_CARAMEL), wantS = goalLeft(st, G_SHELL), wantH = goalLeft(st, G_HONEY), wantT = goalLeft(st, G_BOIL);
     for (i = 0; i < st.n; i++) {
       if (!st.exists[i] || i === from) continue;
       var x = i % st.w, y = (i - x) / st.w;
@@ -360,8 +443,12 @@
       var v = st.item[i], s = 0;
       if (v === JAR) continue;
       if (st.basket[i] > 0) s = wantB ? 50 : 5;
+      else if (isShell(v)) s = wantS ? 50 : 5;
+      else if (v === SAMOVAR) s = wantT ? 35 : 0;
       else {
-        if (st.cream[i] > 0 && wantC) s = 40;
+        if (st.caramel[i] > 0 && wantK) s = 45;
+        if (st.cream[i] > 0 && wantC && s < 40) s = 40;
+        if (st.honey[i] > 0 && wantH && s < 40) s = 40;
         if (wantJ && s < 30) {
           for (var yy = y - 1; yy >= 0; yy--) {
             var up = yy * st.w + x;
@@ -380,10 +467,12 @@
     return t;
   }
 
-  function mostCommon(st) {
-    var cnt = [0, 0, 0, 0, 0], best = 0;
+  function mostCommon(st) { return mostCommonBut(st, -1); }
+
+  function mostCommonBut(st, skip) {
+    var cnt = [0, 0, 0, 0, 0], best = -1;
     for (var i = 0; i < st.n; i++) if (isFruit(st.item[i])) cnt[st.item[i]]++;
-    for (var c = 1; c < 5; c++) if (cnt[c] > cnt[best]) best = c;
+    for (var c = 0; c < 5; c++) if (c !== skip && (best < 0 || cnt[c] > cnt[best])) best = c;
     return best;
   }
 
@@ -404,7 +493,7 @@
 
   function morphAndFire(ctx, i, d, kind) {
     var st = ctx.st, color = mostCommon(st), list = [], k;
-    for (k = 0; k < st.n; k++) if (st.item[k] === color && !ctx.fresh[k]) list.push(k);
+    for (k = 0; k < st.n; k++) if (st.item[k] === color && !ctx.fresh[k] && st.caramel[k] === 0) list.push(k);
     push(ctx, { e: 'beam', i: i, list: list, d: d });
     for (k = 0; k < list.length; k++) {
       var c = list[k], v = kind;
@@ -433,6 +522,13 @@
         for (k = 0; k < st.n; k++) if (st.item[k] === color && !ctx.fresh[k]) list.push(k);
         push(ctx, { e: 'beam', i: i, list: list, d: d });
         for (k = 0; k < list.length; k++) hit(ctx, list[k], d + T_CHARGE + k * T_BEAM);
+        break;
+      }
+      case SUPER: {
+        var c1 = a.color >= 0 ? a.color : mostCommon(st), c2 = mostCommonBut(st, c1), both = [];
+        for (k = 0; k < st.n; k++) if ((st.item[k] === c1 || st.item[k] === c2) && !ctx.fresh[k]) both.push(k);
+        push(ctx, { e: 'beam', i: i, list: both, d: d, gold: 1 });
+        for (k = 0; k < both.length; k++) hit(ctx, both[k], d + T_CHARGE + k * T_BEAM * 0.6);
         break;
       }
       case C_LL: sweepLine(ctx, x, y, false, d); sweepLine(ctx, x, y, true, d); break;
@@ -476,12 +572,13 @@
     for (var g = 0; g < groups.length; g++) {
       var gr = groups[g], pos = -1, k, c;
       if (gr.power !== EMPTY) {
-        for (k = 0; k < pref.length && pos < 0; k++) if (gr.cells.indexOf(pref[k]) >= 0) pos = pref[k];
-        if (pos < 0 && gr.power === MIX) pos = gr.cross;
+        for (k = 0; k < pref.length && pos < 0; k++) if (gr.cells.indexOf(pref[k]) >= 0 && st.caramel[pref[k]] === 0) pos = pref[k];
+        if (pos < 0 && gr.power === MIX && st.caramel[gr.cross] === 0) pos = gr.cross;
         if (pos < 0) {
           var bestKey = -1;
           for (k = 0; k < gr.cells.length; k++) {
             c = gr.cells[k];
+            if (st.caramel[c] > 0) continue;
             var cx = c % w, cy = (c - cx) / w;
             var key = st.moved[c] * 100000 + cy * 100 + (99 - cx);
             if (key > bestKey) { bestKey = key; pos = c; }
@@ -492,18 +589,27 @@
       for (k = 0; k < gr.cells.length; k++) {
         c = gr.cells[k];
         var col = st.item[c];
-        removeItem(ctx, c, 0, pos >= 0 ? 'merge' : 'pop', pos);
-        goalHit(ctx, col, c, 0);
-        creamHit(ctx, c, 0);
+        if (st.caramel[c] > 0) caramelHit(ctx, c, 0);
+        else {
+          removeItem(ctx, c, 0, pos >= 0 ? 'merge' : 'pop', pos);
+          goalHit(ctx, col, c, 0);
+          creamHit(ctx, c, 0);
+          honeyHit(ctx, c, 0);
+        }
         var x = c % w, y = (c - x) / w;
         var nb = [cellAt(st, x, y - 1), x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, cellAt(st, x, y + 1)];
         for (var q = 0; q < 4; q++) {
           var t = nb[q];
-          if (t >= 0 && st.exists[t] && st.basket[t] > 0 && touched.indexOf(t) < 0) touched.push(t);
+          if (t >= 0 && st.exists[t] && (st.basket[t] > 0 || isShell(st.item[t]) || st.item[t] === SAMOVAR) && touched.indexOf(t) < 0) touched.push(t);
         }
       }
       touched.sort(function (a, b) { return a - b; });
-      for (k = 0; k < touched.length; k++) if (st.basket[touched[k]] > 0) basketHit(ctx, touched[k], 0.05);
+      for (k = 0; k < touched.length; k++) {
+        var tc = touched[k];
+        if (st.basket[tc] > 0) basketHit(ctx, tc, 0.05);
+        else if (isShell(st.item[tc])) shellHit(ctx, tc, 0.05);
+        else if (st.item[tc] === SAMOVAR) chargeHit(ctx, tc, 0.05);
+      }
       if (pos >= 0) {
         st.item[pos] = gr.power;
         st.ids[pos] = st.nextId++;
@@ -524,7 +630,7 @@
       for (y = h - 1; y >= 0; y--) {
         i = y * w + x;
         if (!st.exists[i]) continue;
-        if (st.basket[i] > 0) { queue = []; continue; }
+        if (st.basket[i] > 0 || st.caramel[i] > 0 || st.item[i] === SAMOVAR) { queue = []; continue; }
         if (st.item[i] === EMPTY) { queue.push(i); continue; }
         if (queue.length) {
           var to = queue.shift();
@@ -606,7 +712,7 @@
 
   function canSwap(st, a, b) {
     if (a < 0 || b < 0 || a >= st.n || b >= st.n || !neighbors(st, a, b)) return false;
-    if (!st.exists[a] || !st.exists[b]) return false;
+    if (!st.exists[a] || !st.exists[b] || st.caramel[a] > 0 || st.caramel[b] > 0) return false;
     var u = st.item[a], v = st.item[b];
     if (!movable(u) || !movable(v)) return false;
     if (isPower(u) || isPower(v)) return true;
@@ -620,6 +726,8 @@
   function lemonade(v) { return v === LH || v === LV; }
 
   function comboKind(u, v) {
+    if (u === SUPER) u = JELLY;
+    if (v === SUPER) v = JELLY;
     var lu = lemonade(u), lv = lemonade(v);
     if (lu && lv) return C_LL;
     if ((lu && v === MIX) || (lv && u === MIX)) return C_LM;
@@ -636,7 +744,27 @@
 
   function begin(st) {
     st.used++;
+    st.honeyCut = 0;
     return [];
+  }
+
+  // Honey creeps to one neighbouring cell after a move that cleared none.
+  function spreadHoney(st, steps) {
+    if (st.honeyCut || !goalLeft(st, G_HONEY)) return;
+    var cand = [], w = st.w;
+    for (var i = 0; i < st.n; i++) {
+      if (!st.exists[i] || st.honey[i] || st.cream[i] || st.basket[i] || st.caramel[i] || st.item[i] === SAMOVAR) continue;
+      var x = i % w, y = (i - x) / w;
+      var nb = [cellAt(st, x, y - 1), x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, cellAt(st, x, y + 1)];
+      for (var q = 0; q < 4; q++) if (nb[q] >= 0 && st.honey[nb[q]]) { cand.push(i); break; }
+    }
+    if (!cand.length) return;
+    var c = cand[rngInt(st, cand.length)];
+    st.honey[c] = 1;
+    for (var k = 0; k < st.goals.length; k++) {
+      if (st.goals[k].t === G_HONEY) { st.goals[k].n++; st.goals[k].total++; break; }
+    }
+    steps.push({ t: 'clear', ev: [{ e: 'honey', i: c, hp: 1, spread: 1, d: 0 }], dur: 0.45 });
   }
 
   function swap(st, a, b) {
@@ -659,18 +787,19 @@
     } else if (isPower(u) || isPower(v)) {
       // The bonus fires where it landed; jelly takes the partner's fruit.
       var p = isPower(u) ? b : a, partner = isPower(u) ? v : u;
-      first.push({ k: st.item[p], i: p, d: 0.05, color: st.item[p] === JELLY ? partner : -1, id: st.ids[p] });
+      first.push({ k: st.item[p], i: p, d: 0.05, color: (st.item[p] === JELLY || st.item[p] === SUPER) ? partner : -1, id: st.ids[p] });
       var ctx1 = newWave(st);
       removeItem(ctx1, p, 0, 'fire', -1);
       steps.push({ t: 'clear', ev: ctx1.ev, dur: 0.05 });
     }
     resolve(st, first, [b, a], steps);
+    spreadHoney(st, steps);
     return { ok: true, steps: steps };
   }
 
   // Tapping a bonus spends a move and fires it in place.
   function tap(st, i) {
-    if (st.moves <= 0 || i < 0 || i >= st.n || !st.exists[i] || !isPower(st.item[i])) return { ok: false, steps: [] };
+    if (st.moves <= 0 || i < 0 || i >= st.n || !st.exists[i] || !isPower(st.item[i]) || st.caramel[i] > 0) return { ok: false, steps: [] };
     var steps = begin(st);
     st.moves--;
     var first = [{ k: st.item[i], i: i, d: 0.05, color: -1, id: st.ids[i] }];
@@ -678,6 +807,7 @@
     removeItem(ctx, i, 0, 'fire', -1);
     steps.push({ t: 'clear', ev: ctx.ev, dur: 0.05 });
     resolve(st, first, [], steps);
+    spreadHoney(st, steps);
     return { ok: true, steps: steps };
   }
 
@@ -696,13 +826,13 @@
   function prelevel(st, kinds) {
     var ctx = newWave(st);
     for (var k = 0; k < kinds.length; k++) {
-      var cells = [];
-      for (var i = 0; i < st.n; i++) if (isFruit(st.item[i])) cells.push(i);
+      var cells = freeFruit(ctx);
       if (!cells.length) break;
       var c = cells[rngInt(st, cells.length)], v = kinds[k];
       if (v === LH) v = rngInt(st, 2) === 0 ? LH : LV;
       st.item[c] = v;
       st.ids[c] = st.nextId++;
+      ctx.fresh[c] = 1;
       push(ctx, { e: 'make', i: c, id: st.ids[c], v: v, d: k * 0.25 });
     }
     return [{ t: 'clear', ev: ctx.ev, dur: ctx.end + 0.3 }];
@@ -718,7 +848,7 @@
         var n = st.moves;
         for (k = 0; k < n; k++) {
           var cells = [];
-          for (i = 0; i < st.n; i++) if (isFruit(st.item[i])) cells.push(i);
+          for (i = 0; i < st.n; i++) if (isFruit(st.item[i]) && st.caramel[i] === 0) cells.push(i);
           if (!cells.length) break;
           var c = cells[rngInt(st, cells.length)];
           st.item[c] = rngInt(st, 2) === 0 ? LH : LV;
@@ -729,7 +859,7 @@
         st.moves = 0;
       }
       var list = [];
-      for (i = 0; i < st.n; i++) if (isPower(st.item[i])) list.push(i);
+      for (i = 0; i < st.n; i++) if (isPower(st.item[i]) && st.caramel[i] === 0) list.push(i);
       if (!list.length) break;
       var start = ctx.end + 0.25;
       for (k = 0; k < list.length; k++) {
@@ -748,7 +878,7 @@
 
   // ---- board checks ------------------------------------------------
   function hasMove(st) {
-    for (var i = 0; i < st.n; i++) if (st.exists[i] && isPower(st.item[i])) return true;
+    for (var i = 0; i < st.n; i++) if (st.exists[i] && isPower(st.item[i]) && st.caramel[i] === 0) return true;
     return findMove(st) !== null;
   }
 
@@ -778,7 +908,7 @@
 
   function shuffle(st, steps) {
     var cells = [], i, k, tries;
-    for (i = 0; i < st.n; i++) if (isFruit(st.item[i])) cells.push(i);
+    for (i = 0; i < st.n; i++) if (isFruit(st.item[i]) && st.caramel[i] === 0) cells.push(i);
     var before = [], ids = [];
     for (k = 0; k < cells.length; k++) { before.push(st.item[cells[k]]); ids.push(st.ids[cells[k]]); }
     var order = [];
@@ -821,7 +951,8 @@
     return {
       w: st.w, h: st.h, n: st.n, seed: st.seed, nextId: st.nextId, colors: st.colors, moves: st.moves,
       exists: st.exists.slice(), item: st.item.slice(), ids: st.ids.slice(), basket: st.basket.slice(),
-      cream: st.cream.slice(), moved: st.moved.slice(), goals: g, jarQueue: st.jarQueue, jarMax: st.jarMax, used: st.used
+      cream: st.cream.slice(), moved: st.moved.slice(), caramel: st.caramel.slice(), honey: st.honey.slice(), charge: st.charge.slice(),
+      goals: g, jarQueue: st.jarQueue, jarMax: st.jarMax, used: st.used, honeyCut: st.honeyCut
     };
   }
 
@@ -846,14 +977,15 @@
   // Compact fingerprint for parity tests between clients.
   function digest(st) {
     var parts = [st.moves, st.seed, st.nextId];
-    for (var i = 0; i < st.n; i++) parts.push(st.item[i] + ':' + st.basket[i] + ':' + st.cream[i]);
+    for (var i = 0; i < st.n; i++) parts.push(st.item[i] + ':' + st.basket[i] + ':' + st.cream[i] + ':' + st.caramel[i] + ':' + st.honey[i] + ':' + st.charge[i]);
     for (var k = 0; k < st.goals.length; k++) parts.push(st.goals[k].t + '=' + st.goals[k].n);
     return parts.join(',');
   }
 
   var api = {
-    EMPTY: EMPTY, LH: LH, LV: LV, MIX: MIX, PLANE: PLANE, JELLY: JELLY, JAR: JAR,
-    G_JAR: G_JAR, G_BASKET: G_BASKET, G_CREAM: G_CREAM,
+    EMPTY: EMPTY, LH: LH, LV: LV, MIX: MIX, PLANE: PLANE, JELLY: JELLY, SUPER: SUPER, JAR: JAR, SHELL: SHELL, SAMOVAR: SAMOVAR,
+    G_JAR: G_JAR, G_BASKET: G_BASKET, G_CREAM: G_CREAM, G_CARAMEL: G_CARAMEL, G_SHELL: G_SHELL, G_HONEY: G_HONEY, G_BOIL: G_BOIL,
+    isShell: isShell,
     create: create, swap: swap, tap: tap, tool: tool, prelevel: prelevel, celebrate: celebrate,
     canSwap: canSwap, findMove: findMove, hasMove: hasMove, findGroups: findGroups,
     won: won, lost: lost, digest: digest, clone: clone, goalMove: goalMove, isFruit: isFruit, isPower: isPower, movable: movable,

@@ -19,7 +19,7 @@ func _init() -> void:
 	var fails := 0
 	var checks := 0
 	for game in games:
-		var lv: Dictionary = levels[int(game.id) - 1].duplicate(true)
+		var lv: Dictionary = (game.level if game.has("level") else levels[int(game.id) - 1]).duplicate(true)
 		lv.moves = 40
 		var st := M3.create(lv, int(game.seed))
 		checks += 1

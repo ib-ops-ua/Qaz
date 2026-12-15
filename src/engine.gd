@@ -22,10 +22,17 @@ const LV := 11
 const MIX := 12
 const PLANE := 13
 const JELLY := 14
+const SUPER := 15
 const JAR := 20
+const SHELL := 21
+const SAMOVAR := 24
 const G_JAR := 20
 const G_BASKET := 30
 const G_CREAM := 31
+const G_CARAMEL := 32
+const G_SHELL := 33
+const G_HONEY := 34
+const G_BOIL := 35
 const HIT := 1
 const C_LL := 100
 const C_LM := 101
@@ -46,7 +53,8 @@ const T_BEAM := 0.035
 const T_CHARGE := 0.3
 
 const CH_FRUIT := {"s": 0, "u": 1, "l": 2, "m": 3, "c": 4}
-const CH_POWER := {"H": LH, "V": LV, "X": MIX, "P": PLANE, "Y": JELLY}
+const CH_POWER := {"H": LH, "V": LV, "X": MIX, "P": PLANE, "Y": JELLY, "Z": SUPER}
+const CH_SHELL := {"o": 1, "O": 2, "Q": 3}
 
 
 static func is_fruit(v: int) -> bool:
@@ -54,7 +62,11 @@ static func is_fruit(v: int) -> bool:
 
 
 static func is_power(v: int) -> bool:
-	return v >= 10 and v <= 14
+	return v >= 10 and v <= 15
+
+
+static func is_shell(v: int) -> bool:
+	return v >= SHELL and v <= SHELL + 2
 
 
 static func movable(v: int) -> bool:
@@ -90,7 +102,8 @@ static func create(level: Dictionary, seed: int) -> Dictionary:
 		"w": w, "h": h, "n": n, "seed": s, "nextId": 1,
 		"colors": int(level.get("colors", 5)), "moves": int(level.moves),
 		"exists": [], "item": [], "ids": [], "basket": [], "cream": [], "moved": [],
-		"goals": [], "jarQueue": int(level.get("jars", 0)), "jarMax": int(level.get("jarMax", 1)), "used": 0,
+		"caramel": [], "honey": [], "charge": [],
+		"goals": [], "jarQueue": int(level.get("jars", 0)), "jarMax": int(level.get("jarMax", 1)), "used": 0, "honeyCut": 0,
 	}
 	var random: Array = []
 	for i in n:
@@ -100,6 +113,9 @@ static func create(level: Dictionary, seed: int) -> Dictionary:
 		st.basket.append(0)
 		st.cream.append(0)
 		st.moved.append(0)
+		st.caramel.append(0)
+		st.honey.append(0)
+		st.charge.append(0)
 	for y in h:
 		var row: String = grid[y]
 		for x in w:
@@ -116,6 +132,13 @@ static func create(level: Dictionary, seed: int) -> Dictionary:
 				st.basket[i] = 2
 			elif ch == "J":
 				st.item[i] = JAR
+			elif ch == "i" or ch == "I":
+				st.caramel[i] = 1 if ch == "i" else 2
+				random.append(i)
+			elif CH_SHELL.has(ch):
+				st.item[i] = SHELL + int(CH_SHELL[ch]) - 1
+			elif ch == "T":
+				st.item[i] = SAMOVAR
 			elif CH_FRUIT.has(ch):
 				st.item[i] = CH_FRUIT[ch]
 			elif CH_POWER.has(ch):
@@ -129,6 +152,14 @@ static func create(level: Dictionary, seed: int) -> Dictionary:
 				var i := y * w + x
 				if st.exists[i] and (c2 == "1" or c2 == "2"):
 					st.cream[i] = 1 if c2 == "1" else 2
+	if level.has("honey") and level.honey != null:
+		var honey: Array = level.honey
+		for y in h:
+			var hr: String = honey[y] if y < honey.size() else ""
+			for x in w:
+				var i := y * w + x
+				if st.exists[i] and x < hr.length() and hr[x] == "1":
+					st.honey[i] = 1
 	for k in random.size():
 		_fill_cell(st, random[k])
 	if not level.get("fixed", false):
@@ -157,6 +188,19 @@ static func create(level: Dictionary, seed: int) -> Dictionary:
 			for i in n:
 				if st.item[i] == JAR:
 					cnt += 1
+		if t == G_CARAMEL:
+			cnt = 0
+			for i in n:
+				cnt += st.caramel[i]
+		if t == G_SHELL:
+			cnt = 0
+			for i in n:
+				if is_shell(st.item[i]):
+					cnt += 1
+		if t == G_HONEY:
+			cnt = 0
+			for i in n:
+				cnt += st.honey[i]
 		st.goals.append({"t": t, "n": cnt, "total": cnt})
 	return st
 
@@ -381,6 +425,66 @@ static func _basket_hit(ctx: Dictionary, i: int, d: float) -> void:
 		_goal_hit(ctx, G_BASKET, i, d)
 
 
+static func _caramel_hit(ctx: Dictionary, i: int, d: float) -> void:
+	var st: Dictionary = ctx.st
+	st.caramel[i] -= 1
+	_push(ctx, {"e": "caramel", "i": i, "hp": st.caramel[i], "d": d})
+	_goal_hit(ctx, G_CARAMEL, i, d)
+
+
+static func _honey_hit(ctx: Dictionary, i: int, d: float) -> void:
+	var st: Dictionary = ctx.st
+	if st.honey[i] > 0:
+		st.honey[i] = 0
+		st.honeyCut = 1
+		_push(ctx, {"e": "honey", "i": i, "hp": 0, "d": d})
+		_goal_hit(ctx, G_HONEY, i, d)
+
+
+static func _shell_hit(ctx: Dictionary, i: int, d: float) -> void:
+	var st: Dictionary = ctx.st
+	var v: int = st.item[i]
+	if v == SHELL:
+		_push(ctx, {"e": "shell", "i": i, "hp": 0, "d": d})
+		_remove_item(ctx, i, d, "crack", -1)
+		_goal_hit(ctx, G_SHELL, i, d)
+	else:
+		st.item[i] = v - 1
+		_push(ctx, {"e": "shell", "i": i, "id": st.ids[i], "hp": v - SHELL, "d": d})
+
+
+static func _free_fruit(ctx: Dictionary) -> Array:
+	var st: Dictionary = ctx.st
+	var cells: Array = []
+	for i in st.n:
+		if is_fruit(st.item[i]) and st.caramel[i] == 0 and not ctx.fresh[i]:
+			cells.append(i)
+	return cells
+
+
+## The samovar boils on its third hit and turns two fruit into bonuses.
+static func _charge_hit(ctx: Dictionary, i: int, d: float) -> void:
+	var st: Dictionary = ctx.st
+	st.charge[i] += 1
+	_push(ctx, {"e": "charge", "i": i, "hp": st.charge[i], "d": d})
+	if st.charge[i] < 3:
+		return
+	st.charge[i] = 0
+	_push(ctx, {"e": "boil", "i": i, "d": d + 0.1})
+	_goal_hit(ctx, G_BOIL, i, d + 0.1)
+	for k in 2:
+		var cells := _free_fruit(ctx)
+		if cells.is_empty():
+			break
+		var c: int = cells[rng_int(st, cells.size())]
+		var v: int = [LH, LV, PLANE][rng_int(st, 3)]
+		st.item[c] = v
+		st.ids[c] = st.nextId
+		st.nextId += 1
+		ctx.fresh[c] = 1
+		_push(ctx, {"e": "make", "i": c, "id": st.ids[c], "v": v, "d": d + 0.3 + k * 0.12, "from": i})
+
+
 static func _enqueue(ctx: Dictionary, a: Dictionary) -> void:
 	a.seq = ctx.seq
 	ctx.seq += 1
@@ -398,8 +502,17 @@ static func _hit(ctx: Dictionary, i: int, d: float) -> void:
 	if st.basket[i] > 0:
 		_basket_hit(ctx, i, d)
 		return
+	if st.caramel[i] > 0:
+		_caramel_hit(ctx, i, d)
+		return
 	var v: int = st.item[i]
 	if v == JAR:
+		return
+	if v == SAMOVAR:
+		_charge_hit(ctx, i, d)
+		return
+	if is_shell(v):
+		_shell_hit(ctx, i, d)
 		return
 	if v != EMPTY and ctx.fresh[i]:
 		return
@@ -410,6 +523,7 @@ static func _hit(ctx: Dictionary, i: int, d: float) -> void:
 		_enqueue(ctx, {"k": v, "i": i, "d": d + T_CHAIN, "color": -1, "id": st.ids[i]})
 		_remove_item(ctx, i, d, "fire", -1)
 	_cream_hit(ctx, i, d)
+	_honey_hit(ctx, i, d)
 
 
 static func _cell_at(st: Dictionary, x: int, y: int) -> int:
@@ -462,6 +576,10 @@ static func _pick_target(ctx: Dictionary, from: int) -> int:
 	var want_b := goal_left(st, G_BASKET)
 	var want_c := goal_left(st, G_CREAM)
 	var want_j := goal_left(st, G_JAR)
+	var want_k := goal_left(st, G_CARAMEL)
+	var want_s := goal_left(st, G_SHELL)
+	var want_h := goal_left(st, G_HONEY)
+	var want_t := goal_left(st, G_BOIL)
 	for i in st.n:
 		if not st.exists[i] or i == from:
 			continue
@@ -477,8 +595,16 @@ static func _pick_target(ctx: Dictionary, from: int) -> int:
 			continue
 		if st.basket[i] > 0:
 			s = 50 if want_b else 5
+		elif is_shell(v):
+			s = 50 if want_s else 5
+		elif v == SAMOVAR:
+			s = 35 if want_t else 0
 		else:
-			if st.cream[i] > 0 and want_c:
+			if st.caramel[i] > 0 and want_k:
+				s = 45
+			if st.cream[i] > 0 and want_c and s < 40:
+				s = 40
+			if st.honey[i] > 0 and want_h and s < 40:
 				s = 40
 			if want_j and s < 30:
 				var yy := y - 1
@@ -507,13 +633,17 @@ static func _pick_target(ctx: Dictionary, from: int) -> int:
 
 
 static func most_common(st: Dictionary) -> int:
+	return most_common_but(st, -1)
+
+
+static func most_common_but(st: Dictionary, skip: int) -> int:
 	var cnt := [0, 0, 0, 0, 0]
-	var best := 0
+	var best := -1
 	for i in st.n:
 		if is_fruit(st.item[i]):
 			cnt[st.item[i]] += 1
-	for c in range(1, 5):
-		if cnt[c] > cnt[best]:
+	for c in 5:
+		if c != skip and (best < 0 or cnt[c] > cnt[best]):
 			best = c
 	return best
 
@@ -544,7 +674,7 @@ static func _morph_and_fire(ctx: Dictionary, i: int, d: float, kind: int) -> voi
 	var color := most_common(st)
 	var list: Array = []
 	for k in st.n:
-		if st.item[k] == color and not ctx.fresh[k]:
+		if st.item[k] == color and not ctx.fresh[k] and st.caramel[k] == 0:
 			list.append(k)
 	_push(ctx, {"e": "beam", "i": i, "list": list, "d": d})
 	for k in list.size():
@@ -589,6 +719,16 @@ static func _activate(ctx: Dictionary, a: Dictionary) -> void:
 			_push(ctx, {"e": "beam", "i": i, "list": list, "d": d})
 			for k in list.size():
 				_hit(ctx, list[k], d + T_CHARGE + k * T_BEAM)
+		SUPER:
+			var c1: int = a.color if a.color >= 0 else most_common(st)
+			var c2 := most_common_but(st, c1)
+			var both: Array = []
+			for k in st.n:
+				if (st.item[k] == c1 or st.item[k] == c2) and not ctx.fresh[k]:
+					both.append(k)
+			_push(ctx, {"e": "beam", "i": i, "list": both, "d": d, "gold": 1})
+			for k in both.size():
+				_hit(ctx, both[k], d + T_CHARGE + k * T_BEAM * 0.6)
 		C_LL:
 			_sweep_line(ctx, x, y, false, d)
 			_sweep_line(ctx, x, y, true, d)
@@ -637,13 +777,15 @@ static func _clear_groups(ctx: Dictionary, groups: Array, pref: Array) -> void:
 			for k in pref.size():
 				if pos >= 0:
 					break
-				if gr.cells.has(pref[k]):
+				if gr.cells.has(pref[k]) and st.caramel[pref[k]] == 0:
 					pos = pref[k]
-			if pos < 0 and gr.power == MIX:
+			if pos < 0 and gr.power == MIX and st.caramel[gr.cross] == 0:
 				pos = gr.cross
 			if pos < 0:
 				var best_key := -1
 				for c in gr.cells:
+					if st.caramel[c] > 0:
+						continue
 					var cx: int = c % w
 					var cy: int = (c - cx) / w
 					var key: int = st.moved[c] * 100000 + cy * 100 + (99 - cx)
@@ -653,19 +795,27 @@ static func _clear_groups(ctx: Dictionary, groups: Array, pref: Array) -> void:
 		var touched: Array = []
 		for c in gr.cells:
 			var col: int = st.item[c]
-			_remove_item(ctx, c, 0.0, "merge" if pos >= 0 else "pop", pos)
-			_goal_hit(ctx, col, c, 0.0)
-			_cream_hit(ctx, c, 0.0)
+			if st.caramel[c] > 0:
+				_caramel_hit(ctx, c, 0.0)
+			else:
+				_remove_item(ctx, c, 0.0, "merge" if pos >= 0 else "pop", pos)
+				_goal_hit(ctx, col, c, 0.0)
+				_cream_hit(ctx, c, 0.0)
+				_honey_hit(ctx, c, 0.0)
 			var x: int = c % w
 			var y: int = (c - x) / w
 			var nb := [_cell_at(st, x, y - 1), c - 1 if x > 0 else -1, c + 1 if x < w - 1 else -1, _cell_at(st, x, y + 1)]
 			for t in nb:
-				if t >= 0 and st.exists[t] and st.basket[t] > 0 and not touched.has(t):
+				if t >= 0 and st.exists[t] and (st.basket[t] > 0 or is_shell(st.item[t]) or st.item[t] == SAMOVAR) and not touched.has(t):
 					touched.append(t)
 		touched.sort()
 		for t in touched:
 			if st.basket[t] > 0:
 				_basket_hit(ctx, t, 0.05)
+			elif is_shell(st.item[t]):
+				_shell_hit(ctx, t, 0.05)
+			elif st.item[t] == SAMOVAR:
+				_charge_hit(ctx, t, 0.05)
 		if pos >= 0:
 			st.item[pos] = gr.power
 			st.ids[pos] = st.nextId
@@ -690,7 +840,7 @@ static func _gravity(st: Dictionary) -> Dictionary:
 			y -= 1
 			if not st.exists[i]:
 				continue
-			if st.basket[i] > 0:
+			if st.basket[i] > 0 or st.caramel[i] > 0 or st.item[i] == SAMOVAR:
 				queue = []
 				continue
 			if st.item[i] == EMPTY:
@@ -794,7 +944,7 @@ static func _neighbors(st: Dictionary, a: int, b: int) -> bool:
 static func can_swap(st: Dictionary, a: int, b: int) -> bool:
 	if a < 0 or b < 0 or a >= st.n or b >= st.n or not _neighbors(st, a, b):
 		return false
-	if not st.exists[a] or not st.exists[b]:
+	if not st.exists[a] or not st.exists[b] or st.caramel[a] > 0 or st.caramel[b] > 0:
 		return false
 	var u: int = st.item[a]
 	var v: int = st.item[b]
@@ -817,6 +967,10 @@ static func _lemonade(v: int) -> bool:
 
 
 static func combo_kind(u: int, v: int) -> int:
+	if u == SUPER:
+		u = JELLY
+	if v == SUPER:
+		v = JELLY
 	var lu := _lemonade(u)
 	var lv := _lemonade(v)
 	if lu and lv:
@@ -841,10 +995,39 @@ static func combo_kind(u: int, v: int) -> int:
 	return C_JP
 
 
+## Honey creeps to one neighbouring cell after a move that cleared none.
+static func _spread_honey(st: Dictionary, steps: Array) -> void:
+	if st.honeyCut or not goal_left(st, G_HONEY):
+		return
+	var cand: Array = []
+	var w: int = st.w
+	for i in st.n:
+		if not st.exists[i] or st.honey[i] or st.cream[i] or st.basket[i] or st.caramel[i] or st.item[i] == SAMOVAR:
+			continue
+		var x: int = i % w
+		var y: int = (i - x) / w
+		var nb := [_cell_at(st, x, y - 1), i - 1 if x > 0 else -1, i + 1 if x < w - 1 else -1, _cell_at(st, x, y + 1)]
+		for q in nb:
+			if q >= 0 and st.honey[q]:
+				cand.append(i)
+				break
+	if cand.is_empty():
+		return
+	var c: int = cand[rng_int(st, cand.size())]
+	st.honey[c] = 1
+	for g in st.goals:
+		if g.t == G_HONEY:
+			g.n += 1
+			g.total += 1
+			break
+	steps.append({"t": "clear", "ev": [{"e": "honey", "i": c, "hp": 1, "spread": 1, "d": 0.0}], "dur": 0.45})
+
+
 static func swap(st: Dictionary, a: int, b: int) -> Dictionary:
 	if st.moves <= 0 or not can_swap(st, a, b):
 		return {"ok": false, "steps": []}
 	st.used += 1
+	st.honeyCut = 0
 	var steps: Array = []
 	st.moves -= 1
 	var u: int = st.item[a]
@@ -868,18 +1051,20 @@ static func swap(st: Dictionary, a: int, b: int) -> Dictionary:
 	elif is_power(u) or is_power(v):
 		var p := b if is_power(u) else a
 		var partner := v if is_power(u) else u
-		first.append({"k": st.item[p], "i": p, "d": 0.05, "color": partner if st.item[p] == JELLY else -1, "id": st.ids[p]})
+		first.append({"k": st.item[p], "i": p, "d": 0.05, "color": partner if (st.item[p] == JELLY or st.item[p] == SUPER) else -1, "id": st.ids[p]})
 		var ctx1 := _new_wave(st)
 		_remove_item(ctx1, p, 0.0, "fire", -1)
 		steps.append({"t": "clear", "ev": ctx1.ev, "dur": 0.05})
 	_resolve(st, first, [b, a], steps)
+	_spread_honey(st, steps)
 	return {"ok": true, "steps": steps}
 
 
 static func tap(st: Dictionary, i: int) -> Dictionary:
-	if st.moves <= 0 or i < 0 or i >= st.n or not st.exists[i] or not is_power(st.item[i]):
+	if st.moves <= 0 or i < 0 or i >= st.n or not st.exists[i] or not is_power(st.item[i]) or st.caramel[i] > 0:
 		return {"ok": false, "steps": []}
 	st.used += 1
+	st.honeyCut = 0
 	var steps: Array = []
 	st.moves -= 1
 	var first: Array = [{"k": st.item[i], "i": i, "d": 0.05, "color": -1, "id": st.ids[i]}]
@@ -887,12 +1072,14 @@ static func tap(st: Dictionary, i: int) -> Dictionary:
 	_remove_item(ctx, i, 0.0, "fire", -1)
 	steps.append({"t": "clear", "ev": ctx.ev, "dur": 0.05})
 	_resolve(st, first, [], steps)
+	_spread_honey(st, steps)
 	return {"ok": true, "steps": steps}
 
 
 ## Tools: 0 spoon, 1 wheel (row), 2 honey (column), 3 whisk (shuffle). No move cost.
 static func tool(st: Dictionary, kind: int, i: int) -> Dictionary:
 	st.used += 1
+	st.honeyCut = 0
 	var steps: Array = []
 	if kind == 3:
 		_shuffle(st, steps)
@@ -907,10 +1094,7 @@ static func tool(st: Dictionary, kind: int, i: int) -> Dictionary:
 static func prelevel(st: Dictionary, kinds: Array) -> Array:
 	var ctx := _new_wave(st)
 	for k in kinds.size():
-		var cells: Array = []
-		for i in st.n:
-			if is_fruit(st.item[i]):
-				cells.append(i)
+		var cells := _free_fruit(ctx)
 		if cells.is_empty():
 			break
 		var c: int = cells[rng_int(st, cells.size())]
@@ -920,6 +1104,7 @@ static func prelevel(st: Dictionary, kinds: Array) -> Array:
 		st.item[c] = v
 		st.ids[c] = st.nextId
 		st.nextId += 1
+		ctx.fresh[c] = 1
 		_push(ctx, {"e": "make", "i": c, "id": st.ids[c], "v": v, "d": k * 0.25})
 	return [{"t": "clear", "ev": ctx.ev, "dur": ctx.end + 0.3}]
 
@@ -934,7 +1119,7 @@ static func celebrate(st: Dictionary) -> Dictionary:
 			for k in n:
 				var cells: Array = []
 				for i in st.n:
-					if is_fruit(st.item[i]):
+					if is_fruit(st.item[i]) and st.caramel[i] == 0:
 						cells.append(i)
 				if cells.is_empty():
 					break
@@ -947,7 +1132,7 @@ static func celebrate(st: Dictionary) -> Dictionary:
 			st.moves = 0
 		var list: Array = []
 		for i in st.n:
-			if is_power(st.item[i]):
+			if is_power(st.item[i]) and st.caramel[i] == 0:
 				list.append(i)
 		if list.is_empty():
 			break
@@ -966,7 +1151,7 @@ static func celebrate(st: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------- checks
 static func has_move(st: Dictionary) -> bool:
 	for i in st.n:
-		if st.exists[i] and is_power(st.item[i]):
+		if st.exists[i] and is_power(st.item[i]) and st.caramel[i] == 0:
 			return true
 	return not find_move(st).is_empty()
 
@@ -1004,7 +1189,7 @@ static func find_move(st: Dictionary) -> Array:
 static func _shuffle(st: Dictionary, steps: Array) -> void:
 	var cells: Array = []
 	for i in st.n:
-		if is_fruit(st.item[i]):
+		if is_fruit(st.item[i]) and st.caramel[i] == 0:
 			cells.append(i)
 	var before: Array = []
 	var ids: Array = []
@@ -1085,7 +1270,7 @@ static func goal_move(st: Dictionary) -> Array:
 static func digest(st: Dictionary) -> String:
 	var parts: PackedStringArray = [str(st.moves), str(st.seed), str(st.nextId)]
 	for i in st.n:
-		parts.append("%d:%d:%d" % [st.item[i], st.basket[i], st.cream[i]])
+		parts.append("%d:%d:%d:%d:%d:%d" % [st.item[i], st.basket[i], st.cream[i], st.caramel[i], st.honey[i], st.charge[i]])
 	for g in st.goals:
 		parts.append("%d=%d" % [g.t, g.n])
 	return ",".join(parts)

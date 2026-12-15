@@ -16,7 +16,7 @@ function settled(st) {
     for (let y = 0; y < st.h; y++) {
       const i = y * st.w + x;
       if (!st.exists[i]) continue;
-      if (st.basket[i] > 0) { open = false; continue; }
+      if (st.basket[i] > 0 || st.caramel[i] > 0 || st.item[i] === E.SAMOVAR) { open = false; continue; }
       if (open) assert.notStrictEqual(st.item[i], -1, 'hole at ' + i);
     }
   }
@@ -156,6 +156,106 @@ test('random play keeps the board consistent', () => {
       assert.ok(r.ok);
       settled(st);
       for (const g of st.goals) assert.ok(g.n >= 0);
+    }
+  }
+});
+
+test('caramel locks a fruit: no swap, no fall, two hits free it', () => {
+  const st = E.create(L(['suls', 'IlmI', 'cmcu'], { goals: [{ t: E.G_CARAMEL }] }), 9);
+  assert.strictEqual(st.goals[0].n, 4);
+  assert.ok(!E.canSwap(st, 4, 5));
+  E.tool(st, 0, 4);
+  assert.strictEqual(st.caramel[4], 1);
+  assert.notStrictEqual(st.item[4], -1, 'fruit stays inside');
+  E.tool(st, 0, 4);
+  assert.strictEqual(st.caramel[4], 0);
+  assert.strictEqual(st.goals[0].n, 2);
+});
+
+test('matching a caramel fruit cracks the caramel and keeps the fruit', () => {
+  const st = E.create(L(['sui', 'lsm', 'cul'], { goals: [{ t: E.G_CARAMEL }] }), 3);
+  st.item[2] = 0;
+  assert.ok(!E.canSwap(st, 2, 5));
+  const r = E.swap(st, 1, 4);
+  assert.ok(r.ok);
+  const ev = r.steps[1].ev;
+  assert.ok(ev.some(e => e.e === 'caramel' && e.i === 2));
+  assert.ok(!ev.some(e => e.e === 'pop' && e.i === 2));
+  assert.strictEqual(st.caramel[2], 0);
+});
+
+test('nut shell falls, cracks from neighbours and counts for its goal', () => {
+  const st = E.create(L(['ulm', 'O_c', 'ssl', 'mcu'], { goals: [{ t: E.G_SHELL }] }), 4);
+  E.tool(st, 3, 0); // whisk does not move shells
+  assert.ok(E.isShell(st.item[3]) || E.isShell(st.item[6]) || E.isShell(st.item[9]));
+  const shell = st.item.findIndex(v => E.isShell(v));
+  E.tool(st, 0, shell);
+  const s2 = st.item.findIndex(v => E.isShell(v));
+  assert.strictEqual(st.item[s2], E.SHELL);
+  E.tool(st, 0, s2);
+  assert.strictEqual(st.item.findIndex(v => E.isShell(v)), -1);
+  assert.strictEqual(st.goals[0].n, 0);
+});
+
+test('samovar boils after three hits and pours out two bonuses', () => {
+  const st = E.create(L(['ulmc', 'sTlu', 'cmsl', 'lucm'], { goals: [{ t: E.G_BOIL, n: 1 }] }), 8);
+  E.tool(st, 0, 5); E.tool(st, 0, 5);
+  assert.strictEqual(st.charge[5], 2);
+  const r = E.tool(st, 0, 5);
+  const ev = r.steps[0].ev;
+  assert.ok(ev.some(e => e.e === 'boil'));
+  assert.strictEqual(ev.filter(e => e.e === 'make' && e.from === 5).length, 2);
+  assert.strictEqual(st.goals[0].n, 0);
+  assert.strictEqual(st.item[5], E.SAMOVAR);
+});
+
+test('honey spreads after a move that cleared none, not after one that did', () => {
+  const lvl = L(['ssls', 'umcu', 'lcmc', 'mulm'], { honey: ['....', '....', '....', '...1'], goals: [{ t: E.G_HONEY }] });
+  const st = E.create(lvl, 2);
+  const r = E.swap(st, 2, 3);
+  assert.ok(r.ok);
+  assert.strictEqual(st.goals[0].n, 2);
+  assert.ok(r.steps.some(s => s.t === 'clear' && s.ev.some(e => e.e === 'honey' && e.spread)));
+  const st2 = E.create(L(['umcu', 'lcmc', 'mulm', 'ssls'], { honey: ['....', '....', '....', '1...'], goals: [{ t: E.G_HONEY }] }), 2);
+  const r2 = E.swap(st2, 14, 15);
+  assert.ok(r2.ok);
+  assert.strictEqual(st2.goals[0].n, 0);
+});
+
+test('golden jelly clears two kinds of fruit', () => {
+  const st = E.create(L(['Zsul', 'lmcs', 'cusm', 'smlc']), 6);
+  const r = E.tap(st, 0);
+  assert.ok(r.ok);
+  const beam = r.steps.find(s => s.t === 'clear' && s.ev.some(e => e.e === 'beam')).ev.find(e => e.e === 'beam');
+  const kinds = new Set(beam.list.map(i => E.create(L(['Zsul', 'lmcs', 'cusm', 'smlc']), 6).item[i]));
+  assert.strictEqual(kinds.size, 2);
+});
+
+test('random play with the new obstacles keeps the board consistent', () => {
+  const lvl = {
+    grid: ['#.......#', '..o...O..', '..i.T.I..', '.........', '.Q.....o.', '...i.i...', '..b...b..', '.........', '#.......#'],
+    honey: ['.........', '.........', '.........', '.........', '.........', '.........', '.........', '1.......1', '.........'],
+    moves: 400, colors: 5,
+    goals: [{ t: E.G_SHELL }, { t: E.G_CARAMEL }, { t: E.G_HONEY }, { t: E.G_BOIL, n: 50 }, { t: 1, n: 999 }]
+  };
+  for (let seed = 1; seed <= 40; seed++) {
+    const st = E.create(lvl, seed);
+    settled(st);
+    for (let turn = 0; turn < 50 && st.moves > 0; turn++) {
+      const powers = [];
+      for (let i = 0; i < st.n; i++) if (E.isPower(st.item[i]) && !st.caramel[i]) powers.push(i);
+      let r;
+      if (powers.length && turn % 3 === 0) r = E.tap(st, powers[seed % powers.length]);
+      else {
+        const m = E.findMove(st);
+        assert.ok(m, 'no move after shuffle');
+        r = E.swap(st, m[0], m[1]);
+      }
+      assert.ok(r.ok);
+      settled(st);
+      for (const g of st.goals) assert.ok(g.n >= 0);
+      let h = 0; for (let i = 0; i < st.n; i++) h += st.honey[i];
+      assert.strictEqual(st.goals[2].n, h, 'honey goal tracks the board');
     }
   }
 });
