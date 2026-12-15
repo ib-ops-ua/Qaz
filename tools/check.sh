@@ -6,6 +6,7 @@ mkdir -p build
 for f in web/*.js tests/*.js tools/*.js; do node --check "$f"; done
 node tests/engine.js
 node tests/parity.js
+node tools/i18n.js
 node web/build.js
 git diff --exit-code -- preview/Picnic.html || { echo "preview/Picnic.html is stale: commit the rebuilt file"; exit 1; }
 godot --headless --import >/dev/null 2>&1 || true
