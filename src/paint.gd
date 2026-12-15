@@ -18,6 +18,7 @@ var ci: CanvasItem
 var xf := Transform2D.IDENTITY
 var atlas: Texture2D
 var rects: Dictionary = {}
+var slices: Dictionary = {}
 var scenes: Dictionary = {}
 var fonts: Dictionary = {}
 var zones: Array = []
@@ -41,6 +42,7 @@ func load_assets() -> void:
 	atlas = load("res://art/sprites.webp")
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites.json"))
 	rects = meta.rects
+	slices = meta.get("slices", {})
 	var sc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/scenes.json"))
 	for k in sc.keys():
 		scenes[k] = load("res://art/scenes/%s.webp" % k)
@@ -183,6 +185,75 @@ func rr_shaded(x: float, y: float, w: float, h: float, r: float, top: Color, mid
 	rr(x + 2, y + 2, w - 4, h * 0.42, r, Color(top, 0.55))
 
 
+func has_spr(name: String) -> bool:
+	return rects.has(name)
+
+
+## Nine-slice: corners keep their shape, edges and middle stretch. k scales the corners.
+func nine(name: String, x: float, y: float, w: float, h: float, k := 1.0, alpha := 1.0) -> void:
+	if not rects.has(name):
+		return
+	var r: Array = rects[name]
+	var s: Array = slices.get(name, [r[2] * 0.3, r[3] * 0.3, r[2] * 0.3, r[3] * 0.3])
+	k = minf(k, minf(w / (s[0] + s[2]), h / (s[1] + s[3])))
+	var sx := [float(r[0]), r[0] + s[0], r[0] + r[2] - s[2], float(r[0] + r[2])]
+	var sy := [float(r[1]), r[1] + s[1], r[1] + r[3] - s[3], float(r[1] + r[3])]
+	var dx := [x, x + s[0] * k, x + w - s[2] * k, x + w]
+	var dy := [y, y + s[1] * k, y + h - s[3] * k, y + h]
+	var col := Color(1, 1, 1, alpha)
+	for i in 3:
+		for j in 3:
+			var src := Rect2(sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j])
+			var dst := Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j])
+			if src.size.x > 0 and src.size.y > 0 and dst.size.x > 0 and dst.size.y > 0:
+				ci.draw_texture_rect_region(atlas, dst, src, col)
+
+
+## Three-slice: end caps keep their shape at height h, the middle stretches.
+func three(name: String, x: float, y: float, w: float, h: float, cap_k := 0.5) -> void:
+	if not rects.has(name):
+		return
+	var r: Array = rects[name]
+	var k := h / float(r[3])
+	var cap := minf(r[3] * cap_k, r[2] / 2.0 - 1.0)
+	var dc := minf(cap * k, w / 2.0)
+	ci.draw_texture_rect_region(atlas, Rect2(x, y, dc, h), Rect2(r[0], r[1], cap, r[3]))
+	ci.draw_texture_rect_region(atlas, Rect2(x + dc, y, w - 2 * dc, h), Rect2(r[0] + cap, r[1], r[2] - 2 * cap, r[3]))
+	ci.draw_texture_rect_region(atlas, Rect2(x + w - dc, y, dc, h), Rect2(r[0] + r[2] - cap, r[1], cap, r[3]))
+
+
+const DIGITS := "0123456789+-x/:%"
+
+
+## Numbers drawn with the owner's cartoon digits; tone "c" cream or "g" gold.
+func num(value, x: float, y: float, h: float, tone := "c", align := "center") -> bool:
+	var s := str(value).replace("×", "x").replace("−", "-")
+	var idx: Array = []
+	for ch in s:
+		var i := DIGITS.find(ch)
+		if i < 0 or not rects.has("d%s_%d" % [tone, i]):
+			return false
+		idx.append(i)
+	var ws: Array = []
+	var total := 0.0
+	var gap := -h * 0.06
+	for i in idx:
+		var r: Array = rects["d%s_%d" % [tone, i]]
+		ws.append(r[2] * h / 52.0)
+		total += r[2] * h / 52.0
+	total += gap * (idx.size() - 1)
+	var cx := x if align == "left" else (x - total if align == "right" else x - total / 2)
+	for n in idx.size():
+		var r: Array = rects["d%s_%d" % [tone, idx[n]]]
+		var dh: float = r[3] * h / 52.0
+		ci.draw_texture_rect_region(atlas, Rect2(cx, y - dh / 2, ws[n], dh), Rect2(r[0], r[1], r[2], r[3]))
+		cx += ws[n] + gap
+	return true
+
+
+const BTN_ART := {"green": "ui_btn_green", "gold": "ui_btn_yellow", "berry": "ui_btn_red", "plum": "ui_btn_purple", "off": "ui_btn_gray", "teal": "ui_btn_blue", "light": "ui_plate"}
+
+
 func wood(x: float, y: float, w: float, h: float, r: float) -> void:
 	rr(x, y + 4, w, h, r, Color("#6b3410"))
 	rr_shaded(x, y, w, h, r, Color("#f2b066"), Color("#c97a30"), Color("#a85d1f"), Color("#7a3d12"), 1.5)
@@ -243,9 +314,16 @@ func button(id: String, label: String, x: float, y: float, w: float, h: float, f
 		push_xf(xf * Transform2D(0.0, Vector2(pulse, pulse), 0.0, Vector2(x + w / 2, y + h / 2) * (1.0 - pulse)))
 	var dy := 3.0 if pressed(id) else 0.0
 	var r := minf(h * 0.42, 22.0)
-	rr(x, y + 5, w, h, r, c[3])
-	rr_shaded(x, y + dy, w, h, r, c[0], c[1], c[2], Color(1, 0.94, 0.75, 0.9), 2.0)
-	rr(x + w * 0.08, y + dy + 3, w * 0.84, h * 0.3, r * 0.7, Color(1, 1, 1, 0.25))
+	var art: String = BTN_ART.get(tone, "")
+	if art != "" and rects.has(art):
+		if tone == "light":
+			nine(art, x, y + dy, w, h + 4, 0.8)
+		else:
+			three(art, x - 3, y + dy - 2, w + 6, h + 9)
+	else:
+		rr(x, y + 5, w, h, r, c[3])
+		rr_shaded(x, y + dy, w, h, r, c[0], c[1], c[2], Color(1, 0.94, 0.75, 0.9), 2.0)
+		rr(x + w * 0.08, y + dy + 3, w * 0.84, h * 0.3, r * 0.7, Color(1, 1, 1, 0.25))
 	var tx := x + w / 2
 	if o.has("icon"):
 		var isz: float = o.get("iconSize", h * 0.62)
@@ -265,6 +343,13 @@ func button(id: String, label: String, x: float, y: float, w: float, h: float, f
 
 func round_button(id: String, x: float, y: float, d: float, icon: String, fn: Callable, o := {}) -> void:
 	var dy := 2.0 if pressed(id) else 0.0
+	if rects.has("ui_rb_green") and not o.get("active", false):
+		spr("ui_rb_green", x, y + dy + d * 0.02, d * 1.08, 0.6 if o.get("disabled", false) else 1.0)
+		if icon != "":
+			spr(icon, x, y + dy, d * float(o.get("iconScale", 0.7)) * 0.9, 0.55 if o.get("disabled", false) else 1.0)
+		if fn.is_valid():
+			zone(id, x - d / 2, y - d / 2, d, d + 4, fn, o)
+		return
 	circle(x, y + 4, d / 2, Color(o.get("dark", "#0b5246")))
 	var cols: Array
 	if o.get("active", false):

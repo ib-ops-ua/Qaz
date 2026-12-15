@@ -19,6 +19,7 @@ from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(__file__))
 from art_ui import build_ui  # noqa: E402
 from art_new import build_new  # noqa: E402
+import art_ui3  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 ART = os.path.join(ROOT, 'art')
@@ -278,6 +279,12 @@ def main():
     sprites['avatar'] = avatar()
     sprites.update(moods())
     sprites.update(power_parts())
+    kit, slices = art_ui3.build()
+    sprites.update(kit)
+    for old, new in (('close', 'ui_rb_close'), ('gear', 'ui_rb_gear'), ('plus', 'ui_rb_plus')):
+        if new in kit:
+            im = kit[new]
+            sprites[old] = im.resize((sprites[old].width, round(sprites[old].width * im.height / im.width)), Image.LANCZOS)
     if 'p_lem_jug' in sprites:
         jug, size = sprites['p_lem_jug'], sprites['t_lemonade'].size
         k = size[1] * 0.92 / jug.height
@@ -296,7 +303,8 @@ def main():
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
     with open(os.path.join(ART, 'sprites.json'), 'w') as f:
-        json.dump({'image': 'sprites.webp', 'size': list(sheet.size), 'rects': dict(sorted(rects.items()))}, f, indent=1)
+        json.dump({'image': 'sprites.webp', 'size': list(sheet.size), 'rects': dict(sorted(rects.items())),
+                   'slices': dict(sorted(slices.items()))}, f, indent=1)
     meta = {}
     all_scenes = scenes()
     all_scenes.update(chapter_scenes(all_scenes))

@@ -128,7 +128,8 @@
     return Promise.all(jobs);
   };
 
-  const RECTS = DATA.sprites.rects;
+  const RECTS = DATA.sprites.rects, SLICES = DATA.sprites.slices || {};
+  PK.hasSpr = (name) => !!RECTS[name];
   // Draw sprite centred at (x, y); size is the drawn width.
   PK.spr = function (name, x, y, size, alpha, rot, sy) {
     const r = RECTS[name];
@@ -238,6 +239,47 @@
   };
 
   // Warm wood frame used by panels, the board and buttons.
+  // Nine-slice: corners keep their shape, edges and middle stretch. k scales the corners.
+  PK.nine = function (name, x, y, w, h, k, alpha) {
+    const r = RECTS[name];
+    if (!r) return;
+    const s = SLICES[name] || [r[2] * 0.3, r[3] * 0.3, r[2] * 0.3, r[3] * 0.3];
+    k = Math.min(k || 1, w / (s[0] + s[2]), h / (s[1] + s[3]));
+    const sx = [r[0], r[0] + s[0], r[0] + r[2] - s[2], r[0] + r[2]], sy = [r[1], r[1] + s[1], r[1] + r[3] - s[3], r[1] + r[3]];
+    const dx = [x, x + s[0] * k, x + w - s[2] * k, x + w], dy = [y, y + s[1] * k, y + h - s[3] * k, y + h];
+    if (alpha !== undefined) ctx.globalAlpha = alpha;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const sw = sx[i + 1] - sx[i], sh = sy[j + 1] - sy[j], dw = dx[i + 1] - dx[i], dh = dy[j + 1] - dy[j];
+      if (sw > 0 && sh > 0 && dw > 0 && dh > 0) ctx.drawImage(PK.img.sprites, sx[i], sy[j], sw, sh, dx[i], dy[j], dw, dh);
+    }
+    ctx.globalAlpha = 1;
+  };
+  // Three-slice: end caps keep their shape at height h, the middle stretches.
+  PK.three = function (name, x, y, w, h, capK) {
+    const r = RECTS[name];
+    if (!r) return;
+    const k = h / r[3], cap = Math.min(r[3] * (capK || 0.5), r[2] / 2 - 1);
+    const dc = Math.min(cap * k, w / 2);
+    ctx.drawImage(PK.img.sprites, r[0], r[1], cap, r[3], x, y, dc, h);
+    ctx.drawImage(PK.img.sprites, r[0] + cap, r[1], r[2] - 2 * cap, r[3], x + dc, y, w - 2 * dc, h);
+    ctx.drawImage(PK.img.sprites, r[0] + r[2] - cap, r[1], cap, r[3], x + w - dc, y, dc, h);
+  };
+  // Numbers drawn with the owner's cartoon digits; tone 'c' cream or 'g' gold.
+  const DIGITS = '0123456789+-x/:%';
+  PK.num = function (str, x, y, h, tone, align) {
+    str = String(str).replace('×', 'x').replace('−', '-');
+    const parts = [...str].map(ch => DIGITS.indexOf(ch));
+    if (parts.some(i => i < 0 || !RECTS['d' + (tone || 'c') + '_' + i])) return false;
+    const ws = parts.map(i => { const r = RECTS['d' + (tone || 'c') + '_' + i]; return r[2] * (h / 52); });
+    const gap = -h * 0.06, total = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1);
+    let cx = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
+    parts.forEach((i, k) => {
+      const r = RECTS['d' + (tone || 'c') + '_' + i], dh = r[3] * (h / 52);
+      ctx.drawImage(PK.img.sprites, r[0], r[1], r[2], r[3], cx, y - dh / 2 + (i >= 10 && i !== 13 ? 0 : 0), ws[k], dh);
+      cx += ws[k] + gap;
+    });
+    return true;
+  };
   PK.wood = function (x, y, w, h, r) {
     PK.fillRR(x, y + 4, w, h, r, '#6b3410');
     PK.fillRR(x, y, w, h, r, PK.grad(x, y, x, y + h, ['#e8a052', '#c97a30', '#a85d1f']), '#7a3d12', 1.5);
@@ -281,6 +323,7 @@
     plum: ['#e0b4ff', '#a45ae6', '#7a32c2', '#4a137a', '#fffde8'],
     off: ['#eee6d2', '#ddd2b8', '#cbbd9e', '#9a8a68', '#7a6a50']
   };
+  const BTN_ART = { green: 'ui_btn_green', gold: 'ui_btn_yellow', berry: 'ui_btn_red', plum: 'ui_btn_purple', off: 'ui_btn_gray', teal: 'ui_btn_blue', light: 'ui_plate' };
   PK.button = function (id, label, x, y, w, h, fn, tone, o) {
     o = o || {};
     const c = TONES[tone || 'green'];
@@ -289,9 +332,15 @@
     ctx.save();
     if (pulse !== 1) { ctx.translate(x + w / 2, y + h / 2); ctx.scale(pulse, pulse); ctx.translate(-x - w / 2, -y - h / 2); }
     const dy = down ? 3 : 0, r = Math.min(h * 0.42, 22);
-    PK.fillRR(x, y + 5, w, h, r, c[3]);
-    PK.fillRR(x, y + dy, w, h, r, PK.grad(x, y + dy, x, y + dy + h, [c[0], c[1], c[2]]), 'rgba(255,240,190,0.9)', 2);
-    PK.fillRR(x + w * 0.08, y + dy + 3, w * 0.84, h * 0.32, r * 0.7, 'rgba(255,255,255,0.28)');
+    const art = BTN_ART[tone || 'green'];
+    if (art && RECTS[art]) {
+      if (tone === 'light') PK.nine(art, x, y + dy, w, h + 4, 0.8);
+      else PK.three(art, x - 3, y + dy - 2, w + 6, h + 9);
+    } else {
+      PK.fillRR(x, y + 5, w, h, r, c[3]);
+      PK.fillRR(x, y + dy, w, h, r, PK.grad(x, y + dy, x, y + dy + h, [c[0], c[1], c[2]]), 'rgba(255,240,190,0.9)', 2);
+      PK.fillRR(x + w * 0.08, y + dy + 3, w * 0.84, h * 0.32, r * 0.7, 'rgba(255,255,255,0.28)');
+    }
     let tx = x + w / 2;
     if (o.icon) {
       const isz = o.iconSize || h * 0.62;
@@ -309,6 +358,12 @@
     o = o || {};
     const down = PK.press && PK.press.id === id && PK.press.inside;
     const dy = down ? 2 : 0;
+    if (RECTS.ui_rb_green && !o.active) {
+      PK.spr('ui_rb_green', x, y + dy + d * 0.02, d * 1.08, o.disabled ? 0.6 : 1);
+      if (icon) PK.spr(icon, x, y + dy, d * (o.iconScale || 0.7) * 0.9, o.disabled ? 0.55 : 1);
+      if (fn) PK.zone(id, x - d / 2, y - d / 2, d, d + 4, fn, o);
+      return;
+    }
     ctx.beginPath(); ctx.arc(x, y + 4, d / 2, 0, Math.PI * 2); ctx.fillStyle = o.dark || '#0b5246'; ctx.fill();
     ctx.beginPath(); ctx.arc(x, y + dy, d / 2, 0, Math.PI * 2);
     ctx.fillStyle = o.active ? PK.grad(x, y - d / 2, x, y + d / 2, ['#fff59a', '#ffc93a', '#ef9612']) :

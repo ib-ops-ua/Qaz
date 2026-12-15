@@ -177,8 +177,7 @@ func _card(w: float, h: float, title: String, closable: bool) -> Dictionary:
 	p.ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.12, 0.09, 0.62 * minf(1.0, k * 2.0)))
 	var c := Vector2(W / 2, y + h / 2)
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, c * (1.0 - s)))
-	p.wood(x, y, w, h, 26)
-	p.paper(x + 8, y + 8, w - 16, h - 16, 20)
+	p.nine("ui_panel", x - 10, y - 8, w + 20, h + 20, 0.72)
 	if title != "":
 		_ribbon(title, W / 2, y + 4, minf(w * 0.86, 330))
 	return {"x": x, "y": y, "w": w, "h": h, "closable": closable}
@@ -191,7 +190,15 @@ func _card_end(c: Dictionary) -> void:
 	p.reset_xf()
 
 
-func _ribbon(label: String, cx: float, y: float, w: float) -> void:
+func _ribbon(label: String, cx: float, y: float, w: float, art := "ui_ribbon_green", big := false) -> void:
+	if p.has_spr(art):
+		var rh := 70.0 if big else 58.0
+		var rw := w + 70.0
+		p.three(art, cx - rw / 2, y - rh / 2 + 2, rw, rh, 1.05)
+		var stroke := Color("#6a2a08") if big else (Color("#6e1016") if art == "ui_ribbon_red" else Color("#0f4d12"))
+		if label != "":
+			p.text(label, cx, y + (0.0 if big else 1.0), 36.0 if big else 26.0, Color("#ffe14a") if big else Color("#fffdf0"), "center", 900, w - 30, stroke, 7.0 if big else 5.0)
+		return
 	var h := 48.0
 	for sgn in [-1.0, 1.0]:
 		p.poly(PackedVector2Array([
@@ -349,8 +356,7 @@ func _home_draw() -> void:
 		pw = W - 16
 		ph = H - py - 8
 		p.gingham(0, L.sh - 8, W, H - L.sh + 8, 16)
-	p.wood(px, py, pw, ph, 24)
-	p.paper(px + 7, py + 7, pw - 14, ph - 14, 19)
+	p.nine("ui_panel", px - 8, py - 8, pw + 16, ph + 16, 0.72)
 	var cx := px + pw / 2
 	var inner := pw - 40
 	var u := minf(ph / 290.0, 1.25)
@@ -525,8 +531,7 @@ func play_draw_over() -> void:
 func _goal_card(x: float, y: float, w: float, h: float, vertical: bool) -> void:
 	var gs: Array = b.st.goals
 	var n := gs.size()
-	p.wood(x, y, w, h, 18)
-	p.paper(x + 5, y + 5, w - 10, h - 10, 14)
+	p.nine("ui_goals", x - 4, y - 4, w + 8, h + 10, 0.7)
 	goal_pos = []
 	var title := T("level", {"n": int(lvl.id)})
 	if vertical:
@@ -561,11 +566,11 @@ func _slot(k: int, g: Dictionary, x: float, y: float, size: float, tx: float) ->
 func _moves_card(x: float, y: float, w: float, h: float) -> void:
 	var m: int = b.st.moves
 	var low := m <= 5
-	p.wood(x, y, w, h, 18)
-	p.rr_shaded(x + 5, y + 5, w - 10, h - 10, 14, Color("#22b08f"), Color("#16a085"), Color("#0b6d5c"))
-	p.text(T("moves"), x + w / 2, y + h * 0.26, minf(17.0, h * 0.2), Color("#e8fff4"), "center", 800)
+	p.nine("ui_moves", x - 3, y - 3, w + 6, h + 8, 0.75)
+	p.text(T("moves"), x + w / 2, y + h * 0.26, minf(17.0, h * 0.2), Color("#e8fff4"), "center", 800, 0.0, Color("#0a3a22"), 3)
 	var pulse := 1.0 + sin(main.now * 8.0) * 0.07 if low else 1.0
-	p.text(m, x + w / 2, y + h * 0.63, minf(44.0, h * 0.46) * pulse, Color("#ffb46b") if low else Color("#fffdf0"), "center", 900, 0.0, Color("#064a40"), 4)
+	if not p.num(m, x + w / 2, y + h * 0.63, minf(46.0, h * 0.48) * pulse, "g" if low else "c"):
+		p.text(m, x + w / 2, y + h * 0.63, minf(44.0, h * 0.46) * pulse, Color("#ffb46b") if low else Color("#fffdf0"), "center", 900, 0.0, Color("#064a40"), 4)
 
 
 func _top_hud(L: Dictionary) -> void:
@@ -1051,29 +1056,20 @@ func _pop_win(pp: Dictionary) -> void:
 	var c := _card(380, 480, T("level", {"n": int(lvl.id)}), false)
 	var cx: float = main.W / 2 + 14
 	var cy: float = c.y + 196
-	# Tablecloth hanging under the card, with flowers and nuts on the corners.
-	p.gingham(c.x + 26, c.y + c.h - 10, c.w - 52, 30, 9)
-	p.spr("deco_flower", c.x + 22, c.y + c.h - 10, 64, 1.0, -0.3)
-	p.spr("deco_nut", c.x + 58, c.y + c.h + 2, 40, 1.0, 0.2)
-	p.spr("deco_flower", c.x + c.w - 22, c.y + c.h - 10, 64, 1.0, 0.3)
-	p.spr("deco_flower", c.x + 20, c.y + 22, 54, 1.0, -0.6)
-	p.spr("deco_flower", c.x + c.w - 20, c.y + 22, 54, 1.0, 0.6)
-	for k in 14:
-		var a: float = main.now * 0.35 + k * PI / 7
-		p.poly(PackedVector2Array([Vector2(cx, cy), Vector2(cx + cos(a - 0.11) * 130, cy + sin(a - 0.11) * 130), Vector2(cx + cos(a + 0.11) * 130, cy + sin(a + 0.11) * 130)]), Color(1, 0.84, 0.35, 0.28))
-	p.spr("fx_glow", cx, cy, 240, 0.85, 0.0, Color(1, 0.97, 0.78))
+	p.three("ui_cloth", c.x + 14, c.y + c.h - 18, c.w - 28, 44, 1.4)
+	p.spr("deco_flower2", c.x + 30, c.y + c.h - 14, 84, 1.0, -0.15)
+	p.spr("deco_nuts", c.x + c.w - 34, c.y + c.h - 10, 70, 1.0, 0.1)
+	p.spr("fx_sunburst", cx, cy, 300, 0.75, main.now * 0.3)
+	p.spr("fx_glow2", cx, cy, 230, 0.7)
 	var k2 := clampf((main.now - pp.t0 - 0.2) / 0.5, 0.0, 1.0)
-	p.spr("star_big", cx, cy, 160 * ease_elastic(k2))
-	for j in 4:
-		var a2: float = j * 1.7 + main.now * 0.8
-		var r: float = 96 + 8 * sin(main.now * 3 + j)
-		p.spr("fx_spark", cx + cos(a2) * r, cy + sin(a2) * r * 0.8, 18 + 6 * sin(main.now * 5 + j), 0.9)
+	p.spr("ui_star", cx, cy, 150 * ease_elastic(k2))
+	p.spr("fx_sparks", cx + 6, cy - 6, 200, 0.5 + 0.35 * sin(main.now * 4.0))
 	var res: Dictionary = pp.get("res", {"stars": 1})
 	if int(res.get("stars", 0)) > 0:
-		p.text("+%d" % int(res.stars), cx + 78, cy + 50, 36, Color("#fffdf0"), "center", 900, 0.0, Color("#6a2a08"), 7)
-	_banner(T("great"), main.W / 2, c.y + 78, minf(c.w - 90, 280))
-	p.spr("i_coins1", cx - 44, c.y + 320, 62)
-	p.text("+%d" % int(pp.coins), cx + 22, c.y + 322, 34, Color("#fffdf0"), "center", 900, 0.0, Color("#6a2a08"), 7)
+		p.num("+%d" % int(res.stars), cx + 76, cy + 54, 40, "c")
+	_ribbon(T("great"), main.W / 2, c.y + 80, minf(c.w - 120, 250), "ui_ribbon_red", true)
+	p.spr("ui_coins", cx - 40, c.y + 322, 76)
+	p.num("+%d" % int(pp.coins), cx + 12, c.y + 324, 40, "c", "left")
 	var extra: Array = []
 	if int(res.get("piggy", 0)) > 0:
 		extra.append(["i_piggy", "+%d" % int(res.piggy)])
@@ -1083,12 +1079,12 @@ func _pop_win(pp: Dictionary) -> void:
 		extra.append(["i_streak%d" % L().streak_level(), "×%d" % int(P().streak)])
 	for k in extra.size():
 		var ex := cx + (k - (extra.size() - 1) / 2.0) * 92
-		p.spr(extra[k][0], ex - 18, c.y + 366, 30)
-		p.text(extra[k][1], ex + 14, c.y + 367, 15, Color("#5a2a08"), "center", 900)
-	# Krykhta dances on the left edge of the card.
+		p.spr(extra[k][0], ex - 18, c.y + 368, 30)
+		if not p.num(extra[k][1], ex + 4, c.y + 369, 22, "c", "left"):
+			p.text(extra[k][1], ex + 14, c.y + 369, 15, Color("#5a2a08"), "center", 900)
 	var hop := absf(sin(main.now * 4.0)) * 8.0
-	p.spr("kr_wave", c.x + 34, c.y + 250 - hop, 150, 1.0, sin(main.now * 4.0) * 0.05)
-	p.button("win-next", T("next"), main.W / 2 - 110, c.y + c.h - 86, 220, 62, func(): go_home(true), "green", {"size": 30, "pulse": true})
+	p.spr("kr_jump", c.x + 46, c.y + 252 - hop, 136, 1.0, sin(main.now * 4.0) * 0.05)
+	p.button("win-next", T("next"), main.W / 2 - 110, c.y + c.h - 92, 220, 62, func(): go_home(true), "green", {"size": 30, "pulse": true})
 	_card_end(c)
 
 
@@ -1140,7 +1136,7 @@ func _pop_lost(_pp: Dictionary) -> void:
 	var c := _card(360, 320, T("level", {"n": int(lvl.get("id", 0))}), false)
 	var cx: float = main.W / 2
 	p.text(T("failed"), cx, c.y + 66, 26, Color("#b0402a"), "center", 900)
-	p.spr("mood_think", c.x + 64, c.y + 126, 96)
+	p.spr("kr_cry", c.x + 56, c.y + 130, 92)
 	p.spr("life", cx - 26, c.y + 130, 64, 0.5)
 	p.text("−1", cx + 26, c.y + 132, 30, Color("#b0402a"), "center", 900)
 	if main.lives() > 0:
@@ -1399,7 +1395,7 @@ func _draw_banner() -> void:
 	var s := maxf(0.01, ease_back(k))
 	var cy := H * 0.42
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, Vector2(W / 2, cy) * (1.0 - s)))
-	p.spr("mood_yum", W / 2, cy - 100, 146)
+	p.spr("kr_cake", W / 2, cy - 104, 146)
 	_ribbon("", W / 2, cy + 14, minf(W - 30, 360.0))
 	p.text(banner.text, W / 2, cy + 12, 46, Color("#fff5b8"), "center", 900, 0.0, Color("#7a3d12"), 7)
 	p.reset_xf()
