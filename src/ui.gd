@@ -1268,7 +1268,7 @@ func _pop_settings(_pp: Dictionary) -> void:
 	p.button("lang", T("language") + ": " + main.lang_name(main.lang), cx - 120, c.y + 128, 240, 52, func(): open("lang", {"page": -1}), "light", {"size": 20})
 	p.button("help", T("howTo"), cx - 120, c.y + 192, 240, 52, func(): open("help"), "light", {"size": 20})
 	p.text(T("saved") if main.storage_ok else T("noStorage"), cx, c.y + 276, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
-	p.text(T("title") + " · 4.1", cx, c.y + 300, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.text(T("title") + " · 4.2", cx, c.y + 300, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
 	p.button("set-ok", T("done"), cx - 90, c.y + c.h - 70, 180, 50, close, "green", {"size": 22})
 	_card_end(c)
 
@@ -1662,7 +1662,7 @@ func _pop_race(_pp: Dictionary) -> void:
 		var bw: float = c.w - 300
 		var bx: float = c.x + c.w - 40 - bw
 		_bar(bx, y + rh / 2 - 13, bw, 18, float(row.score) / float(R.target), Color("#58c447"))
-		p.text("%d/%d" % [int(row.score), int(R.target)], bx + bw / 2, y + rh / 2 - 3, 11, Color("#11402a"), "center", 900)
+		p.text("%d/%d" % [int(row.score), int(R.target)], bx + bw / 2, y + rh / 2 - 3, 11, Color("#fffdf0"), "center", 900, 0.0, Color("#11402a"), 3)
 	var py: float = top + rows.size() * rh + 8
 	for k in R.prizes.size():
 		var x: float = cx + (k - 1) * 110

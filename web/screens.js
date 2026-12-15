@@ -1134,7 +1134,7 @@
     PK.button('lang', T('language') + ': ' + PK.langName(PK.lang), cx - 120, c.y + 128, 240, 52, () => S.open('lang', { page: -1 }), 'light', { size: 20 });
     PK.button('help', T('howTo'), cx - 120, c.y + 192, 240, 52, () => S.open('help'), 'light', { size: 20 });
     PK.text(PK.storage ? T('saved') : T('noStorage'), cx, c.y + 276, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
-    PK.text(T('title') + ' · 4.1', cx, c.y + 300, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.text(T('title') + ' · 4.2', cx, c.y + 300, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
     PK.button('set-ok', T('done'), cx - 90, c.y + c.h - 70, 180, 50, () => S.close(), 'green', { size: 22 });
     c.after();
   };

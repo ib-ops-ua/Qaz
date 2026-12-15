@@ -9,6 +9,7 @@ art/sprites.webp + sprites.json ───┤
    web/board.js                    src/board_view.gd ← відтворення кроків, ввід на полі
    web/screens.js                  src/ui.gd          ← екрани, вікна, мета, потік гри
    web/fx.js, base.js, main.js     src/fx.gd, paint.gd, main.gd
+   web/live.js                     src/live.gd, store.gd ← події, крамничка, покупки
         │                               │
    preview/Picnic.html             Android APK (CI)
 ```
