@@ -10,6 +10,7 @@
 // ============================================================
 (function () {
   'use strict';
+  const T = (k, p) => window.PK.T(k, p);
   const PK = window.PK, ctx = PK.ctx, E = PK.E, FX = PK.FX, B = PK.B, META = PK.META, EC = META.economy;
   const S = PK.S = {
     screen: 'home', pops: [], tool: -1, lvl: null, st: null, bumps: {}, goalPos: [], toastMsg: '', toastT: -9,
@@ -28,7 +29,7 @@
     const L = PK.LEVELS;
     if (n <= L.length) return L[n - 1];
     const base = L[50 + (n - L.length - 1) % (L.length - 50)];
-    return Object.assign({}, base, { id: n, moves: Math.max(15, base.moves - 2), name: base.name, tutorial: null, unlock: null });
+    return Object.assign({}, base, { id: n, moves: Math.max(15, base.moves - 2), tutorial: null, unlock: null });
   };
   S.open = function (kind, data) { S.pops.push(Object.assign({ kind, t0: PK.now }, data || {})); };
   S.close = function () { S.pops.pop(); };
@@ -179,9 +180,9 @@
     const cx = px + pw / 2, inner = pw - 40;
     const u = Math.min(ph / 290, 1.25);
     let y = py + 30 * u;
-    PK.text('Розділ ' + (P().chapter + 1) + ' · ' + ch.name, cx, y, 22 * u, '#0b5a4c', { weight: 900, maxW: inner });
+    PK.text(T('chapter', { n: P().chapter + 1, name: PK.chText('name') }), cx, y, 22 * u, '#0b5a4c', { weight: 900, maxW: inner });
     y += 34 * u;
-    const story = PK.chapterDone() ? ch.done : ch.story;
+    const story = PK.chText(PK.chapterDone() ? 'done' : 'story');
     const sl = PK.wrap(story, inner, 15.5 * u, 700).length;
     PK.para(story, cx, y + (sl - 1) * 9.5 * u, inner, 15.5 * u, '#6b3410');
     y += (24 + sl * 19) * u;
@@ -196,15 +197,15 @@
     const lw = (inner - gap) * 0.58, tw = inner - gap - lw;
     const lx = cx - inner / 2;
     const n = P().level;
-    const playLabel = P().run ? 'Продовжити' : 'Рівень ' + n;
+    const playLabel = P().run ? T('continue') : T('level', { n });
     PK.button('play', playLabel, lx, y, lw, bH, () => S.openStart(), 'green', { pulse: !S.pops.length, size: 26 * Math.min(1, u) });
     const canBuild = !PK.chapterDone() && nextTaskCost() <= P().stars;
-    PK.button('tasks', 'Завдання', lx + lw + gap, y, tw, bH, () => S.openTasks(), 'teal', { icon: 'star', pulse: canBuild && !S.pops.length, size: 19 * Math.min(1, u) });
+    PK.button('tasks', T('tasks'), lx + lw + gap, y, tw, bH, () => S.openTasks(), 'teal', { icon: 'star', pulse: canBuild && !S.pops.length, size: 19 * Math.min(1, u) });
     if (P().stars > 0) PK.badge(lx + lw + gap + tw - 6, y + 4, 13, P().stars, '#ff5a5a');
     S.tasksBtn = { x: lx + lw + gap + tw / 2, y: y + bH / 2 };
     y += bH + 18 * u;
     const lives = PK.lives();
-    const note = !PK.storage ? 'Прогрес не зберігається в цьому браузері' : lives < EC.maxLives ? 'Наступне життя через ' + PK.clock(PK.nextLifeIn()) : 'Кафе «Під ліщиною» чекає на гостей';
+    const note = !PK.storage ? T('noStorage') : lives < EC.maxLives ? T('nextLife', { t: PK.clock(PK.nextLifeIn()) }) : T('cafeWaits');
     if (y < py + ph - 12) PK.text(note, cx, Math.min(y, py + ph - 22), 13 * u, '#8a5a2a', { weight: 700, maxW: inner });
     topBar(10, false);
     if (S.homePointer && canBuild && !S.pops.length) {
@@ -251,7 +252,7 @@
 
   function buildTask(k) {
     const ch = PK.chapter(), t = ch.tasks[k];
-    if (P().stars < t.cost) { S.toast('Потрібно ще ' + (t.cost - P().stars) + ' ★ — пройди рівень!'); return; }
+    if (P().stars < t.cost) { S.toast(T('needStars', { n: t.cost - P().stars })); return; }
     P().stars -= t.cost; S.starsShown = P().stars;
     P().built.push(k);
     PK.save();
@@ -305,7 +306,7 @@
     FX.drawParts();
     if (S.tool >= 0) {
       const t = META.tools[S.tool];
-      S.bubble(t.name + ': ' + t.hint.toLowerCase(), B.rect.y - 14, false);
+      S.bubble(T('tool.' + t.id) + ': ' + T('tool.' + t.id + '.hint'), B.rect.y - 14, false);
     }
     B.drawTutorial();
     if (S.toastMsg && PK.now - S.toastT < 1.6) {
@@ -323,13 +324,13 @@
     PK.wood(x, y, w, h, 18);
     PK.paper(x + 5, y + 5, w - 10, h - 10, 14);
     S.goalPos = [];
-    const title = 'Рівень ' + S.lvl.id;
+    const title = T('level', { n: S.lvl.id });
     if (vertical) {
       PK.text(title, x + w / 2, y + 22, 17, '#0b5a4c', { weight: 900, maxW: w - 20 });
       const top = y + 40, slot = Math.min(56, (h - 50) / n);
       gs.forEach((g, k) => slotDraw(k, g, x + w * 0.34, top + slot * (k + 0.5), Math.min(slot * 0.82, 46), x + w * 0.66));
     } else {
-      PK.text(title + ' · ' + S.lvl.name, x + w / 2, y + 18, 14, '#0b5a4c', { weight: 900, maxW: w - 24 });
+      PK.text(title, x + w / 2, y + 18, 14, '#0b5a4c', { weight: 900, maxW: w - 24 });
       const size = Math.min(h * 0.46, 44, (w - 20) / n * 0.48), gap = (w - 20) / n;
       gs.forEach((g, k) => {
         const cx = x + 10 + gap * (k + 0.5) - size * 0.32;
@@ -349,7 +350,7 @@
     const m = B.st.moves, low = m <= 5;
     PK.wood(x, y, w, h, 18);
     PK.fillRR(x + 5, y + 5, w - 10, h - 10, 14, PK.grad(0, y, 0, y + h, ['#16a085', '#0b6d5c']));
-    PK.text('Ходи', x + w / 2, y + h * 0.26, Math.min(17, h * 0.2), '#e8fff4', { weight: 800 });
+    PK.text(T('moves'), x + w / 2, y + h * 0.26, Math.min(17, h * 0.2), '#e8fff4', { weight: 800 });
     const pulse = low ? 1 + Math.sin(PK.now * 8) * 0.07 : 1;
     PK.text(m, x + w / 2, y + h * 0.63, Math.min(44, h * 0.46) * pulse, low ? '#ffb46b' : '#fffdf0', { weight: 900, stroke: '#064a40', strokeW: 4 });
   }
@@ -385,7 +386,7 @@
       const [x, y, d] = pos(k + 1);
       const key = PK.toolKeys[k], open = PK.unlocked(key);
       if (!open) {
-        PK.roundButton('tool' + k, x, y, d, 'lock', () => S.toast('Відкриється на рівні ' + META.unlocks[key].level), { disabled: true, iconScale: 0.5 });
+        PK.roundButton('tool' + k, x, y, d, 'lock', () => S.toast(T('unlocksAt', { n: META.unlocks[key].level })), { disabled: true, iconScale: 0.5 });
         return;
       }
       PK.roundButton('tool' + k, x, y, d, t.sprite, () => S.pickTool(k), { active: S.tool === k, iconScale: 0.78 });
@@ -413,7 +414,7 @@
       ctx.beginPath(); ctx.arc(x + 40, y + h / 2, 30, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = '#e08a3a'; ctx.stroke();
       tx = x + 78 + (w - 88) / 2;
     }
-    lines.forEach((l, k) => PK.text(l, tx, y + h / 2 + (k - (lines.length - 1) / 2) * 21, 17, '#5a2a08', { weight: 800 }));
+    lines.forEach((l, k) => PK.text(l, tx, y + h / 2 + (k - (lines.length - 1) / 2) * 21, 17, '#5a2a08', { weight: 800, maxW: w - (avatar ? 92 : 24) }));
   };
 
   // ---------------------------------------------------------------- flow
@@ -550,7 +551,7 @@
     if (lv.id === P().level) { P().level++; P().stars++; }
     P().coins += coins;
     PK.save();
-    S.banner = { t0: PK.now, text: 'Смачно!' };
+    S.banner = { t0: PK.now, text: T('yummy') };
     PK.sound('win');
     FX.confetti(PK.W * 0.25, PK.H * 0.55, 40, 1.4);
     FX.confetti(PK.W * 0.75, PK.H * 0.55, 40, 1.4);
@@ -593,23 +594,22 @@
   const POP = {};
 
   POP.start = function (p) {
-    const lv = p.lvl, open = PK.unlocked('boost'), h = open ? 440 : 400;
-    const c = card(380, h, 'Рівень ' + lv.id, () => S.close());
+    const lv = p.lvl, open = PK.unlocked('boost'), h = open ? 414 : 374;
+    const c = card(380, h, T('level', { n: lv.id }), () => S.close());
     const cx = PK.W / 2;
     let y = c.y + 50;
-    PK.text(lv.name, cx, y, 20, '#6b3410', { weight: 900, maxW: c.w - 50 });
-    y += 30;
+    y += 4;
     PK.fillRR(c.x + 28, y, c.w - 56, 104, 16, 'rgba(160,100,40,0.12)', 'rgba(160,100,40,0.35)', 1.5);
-    PK.text('Ціль', cx, y + 18, 17, '#0b5a4c', { weight: 900 });
+    PK.text(T('goal'), cx, y + 18, 17, '#0b5a4c', { weight: 900 });
     const pre = E.create(lv, 1);
     goalRow(pre.goals, cx, y + 64, 46);
     y += 122;
-    PK.text('Бонуси на старт', cx, y + 4, 16, '#0b5a4c', { weight: 900 });
+    PK.text(T('startBoosts'), cx, y + 4, 16, '#0b5a4c', { weight: 900 });
     y += 46;
     META.boosts.forEach((b, k) => {
       const x = cx + (k - 1) * 84, d = 66;
       if (!open) {
-        PK.roundButton('boost' + k, x, y, d, 'lock', () => S.toast('Відкриється на рівні ' + META.unlocks.boost.level), { disabled: true, iconScale: 0.5 });
+        PK.roundButton('boost' + k, x, y, d, 'lock', () => S.toast(T('unlocksAt', { n: META.unlocks.boost.level })), { disabled: true, iconScale: 0.5 });
         return;
       }
       const cnt = P().boosts[k];
@@ -620,54 +620,55 @@
       if (p.pick[k]) PK.spr('check', x + d * 0.34, y - d * 0.32, 30);
       PK.badge(x + d * 0.34, y + d * 0.3, 13, cnt > 0 ? cnt : '+', cnt > 0 ? '#ffd84a' : '#8ee06a');
     });
-    if (!open) PK.text('Відкриються на рівні ' + META.unlocks.boost.level, cx, y + 46, 13, '#8a5a2a', { weight: 700 });
+    if (!open) PK.text(T('unlocksAt', { n: META.unlocks.boost.level }), cx, y + 46, 13, '#8a5a2a', { weight: 700 });
     if (lv.tutorial && lv.tutorial.kind === 'boost' && open && !P().seen['bt' + lv.id]) {
       PK.spr('hand', cx + 20, y + 50 + Math.sin(PK.now * 6) * 5, 52, 1, -0.3);
     }
     y += open ? 60 : 64;
-    PK.button('go', 'Грати', cx - 110, Math.min(y, c.y + c.h - 78), 220, 60, () => { P().seen['bt' + lv.id] = 1; S.startLevel(lv, p.pick); }, 'green', { size: 28, pulse: true });
+    PK.button('go', T('play'), cx - 110, Math.min(y, c.y + c.h - 78), 220, 60, () => { P().seen['bt' + lv.id] = 1; S.startLevel(lv, p.pick); }, 'green', { size: 28, pulse: true });
     c.after();
   };
 
   POP.tasks = function () {
     const ch = PK.chapter(), list = ch.tasks.map((t, k) => ({ t, k })).filter(o => P().built.indexOf(o.k) < 0);
     const rows = Math.max(1, list.length), rh = 62;
-    const c = card(400, 150 + rows * rh, ch.name, () => S.close());
+    const c = card(400, 150 + rows * rh, PK.chText('name'), () => S.close());
     const cx = PK.W / 2;
     let y = c.y + 50;
-    PK.text('Зроблено ' + P().built.length + ' з ' + ch.tasks.length + '  ·  у тебе ' + P().stars, cx - 10, y, 16, '#6b3410', { weight: 800 });
-    PK.spr('star', cx + PK.ctx.measureText('Зроблено ' + P().built.length + ' з ' + ch.tasks.length + '  ·  у тебе ' + P().stars).width / 2 + 4, y, 26);
+    const doneLine = T('tasksDone', { a: P().built.length, b: ch.tasks.length, c: P().stars });
+    PK.text(doneLine, cx - 14, y, 16, '#6b3410', { weight: 800, maxW: c.w - 80 });
+    PK.spr('star', cx - 14 + Math.min(c.w - 80, PK.ctx.measureText(doneLine).width) / 2 + 16, y, 26);
     y += 26;
-    if (!list.length) PK.para(ch.done, cx, y + 40, c.w - 60, 17, '#0b5a4c');
+    if (!list.length) PK.para(PK.chText('done'), cx, y + 40, c.w - 60, 17, '#0b5a4c');
     list.forEach((o, k) => {
       const ry = y + k * rh;
       PK.fillRR(c.x + 22, ry, c.w - 44, rh - 8, 14, k % 2 ? 'rgba(160,100,40,0.10)' : 'rgba(160,100,40,0.16)');
       PK.spr(o.t.props[0][0], c.x + 50, ry + (rh - 8) / 2, 42);
-      const tw = c.w - 78 - 112, lines = PK.wrap(o.t.name, tw, 15, 800);
+      const tw = c.w - 78 - 112, lines = PK.wrap(PK.taskName(o.k), tw, 15, 800);
       lines.slice(0, 2).forEach((l, j) => PK.text(l, c.x + 78, ry + (rh - 8) / 2 + (j - (Math.min(2, lines.length) - 1) / 2) * 17, 15, '#4a2208', { align: 'left', weight: 800, maxW: tw }));
       const can = P().stars >= o.t.cost;
       PK.button('task' + o.k, o.t.cost + '', c.x + c.w - 112, ry + 6, 84, rh - 20, () => buildTask(o.k), can ? 'green' : 'off', { icon: 'star', size: 20, pulse: can && k === 0 });
     });
     if (!PK.chapterDone() && list.length && nextTaskCost() > P().stars) {
-      PK.button('tasks-play', 'Грати й заробити ★', cx - 130, c.y + c.h - 70, 260, 52, () => { S.close(); S.openStart(); }, 'green', { size: 20 });
+      PK.button('tasks-play', T('playForStars'), cx - 130, c.y + c.h - 70, 260, 52, () => { S.close(); S.openStart(); }, 'green', { size: 20 });
     }
     c.after();
   };
 
   POP.chapter = function () {
     const ch = PK.chapter();
-    const c = card(390, 420, 'Розділ завершено!', null);
+    const c = card(390, 420, T('chapterDone'), null);
     const cx = PK.W / 2;
     const glowR = 70 + Math.sin(PK.now * 3) * 6;
     const g = ctx.createRadialGradient(cx, c.y + 130, 10, cx, c.y + 130, glowR + 30);
     g.addColorStop(0, 'rgba(255,240,150,0.9)'); g.addColorStop(1, 'rgba(255,240,150,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, c.y + 130, glowR + 30, 0, Math.PI * 2); ctx.fill();
     PK.spr('t_basket', cx, c.y + 130, 120);
-    PK.para(ch.done, cx, c.y + 230, c.w - 60, 17, '#4a2208');
-    PK.text('Нагорода', cx, c.y + 280, 16, '#0b5a4c', { weight: 900 });
+    PK.para(PK.chText('done'), cx, c.y + 230, c.w - 60, 17, '#4a2208');
+    PK.text(T('reward'), cx, c.y + 280, 16, '#0b5a4c', { weight: 900 });
     PK.spr('coin', cx - 110, c.y + 316, 36); PK.text('+' + EC.chapterCoins, cx - 70, c.y + 317, 20, '#5a2a08', { weight: 900 });
     META.tools.forEach((t, k) => PK.spr(t.sprite, cx - 10 + k * 40, c.y + 316, 34));
-    PK.button('chapter-ok', 'Далі', cx - 100, c.y + c.h - 76, 200, 56, () => {
+    PK.button('chapter-ok', T('next'), cx - 100, c.y + c.h - 76, 200, 56, () => {
       P().coins += EC.chapterCoins;
       P().tools = P().tools.map(v => v + 1);
       const last = P().chapter >= META.chapters.length - 1;
@@ -685,7 +686,7 @@
 
   POP.win = function (p) {
     if (!S.lvl) { S.close(); return; }
-    const c = card(370, 400, 'Рівень ' + S.lvl.id, null);
+    const c = card(370, 400, T('level', { n: S.lvl.id }), null);
     const cx = PK.W / 2, cy = c.y + 140;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(PK.now * 0.4);
     for (let k = 0; k < 12; k++) {
@@ -696,11 +697,11 @@
     ctx.restore();
     const k = PK.clamp((PK.now - p.t0 - 0.2) / 0.5, 0, 1);
     PK.spr('star_big', cx, cy, 150 * PK.ease.elastic(k));
-    PK.text('Чудово!', cx, c.y + 58, 34, '#ffd24a', { weight: 900, stroke: '#7a3d12', strokeW: 6 });
+    PK.text(T('great'), cx, c.y + 58, 34, '#ffd24a', { weight: 900, stroke: '#7a3d12', strokeW: 6 });
     PK.text('+1', cx + 70, cy + 52, 30, '#fffdf0', { weight: 900, stroke: '#7a3d12', strokeW: 5 });
     PK.spr('coin', cx - 40, c.y + 262, 38);
     PK.text('+' + p.coins, cx + 12, c.y + 263, 26, '#5a2a08', { weight: 900 });
-    PK.button('win-next', 'Далі', cx - 100, c.y + c.h - 82, 200, 58, () => S.goHome(true), 'green', { size: 28, pulse: true });
+    PK.button('win-next', T('next'), cx - 100, c.y + c.h - 82, 200, 58, () => S.goHome(true), 'green', { size: 28, pulse: true });
     c.after();
   };
 
@@ -708,13 +709,13 @@
     if (!B.st) { S.close(); return; }
     const st = B.st, cost = EC.continueCost[Math.min(S.cont, EC.continueCost.length - 1)];
     const canBuy = S.cont < EC.continueCost.length;
-    const c = card(380, 380, 'Ходи скінчилися', null);
+    const c = card(380, 380, T('outOfMoves'), null);
     const cx = PK.W / 2;
-    PK.text('Залишилося зібрати', cx, c.y + 62, 17, '#6b3410', { weight: 800 });
+    PK.text(T('leftToCollect'), cx, c.y + 62, 17, '#6b3410', { weight: 800 });
     const left = st.goals.filter(g => g.n > 0);
     goalRow(left, cx, c.y + 118, 50);
     if (canBuy) {
-      PK.text('+' + EC.continueMoves + ' ходів і граємо далі?', cx, c.y + 180, 18, '#0b5a4c', { weight: 900 });
+      PK.text(T('moreMoves', { n: EC.continueMoves }), cx, c.y + 180, 18, '#0b5a4c', { weight: 900, maxW: c.w - 40 });
       const can = P().coins >= cost;
       PK.button('cont', cost + '', cx - 110, c.y + 208, 220, 58, () => {
         if (P().coins < cost) { S.open('shop'); return; }
@@ -723,9 +724,9 @@
         saveRun();
         S.close(); PK.sound('coin');
       }, can ? 'green' : 'off', { icon: 'coin', size: 26 });
-      if (!can) PK.text('Не вистачає монет', cx, c.y + 280, 14, '#b0402a', { weight: 800 });
+      if (!can) PK.text(T('noCoins'), cx, c.y + 280, 14, '#b0402a', { weight: 800 });
     }
-    PK.button('giveup', 'Здатися', cx - 90, c.y + c.h - 72, 180, 50, () => {
+    PK.button('giveup', T('giveUp'), cx - 90, c.y + c.h - 72, 180, 50, () => {
       PK.loseLife(); P().run = null; PK.save();
       S.close(); S.open('lost'); PK.sound('lose');
     }, 'berry', { size: 22 });
@@ -733,39 +734,39 @@
   };
 
   POP.lost = function () {
-    const c = card(360, 320, 'Рівень ' + S.lvl.id, null);
+    const c = card(360, 320, T('level', { n: S.lvl.id }), null);
     const cx = PK.W / 2;
-    PK.text('Не вийшло…', cx, c.y + 66, 26, '#b0402a', { weight: 900 });
+    PK.text(T('failed'), cx, c.y + 66, 26, '#b0402a', { weight: 900 });
     PK.spr('life', cx - 26, c.y + 130, 64, 0.5);
     PK.text('−1', cx + 26, c.y + 132, 30, '#b0402a', { weight: 900 });
     const lives = PK.lives();
-    if (lives > 0) PK.button('retry', 'Ще раз', cx - 100, c.y + 180, 200, 56, () => { S.close(); S.open('start', { lvl: S.lvl, pick: [false, false, false] }); }, 'green', { size: 26, pulse: true });
-    else PK.text('Життя повернеться через ' + PK.clock(PK.nextLifeIn()), cx, c.y + 205, 16, '#6b3410', { weight: 800 });
-    PK.button('lost-home', 'Додому', cx - 80, c.y + c.h - 66, 160, 46, () => S.goHome(false), 'light', { size: 20 });
+    if (lives > 0) PK.button('retry', T('retry'), cx - 100, c.y + 180, 200, 56, () => { S.close(); S.open('start', { lvl: S.lvl, pick: [false, false, false] }); }, 'green', { size: 26, pulse: true });
+    else PK.text(T('nextLife', { t: PK.clock(PK.nextLifeIn()) }), cx, c.y + 205, 16, '#6b3410', { weight: 800 });
+    PK.button('lost-home', T('home'), cx - 80, c.y + c.h - 66, 160, 46, () => S.goHome(false), 'light', { size: 20 });
     c.after();
   };
 
   POP.lives = function () {
     const lives = PK.lives();
-    const c = card(360, 330, 'Життя', () => S.close());
+    const c = card(360, 330, T('lives'), () => S.close());
     const cx = PK.W / 2;
     for (let k = 0; k < EC.maxLives; k++) PK.spr('life', cx + (k - 2) * 50, c.y + 90, 46, k < lives ? 1 : 0.25);
-    PK.text(lives >= EC.maxLives ? 'Усі життя на місці!' : 'Наступне через ' + PK.clock(PK.nextLifeIn()), cx, c.y + 145, 18, '#6b3410', { weight: 800 });
-    PK.text('Життя витрачається лише на програш.', cx, c.y + 175, 14, '#8a5a2a', { weight: 700 });
+    PK.text(lives >= EC.maxLives ? T('livesFull') : T('nextIn', { t: PK.clock(PK.nextLifeIn()) }), cx, c.y + 145, 18, '#6b3410', { weight: 800 });
+    PK.text(T('lifeRule'), cx, c.y + 175, 14, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
     if (lives < EC.maxLives) {
       const can = P().coins >= EC.refillCost;
-      PK.button('refill', 'Усі життя · ' + EC.refillCost, cx - 125, c.y + 210, 250, 56, () => {
+      PK.button('refill', T('refill', { n: EC.refillCost }), cx - 125, c.y + 210, 250, 56, () => {
         if (P().coins < EC.refillCost) return;
         P().coins -= EC.refillCost; P().lost = []; PK.save(); PK.sound('coin'); S.close();
       }, can ? 'green' : 'off', { icon: 'coin', size: 20 });
-    } else PK.button('lives-ok', 'Гаразд', cx - 90, c.y + 215, 180, 52, () => S.close(), 'green', { size: 24 });
+    } else PK.button('lives-ok', T('ok'), cx - 90, c.y + 215, 180, 52, () => S.close(), 'green', { size: 24 });
     c.after();
   };
 
   POP.shop = function (p) {
     const items = META.tools.map((t, k) => ({ kind: 'tool', k, t, price: EC.toolPrice[k], open: PK.unlocked(PK.toolKeys[k]), have: P().tools[k] }))
       .concat(META.boosts.map((t, k) => ({ kind: 'boost', k, t, price: EC.boostPrice[k], open: PK.unlocked('boost'), have: P().boosts[k] })));
-    const c = card(400, 520, 'Крамничка', () => S.close());
+    const c = card(400, 520, T('shop'), () => S.close());
     const cx = PK.W / 2;
     PK.spr('coin', cx - 40, c.y + 56, 32);
     PK.text(P().coins, cx + 4, c.y + 57, 22, '#5a2a08', { weight: 900, align: 'left' });
@@ -776,76 +777,110 @@
       const focus = (p.focus === it.k && it.kind === 'tool') || (p.boost === it.k && it.kind === 'boost');
       PK.fillRR(x + 4, y, cw - 8, rh - 10, 14, focus ? 'rgba(255,210,80,0.35)' : 'rgba(160,100,40,0.12)', focus ? '#e0a030' : null, 2);
       PK.spr(it.t.sprite, x + 34, y + 34, 50, it.open ? 1 : 0.4);
-      PK.text(it.t.name, x + 64, y + 22, 14, '#4a2208', { align: 'left', weight: 800, maxW: cw - 76 });
-      PK.text('є: ' + it.have, x + 64, y + 44, 13, '#8a5a2a', { align: 'left', weight: 700 });
-      if (!it.open) { PK.text('Ще закрито', x + cw / 2, y + 72, 13, '#8a5a2a', { weight: 800 }); return; }
+      PK.text(it.kind === 'tool' ? T('tool.' + it.t.id) : T('p.' + it.t.id), x + 64, y + 22, 14, '#4a2208', { align: 'left', weight: 800, maxW: cw - 76 });
+      PK.text(T('have', { n: it.have }), x + 64, y + 44, 13, '#8a5a2a', { align: 'left', weight: 700, maxW: cw - 76 });
+      if (!it.open) { PK.text(T('locked'), x + cw / 2, y + 72, 13, '#8a5a2a', { weight: 800, maxW: cw - 20 }); return; }
       const can = P().coins >= it.price;
       PK.button('buy' + it.kind + it.k, it.price + '', x + 12, y + 56, cw - 32, 30, () => {
-        if (P().coins < it.price) { S.toast('Не вистачає монет'); return; }
+        if (P().coins < it.price) { S.toast(T('noCoins')); return; }
         P().coins -= it.price;
         if (it.kind === 'tool') P().tools[it.k]++; else P().boosts[it.k]++;
         PK.save(); PK.sound('coin');
       }, can ? 'gold' : 'off', { icon: 'coin', size: 16, iconSize: 22 });
     });
-    PK.text('Монети дають за перемоги й завершені розділи.', cx, c.y + c.h - 30, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.text(T('coinsInfo'), cx, c.y + c.h - 30, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
     c.after();
   };
 
   POP.pause = function () {
-    const c = card(340, 360, 'Пауза', () => S.close());
+    const c = card(340, 360, T('pause'), () => S.close());
     const cx = PK.W / 2;
-    PK.button('resume', 'Продовжити', cx - 120, c.y + 60, 240, 56, () => S.close(), 'green', { size: 24 });
-    PK.button('snd', 'Звук: ' + (P().sound ? 'увімк.' : 'вимк.'), cx - 120, c.y + 128, 240, 50, () => { P().sound = !P().sound; PK.save(); }, 'light', { size: 20 });
-    PK.button('help', 'Як грати', cx - 120, c.y + 190, 240, 50, () => S.open('help'), 'light', { size: 20 });
-    PK.button('quit', 'Вийти з рівня', cx - 120, c.y + 252, 240, 50, () => {
+    PK.button('resume', T('continue'), cx - 120, c.y + 60, 240, 56, () => S.close(), 'green', { size: 24 });
+    PK.button('snd', T(P().sound ? 'soundOn' : 'soundOff'), cx - 120, c.y + 128, 240, 50, () => { P().sound = !P().sound; PK.save(); }, 'light', { size: 20 });
+    PK.button('help', T('howTo'), cx - 120, c.y + 190, 240, 50, () => S.open('help'), 'light', { size: 20 });
+    PK.button('quit', T('quitLevel'), cx - 120, c.y + 252, 240, 50, () => {
       if (B.st && B.st.used > 0) S.open('quit'); else quitLevel();
     }, 'berry', { size: 20 });
     c.after();
   };
 
   POP.quit = function () {
-    const c = card(340, 280, 'Вийти?', () => S.close());
+    const c = card(340, 280, T('quitAsk'), () => S.close());
     const cx = PK.W / 2;
-    PK.para('Якщо вийти зараз, ти втратиш одне життя.', cx, c.y + 90, c.w - 60, 18, '#4a2208');
-    PK.button('stay', 'Грати далі', cx - 120, c.y + 140, 240, 52, () => { S.closeAll(); }, 'green', { size: 22 });
-    PK.button('leave', 'Вийти · −1', cx - 100, c.y + 205, 200, 46, () => quitLevel(), 'berry', { icon: 'life', size: 18 });
+    PK.para(T('quitWarn'), cx, c.y + 90, c.w - 60, 18, '#4a2208');
+    PK.button('stay', T('keepPlaying'), cx - 120, c.y + 140, 240, 52, () => { S.closeAll(); }, 'green', { size: 22 });
+    PK.button('leave', T('leave'), cx - 100, c.y + 205, 200, 46, () => quitLevel(), 'berry', { icon: 'life', size: 18 });
     c.after();
   };
 
   POP.settings = function () {
-    const c = card(340, 330, 'Налаштування', () => S.close());
+    const c = card(340, 400, T('settings'), () => S.close());
     const cx = PK.W / 2;
-    PK.button('snd', 'Звук: ' + (P().sound ? 'увімк.' : 'вимк.'), cx - 120, c.y + 64, 240, 52, () => { P().sound = !P().sound; PK.save(); }, 'light', { size: 20 });
-    PK.button('help', 'Як грати', cx - 120, c.y + 128, 240, 52, () => S.open('help'), 'light', { size: 20 });
-    PK.text(PK.storage ? 'Прогрес зберігається на цьому пристрої' : 'Сховище недоступне — прогрес не збережеться', cx, c.y + 210, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
-    PK.text('Смачний пікнік · тест 4.0', cx, c.y + 236, 13, '#8a5a2a', { weight: 700 });
-    PK.button('set-ok', 'Готово', cx - 90, c.y + c.h - 70, 180, 50, () => S.close(), 'green', { size: 22 });
+    PK.button('snd', T(P().sound ? 'soundOn' : 'soundOff'), cx - 120, c.y + 64, 240, 52, () => { P().sound = !P().sound; PK.save(); }, 'light', { size: 20 });
+    PK.button('lang', T('language') + ': ' + PK.langName(PK.lang), cx - 120, c.y + 128, 240, 52, () => S.open('lang', { page: -1 }), 'light', { size: 20 });
+    PK.button('help', T('howTo'), cx - 120, c.y + 192, 240, 52, () => S.open('help'), 'light', { size: 20 });
+    PK.text(PK.storage ? T('saved') : T('noStorage'), cx, c.y + 276, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.text(T('title') + ' · 4.1', cx, c.y + 300, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.button('set-ok', T('done'), cx - 90, c.y + c.h - 70, 180, 50, () => S.close(), 'green', { size: 22 });
+    c.after();
+  };
+
+  // Language list, paged so it works without scrolling: "device language"
+  // first, then all 70 languages by their own names.
+  POP.lang = function (p) {
+    const c = card(400, 620, T('language'), () => S.close());
+    const cx = PK.W / 2, rh = 46, cols = 2;
+    const rows = Math.max(3, Math.floor((c.h - 150) / rh)), per = rows * cols;
+    const list = [{ code: 'auto', name: T('langAuto') + ' · ' + PK.langName(PK.deviceLang()) }].concat(PK.LANGS);
+    // Page 0 holds one item less: the "device" row is two cells wide.
+    const pages = Math.ceil((list.length + 1) / per);
+    const cur = P().lang || 'auto';
+    if (p.page < 0) p.page = Math.floor((Math.max(0, list.findIndex(l => l.code === cur)) + 1) / per);
+    const cw = (c.w - 48) / cols, top = c.y + 56;
+    const from = p.page === 0 ? 0 : p.page * per - 1, to = p.page === 0 ? per - 1 : from + per;
+    list.slice(from, to).forEach((l, k) => {
+      // "Device language" takes the whole first row.
+      const slot = p.page === 0 ? (k === 0 ? 0 : k + 1) : k;
+      const col = slot % cols, row = Math.floor(slot / cols);
+      if (l.code === 'auto') {
+        const on = cur === 'auto';
+        PK.button('lang-auto', l.name, c.x + 27, top, c.w - 54, rh - 8, () => { P().lang = 'auto'; PK.save(); PK.applyLang(); }, on ? 'green' : 'light', { size: 17 });
+        return;
+      }
+      const x = c.x + 24 + col * cw, y = top + row * rh;
+      const on = l.code === cur;
+      PK.button('lang-' + l.code, l.name, x + 3, y, cw - 6, rh - 8, () => { P().lang = l.code; PK.save(); PK.applyLang(); }, on ? 'green' : 'light', { size: 17 });
+    });
+    const by = c.y + c.h - 70;
+    PK.button('lang-prev', '‹', c.x + 24, by, 64, 50, () => { p.page = (p.page + pages - 1) % pages; }, 'teal', { size: 30 });
+    PK.text((p.page + 1) + ' / ' + pages, cx, by + 25, 18, '#6b3410', { weight: 900 });
+    PK.button('lang-next', '›', c.x + c.w - 88, by, 64, 50, () => { p.page = (p.page + 1) % pages; }, 'teal', { size: 30 });
     c.after();
   };
 
   POP.help = function () {
-    const c = card(410, 560, 'Як грати', () => S.close());
+    const c = card(410, 560, T('howTo'), () => S.close());
     const cx = PK.W / 2;
-    PK.para('Міняй сусідні фрукти, щоб зібрати 3 однакові в ряд. Виконай ціль, поки є ходи.', cx, c.y + 70, c.w - 50, 15, '#4a2208');
+    PK.para(T('helpIntro'), cx, c.y + 70, c.w - 50, 15, '#4a2208');
     META.powers.forEach((pw, k) => {
       const y = c.y + 120 + k * 82;
       PK.fillRR(c.x + 20, y, c.w - 40, 72, 14, 'rgba(160,100,40,0.12)');
       PK.spr(pw.sprite, c.x + 54, y + 36, 54);
-      PK.text(pw.name + ' — ' + pw.how, c.x + 92, y + 20, 16, '#0b5a4c', { align: 'left', weight: 900, maxW: c.w - 120 });
-      const lines = PK.wrap(pw.does, c.w - 124, 13, 700);
-      lines.slice(0, 2).forEach((l, j) => PK.text(l, c.x + 92, y + 42 + j * 16, 13, '#4a2208', { align: 'left', weight: 700 }));
+      PK.text(T(pw.key) + ' — ' + T(pw.key + '.how'), c.x + 92, y + 20, 16, '#0b5a4c', { align: 'left', weight: 900, maxW: c.w - 120 });
+      const lines = PK.wrap(T(pw.key + '.does'), c.w - 124, 13, 700);
+      lines.slice(0, 2).forEach((l, j) => PK.text(l, c.x + 92, y + 42 + j * 16, 13, '#4a2208', { align: 'left', weight: 700, maxW: c.w - 120 }));
     });
-    PK.para('Торкнись бонусу, щоб запустити. Посунь бонус на бонус — буде комбо!', cx, c.y + c.h - 50, c.w - 50, 14, '#6b3410');
+    PK.para(T('helpOutro'), cx, c.y + c.h - 50, c.w - 50, 14, '#6b3410');
     c.after();
   };
 
   POP.welcome = function () {
-    const c = card(380, 420, 'Привіт!', null);
+    const c = card(380, 420, T('hello'), null);
     const cx = PK.W / 2;
     PK.spr('avatar', cx, c.y + 120, 140);
     ctx.beginPath(); ctx.arc(cx, c.y + 120, 68, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.strokeStyle = '#e08a3a'; ctx.stroke();
-    PK.para('Я Крихта, і це моє кафе під ліщиною. Збирай фрукти, заробляй зірки — і разом облаштуємо кафе для друзів!', cx, c.y + 255, c.w - 60, 17, '#4a2208');
-    PK.button('welcome-go', 'Почнімо!', cx - 110, c.y + c.h - 84, 220, 60, () => { P().seen.welcome = 1; PK.save(); S.close(); S.openStart(); }, 'green', { size: 28, pulse: true });
+    PK.para(T('welcome'), cx, c.y + 255, c.w - 60, 17, '#4a2208');
+    PK.button('welcome-go', T('letsGo'), cx - 110, c.y + c.h - 84, 220, 60, () => { P().seen.welcome = 1; PK.save(); S.close(); S.openStart(); }, 'green', { size: 28, pulse: true });
     c.after();
   };
 
@@ -873,7 +908,7 @@
     }
     if (S.banner) drawBanner();
     if (S.skipHint && B.busy) {
-      PK.text('Торкнись, щоб пропустити', PK.W / 2, PK.H - 40, 18, '#fffdf0', { weight: 900, stroke: '#064a40', strokeW: 4 });
+      PK.text(T('tapSkip'), PK.W / 2, PK.H - 40, 18, '#fffdf0', { weight: 900, stroke: '#064a40', strokeW: 4 });
       PK.zone('skip', 0, 0, PK.W, PK.H, () => B.fastForward());
     }
     if (S.screen === 'home') FX.drawParts();

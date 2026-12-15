@@ -15,7 +15,7 @@ extends Node2D
 
 const SAVE_PATH := "user://picnic_v4.json"
 const TOOL_KEYS := ["spoon", "wheel", "honey", "whisk"]
-const SFX := ["bad", "basket", "blast", "build", "click", "coin", "cream", "goal", "jar", "jelly", "line", "lose", "make", "plane", "pop", "star", "swap", "win"]
+const SFX := ["bad", "basket", "blast", "build", "click", "coin", "cream", "goal", "jar", "jelly", "line", "lose", "make", "mix", "plane", "pop", "star", "swap", "win"]
 
 ## A drawing layer that forwards _draw() to a callback.
 class Layer extends Node2D:
@@ -26,6 +26,10 @@ class Layer extends Node2D:
 
 var LEVELS: Array = []
 var META: Dictionary = {}
+var LANGS: Array = []
+var lang := "en-US"
+var rtl := false
+var dicts: Dictionary = {}
 var P: Dictionary = {}
 var storage_ok := true
 var now := 0.0
@@ -52,6 +56,7 @@ var touch: Dictionary = {}
 func _ready() -> void:
 	LEVELS = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels.json")).levels
 	META = JSON.parse_string(FileAccess.get_file_as_string("res://data/meta.json"))
+	LANGS = JSON.parse_string(FileAccess.get_file_as_string("res://data/i18n/languages.json"))
 	paint.load_assets()
 	for n in SFX:
 		sounds[n] = load("res://art/sfx/%s.wav" % n)
@@ -60,6 +65,7 @@ func _ready() -> void:
 		add_child(pl)
 		players.append(pl)
 	P = _load_profile()
+	apply_lang()
 	board = BoardView.new(self)
 	ui = Ui.new(self)
 	under = _layer(_draw_under)
@@ -179,6 +185,9 @@ func _notification(what: int) -> void:
 		_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and not P.is_empty() and String(P.get("lang", "auto")) == "auto":
+		# The phone language may have changed while the game was in the background.
+		apply_lang()
 
 
 func _back() -> void:
@@ -294,10 +303,94 @@ func clock(ms: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
+# ---------------------------------------------------------------- language
+## 70 dictionaries ship in data/i18n. "auto" follows the phone language;
+## a manual pick from Settings is kept in the profile.
+func _dict(code: String) -> Dictionary:
+	if not dicts.has(code):
+		var path := "res://data/i18n/%s.json" % code
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		dicts[code] = d if d is Dictionary else {}
+	return dicts[code]
+
+
+func T(key: String, params := {}) -> String:
+	var s = _dict(lang).get(key)
+	if s == null:
+		s = _dict("en-US").get(key)
+	if s == null:
+		s = _dict("uk").get(key, key)
+	var out := String(s)
+	for k in params.keys():
+		out = out.replace("{%s}" % k, str(params[k]))
+	return out
+
+
+func lang_name(code: String) -> String:
+	for l in LANGS:
+		if String(l.code) == code:
+			return String(l.name)
+	return code
+
+
+func has_lang(code: String) -> bool:
+	for l in LANGS:
+		if String(l.code) == code:
+			return true
+	return false
+
+
+## Maps a locale such as "uk_UA", "zh_Hant_TW" or "pt-BR" to a shipped language.
+func pick_lang(tag: String) -> String:
+	var t := tag.replace("_", "-").to_lower()
+	var parts := t.split("-")
+	var base: String = parts[0]
+	for l in LANGS:
+		if String(l.code).to_lower() == t:
+			return String(l.code)
+	if base == "zh":
+		return "zh-Hant" if (t.contains("hant") or t.contains("-tw") or t.contains("-hk") or t.contains("-mo")) else "zh-Hans"
+	if base == "en":
+		for r in ["-gb", "-ie", "-au", "-nz", "-za", "-in"]:
+			if t.contains(r):
+				return "en-GB"
+		return "en-US"
+	var alias := {"pt": "pt-PT", "no": "nb", "nb": "nb", "tl": "fil", "iw": "he", "in": "id", "sh": "hr"}
+	if alias.has(base):
+		return alias[base]
+	for l in LANGS:
+		if String(l.code).to_lower() == base:
+			return String(l.code)
+	return "en-US"
+
+
+func device_lang() -> String:
+	return pick_lang(OS.get_locale())
+
+
+func apply_lang() -> void:
+	var want: String = String(P.get("lang", "auto"))
+	if want == "auto" or not has_lang(want):
+		want = device_lang()
+	lang = want
+	rtl = lang in ["ar", "he", "fa", "ur"]
+	paint.lang = lang
+	paint.rtl = rtl
+	TranslationServer.set_locale(lang.replace("-", "_"))
+
+
+func ch_text(field: String, k := -1) -> String:
+	return T("ch%d.%s" % [(int(P.chapter) if k < 0 else k) + 1, field])
+
+
+func task_name(ti: int, k := -1) -> String:
+	return T("ch%d.t%d" % [(int(P.chapter) if k < 0 else k) + 1, ti + 1])
+
+
 # ---------------------------------------------------------------- profile
 func _blank() -> Dictionary:
 	return {"v": 4, "level": 1, "coins": int(META.economy.startCoins), "stars": 0, "lost": [], "chapter": 0, "built": [],
-		"tools": [0, 0, 0, 0], "boosts": [0, 0, 0], "seen": {}, "sound": true, "run": null, "tries": 0}
+		"tools": [0, 0, 0, 0], "boosts": [0, 0, 0], "seen": {}, "sound": true, "run": null, "tries": 0, "lang": "auto"}
 
 
 func _load_profile() -> Dictionary:

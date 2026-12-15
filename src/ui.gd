@@ -41,6 +41,10 @@ var p: Paint
 var b: BoardView
 
 
+func T(key: String, params := {}) -> String:
+	return main.T(key, params)
+
+
 func _init(m) -> void:
 	main = m
 	p = m.paint
@@ -318,9 +322,9 @@ func _home_draw() -> void:
 	var inner := pw - 40
 	var u := minf(ph / 290.0, 1.25)
 	var y := py + 30 * u
-	p.text("Розділ %d · %s" % [int(P().chapter) + 1, ch.name], cx, y, 22 * u, Color("#0b5a4c"), "center", 900, inner)
+	p.text(T("chapter", {"n": int(P().chapter) + 1, "name": main.ch_text("name")}), cx, y, 22 * u, Color("#0b5a4c"), "center", 900, inner)
 	y += 34 * u
-	var story: String = ch.done if chapter_done() else ch.story
+	var story: String = main.ch_text("done" if chapter_done() else "story")
 	var sl := p.wrap_lines(story, inner, 15.5 * u).size()
 	p.para(story, cx, y + (sl - 1) * 9.5 * u, inner, 15.5 * u, Color("#6b3410"))
 	y += (24 + sl * 19) * u
@@ -338,20 +342,20 @@ func _home_draw() -> void:
 	var lw := (inner - gap) * 0.58
 	var tw := inner - gap - lw
 	var lx := cx - inner / 2
-	var play_label: String = "Продовжити" if P().run != null else "Рівень %d" % int(P().level)
+	var play_label: String = T("continue") if P().run != null else T("level", {"n": int(P().level)})
 	p.button("play", play_label, lx, y, lw, b_h, open_start, "green", {"pulse": pops.is_empty(), "size": 26 * minf(1.0, u)})
 	var can_build := not chapter_done() and next_task_cost() <= int(P().stars)
-	p.button("tasks", "Завдання", lx + lw + gap, y, tw, b_h, open_tasks, "teal", {"icon": "star", "pulse": can_build and pops.is_empty(), "size": 19 * minf(1.0, u)})
+	p.button("tasks", T("tasks"), lx + lw + gap, y, tw, b_h, open_tasks, "teal", {"icon": "star", "pulse": can_build and pops.is_empty(), "size": 19 * minf(1.0, u)})
 	if int(P().stars) > 0:
 		p.badge(lx + lw + gap + tw - 6, y + 4, 13, int(P().stars), Color("#ff5a5a"))
 	tasks_btn = Vector2(lx + lw + gap + tw / 2, y + b_h / 2)
 	y += b_h + 18 * u
 	var lives: int = main.lives()
-	var note := "Кафе «Під ліщиною» чекає на гостей"
+	var note := T("cafeWaits")
 	if not main.storage_ok:
-		note = "Прогрес не зберігається на цьому пристрої"
+		note = T("noStorage")
 	elif lives < int(ec().maxLives):
-		note = "Наступне життя через " + main.clock(main.next_life_in())
+		note = T("nextLife", {"t": main.clock(main.next_life_in())})
 	if y < py + ph - 12:
 		p.text(note, cx, minf(y, py + ph - 22), 13 * u, Color("#8a5a2a"), "center", 700, inner)
 	_top_bar(10 + top_inset)
@@ -395,7 +399,7 @@ func open_tasks() -> void:
 func _build_task(k: int) -> void:
 	var t: Dictionary = chapter().tasks[k]
 	if int(P().stars) < int(t.cost):
-		toast("Потрібно ще %d ★ — пройди рівень!" % (int(t.cost) - int(P().stars)))
+		toast(T("needStars", {"n": int(t.cost) - int(P().stars)}))
 		return
 	P().stars = int(P().stars) - int(t.cost)
 	stars_shown = int(P().stars)
@@ -468,7 +472,7 @@ func play_draw_over() -> void:
 	main.fx.draw_parts(p)
 	if tool >= 0:
 		var t: Dictionary = meta().tools[tool]
-		bubble("%s: %s" % [t.name, String(t.hint).to_lower()], b.rect.y - 14, false)
+		bubble("%s: %s" % [T("tool." + String(t.id)), T("tool." + String(t.id) + ".hint")], b.rect.y - 14, false)
 	b.draw_tutorial(p, W, H)
 	if toast_msg != "" and main.now - toast_t < 1.6:
 		var a := clampf((1.6 - (main.now - toast_t)) * 3.0, 0.0, 1.0)
@@ -484,7 +488,7 @@ func _goal_card(x: float, y: float, w: float, h: float, vertical: bool) -> void:
 	p.wood(x, y, w, h, 18)
 	p.paper(x + 5, y + 5, w - 10, h - 10, 14)
 	goal_pos = []
-	var title := "Рівень %d" % int(lvl.id)
+	var title := T("level", {"n": int(lvl.id)})
 	if vertical:
 		p.text(title, x + w / 2, y + 22, 17, Color("#0b5a4c"), "center", 900, w - 20)
 		var top := y + 40
@@ -492,7 +496,7 @@ func _goal_card(x: float, y: float, w: float, h: float, vertical: bool) -> void:
 		for k in n:
 			_slot(k, gs[k], x + w * 0.34, top + slot * (k + 0.5), minf(slot * 0.82, 46.0), x + w * 0.66)
 	else:
-		p.text("%s · %s" % [title, lvl.name], x + w / 2, y + 18, 14, Color("#0b5a4c"), "center", 900, w - 24)
+		p.text(title, x + w / 2, y + 18, 14, Color("#0b5a4c"), "center", 900, w - 24)
 		var gap := (w - 20) / n
 		var size := minf(minf(h * 0.46, 44.0), gap * 0.48)
 		for k in n:
@@ -519,7 +523,7 @@ func _moves_card(x: float, y: float, w: float, h: float) -> void:
 	var low := m <= 5
 	p.wood(x, y, w, h, 18)
 	p.rr_shaded(x + 5, y + 5, w - 10, h - 10, 14, Color("#22b08f"), Color("#16a085"), Color("#0b6d5c"))
-	p.text("Ходи", x + w / 2, y + h * 0.26, minf(17.0, h * 0.2), Color("#e8fff4"), "center", 800)
+	p.text(T("moves"), x + w / 2, y + h * 0.26, minf(17.0, h * 0.2), Color("#e8fff4"), "center", 800)
 	var pulse := 1.0 + sin(main.now * 8.0) * 0.07 if low else 1.0
 	p.text(m, x + w / 2, y + h * 0.63, minf(44.0, h * 0.46) * pulse, Color("#ffb46b") if low else Color("#fffdf0"), "center", 900, 0.0, Color("#064a40"), 4)
 
@@ -564,7 +568,7 @@ func _tools_bar(L: Dictionary) -> void:
 		var key: String = main.TOOL_KEYS[k]
 		if not unlocked(key):
 			var lv_need := int(meta().unlocks[key].level)
-			p.round_button("tool%d" % k, q[0], q[1], q[2], "lock", func(): toast("Відкриється на рівні %d" % lv_need), {"disabled": true, "iconScale": 0.5})
+			p.round_button("tool%d" % k, q[0], q[1], q[2], "lock", func(): toast(T("unlocksAt", {"n": lv_need})), {"disabled": true, "iconScale": 0.5})
 			continue
 		var kk: int = k
 		p.round_button("tool%d" % k, q[0], q[1], q[2], t.sprite, func(): pick_tool(kk), {"active": tool == k, "iconScale": 0.78})
@@ -599,7 +603,7 @@ func bubble(msg: String, y_bottom: float, avatar: bool) -> void:
 		p.spr("avatar", x + 40, y + h / 2, 60)
 		tx = x + 78 + (w - 88) / 2
 	for k in lines.size():
-		p.text(lines[k], tx, y + h / 2 + (k - (lines.size() - 1) / 2.0) * 21, 17, Color("#5a2a08"), "center", 800)
+		p.text(lines[k], tx, y + h / 2 + (k - (lines.size() - 1) / 2.0) * 21, 17, Color("#5a2a08"), "center", 800, w - (92.0 if avatar else 24.0))
 
 
 # ---------------------------------------------------------------- flow
@@ -795,7 +799,7 @@ func _victory() -> void:
 		P().stars = int(P().stars) + 1
 	P().coins = int(P().coins) + coins
 	main.save()
-	banner = {"t0": main.now, "text": "Смачно!"}
+	banner = {"t0": main.now, "text": T("yummy")}
 	main.sound("win")
 	main.fx.confetti(main.W * 0.25, main.H * 0.55, 40, 1.4)
 	main.fx.confetti(main.W * 0.75, main.H * 0.55, 40, 1.4)
@@ -859,24 +863,23 @@ func _quit_level() -> void:
 func _pop_start(pp: Dictionary) -> void:
 	var lv: Dictionary = pp.lvl
 	var is_open := unlocked("boost")
-	var c := _card(380, 440 if is_open else 400, "Рівень %d" % int(lv.id), true)
+	var c := _card(380, 414 if is_open else 374, T("level", {"n": int(lv.id)}), true)
 	var cx: float = main.W / 2
 	var y: float = c.y + 50
-	p.text(lv.name, cx, y, 20, Color("#6b3410"), "center", 900, c.w - 50)
-	y += 30
+	y += 4
 	p.rr(c.x + 28, y, c.w - 56, 104, 16, Color(0.63, 0.39, 0.16, 0.12), Color(0.63, 0.39, 0.16, 0.35), 1.5)
-	p.text("Ціль", cx, y + 18, 17, Color("#0b5a4c"), "center", 900)
+	p.text(T("goal"), cx, y + 18, 17, Color("#0b5a4c"), "center", 900)
 	var pre := M3.create(lv, 1)
 	_goal_row(pre.goals, cx, y + 64, 46)
 	y += 122
-	p.text("Бонуси на старт", cx, y + 4, 16, Color("#0b5a4c"), "center", 900)
+	p.text(T("startBoosts"), cx, y + 4, 16, Color("#0b5a4c"), "center", 900)
 	y += 46
 	for k in 3:
 		var bst: Dictionary = meta().boosts[k]
 		var x := cx + (k - 1) * 84
 		var d := 66.0
 		if not is_open:
-			p.round_button("boost%d" % k, x, y, d, "lock", func(): toast("Відкриється на рівні %d" % int(meta().unlocks.boost.level)), {"disabled": true, "iconScale": 0.5})
+			p.round_button("boost%d" % k, x, y, d, "lock", func(): toast(T("unlocksAt", {"n": int(meta().unlocks.boost.level)})), {"disabled": true, "iconScale": 0.5})
 			continue
 		var cnt := int(P().boosts[k])
 		var kk: int = k
@@ -891,7 +894,7 @@ func _pop_start(pp: Dictionary) -> void:
 			p.spr("check", x + d * 0.34, y - d * 0.32, 30)
 		p.badge(x + d * 0.34, y + d * 0.3, 13, cnt if cnt > 0 else "+", Color("#ffd84a") if cnt > 0 else Color("#8ee06a"))
 	if not is_open:
-		p.text("Відкриються на рівні %d" % int(meta().unlocks.boost.level), cx, y + 46, 13, Color("#8a5a2a"), "center", 700)
+		p.text(T("unlocksAt", {"n": int(meta().unlocks.boost.level)}), cx, y + 46, 13, Color("#8a5a2a"), "center", 700)
 	var t = lv.get("tutorial")
 	if t != null and t.get("kind") == "boost" and is_open and not P().seen.has("bt%d" % int(lv.id)):
 		p.spr("hand", cx + 20, y + 50 + sin(main.now * 6.0) * 5, 52, 1.0, -0.3)
@@ -899,7 +902,7 @@ func _pop_start(pp: Dictionary) -> void:
 	var go := func():
 		P().seen["bt%d" % int(lv.id)] = 1
 		start_level(lv, pp.pick)
-	p.button("go", "Грати", cx - 110, minf(y, c.y + c.h - 78), 220, 60, go, "green", {"size": 28, "pulse": true})
+	p.button("go", T("play"), cx - 110, minf(y, c.y + c.h - 78), 220, 60, go, "green", {"size": 28, "pulse": true})
 	_card_end(c)
 
 
@@ -911,15 +914,15 @@ func _pop_tasks(_pp: Dictionary) -> void:
 			list.append(k)
 	var rows := maxi(1, list.size())
 	var rh := 62.0
-	var c := _card(400, 150 + rows * rh, ch.name, true)
+	var c := _card(400, 150 + rows * rh, main.ch_text("name"), true)
 	var cx: float = main.W / 2
 	var y: float = c.y + 50
-	var head := "Зроблено %d з %d  ·  у тебе %d" % [P().built.size(), ch.tasks.size(), int(P().stars)]
-	p.text(head, cx - 10, y, 16, Color("#6b3410"), "center", 800)
-	p.spr("star", cx - 10 + p.text_width(head, 16) / 2 + 14, y, 26)
+	var head := T("tasksDone", {"a": P().built.size(), "b": ch.tasks.size(), "c": int(P().stars)})
+	p.text(head, cx - 14, y, 16, Color("#6b3410"), "center", 800, c.w - 80)
+	p.spr("star", cx - 14 + minf(c.w - 80, p.text_width(head, 16)) / 2 + 16, y, 26)
 	y += 26
 	if list.is_empty():
-		p.para(ch.done, cx, y + 40, c.w - 60, 17, Color("#0b5a4c"))
+		p.para(main.ch_text("done"), cx, y + 40, c.w - 60, 17, Color("#0b5a4c"))
 	for n in list.size():
 		var k: int = list[n]
 		var t: Dictionary = ch.tasks[k]
@@ -927,7 +930,7 @@ func _pop_tasks(_pp: Dictionary) -> void:
 		p.rr(c.x + 22, ry, c.w - 44, rh - 8, 14, Color(0.63, 0.39, 0.16, 0.10 if n % 2 else 0.16))
 		p.spr(t.props[0][0], c.x + 50, ry + (rh - 8) / 2, 42)
 		var tw: float = c.w - 78 - 112
-		var lines := p.wrap_lines(t.name, tw, 15, 800)
+		var lines := p.wrap_lines(main.task_name(k), tw, 15, 800)
 		var nl := mini(2, lines.size())
 		for j in nl:
 			p.text(lines[j], c.x + 78, ry + (rh - 8) / 2 + (j - (nl - 1) / 2.0) * 17, 15, Color("#4a2208"), "left", 800, tw)
@@ -937,19 +940,19 @@ func _pop_tasks(_pp: Dictionary) -> void:
 		var go := func():
 			close()
 			open_start()
-		p.button("tasks-play", "Грати й заробити ★", cx - 130, c.y + c.h - 70, 260, 52, go, "green", {"size": 20})
+		p.button("tasks-play", T("playForStars"), cx - 130, c.y + c.h - 70, 260, 52, go, "green", {"size": 20})
 	_card_end(c)
 
 
 func _pop_chapter(_pp: Dictionary) -> void:
 	var ch := chapter()
-	var c := _card(390, 420, "Розділ завершено!", false)
+	var c := _card(390, 420, T("chapterDone"), false)
 	var cx: float = main.W / 2
 	var glow_r := 70 + sin(main.now * 3.0) * 6
 	p.spr("fx_glow", cx, c.y + 130, (glow_r + 30) * 2.2, 0.9, 0.0, Color(1, 0.94, 0.6))
 	p.spr("t_basket", cx, c.y + 130, 120)
-	p.para(ch.done, cx, c.y + 230, c.w - 60, 17, Color("#4a2208"))
-	p.text("Нагорода", cx, c.y + 280, 16, Color("#0b5a4c"), "center", 900)
+	p.para(main.ch_text("done"), cx, c.y + 230, c.w - 60, 17, Color("#4a2208"))
+	p.text(T("reward"), cx, c.y + 280, 16, Color("#0b5a4c"), "center", 900)
 	p.spr("coin", cx - 110, c.y + 316, 36)
 	p.text("+%d" % int(ec().chapterCoins), cx - 70, c.y + 317, 20, Color("#5a2a08"), "center", 900)
 	for k in meta().tools.size():
@@ -967,7 +970,7 @@ func _pop_chapter(_pp: Dictionary) -> void:
 		main.save()
 		close()
 		main.sound("coin")
-	p.button("chapter-ok", "Далі", cx - 100, c.y + c.h - 76, 200, 56, claim, "green", {"size": 26, "pulse": true})
+	p.button("chapter-ok", T("next"), cx - 100, c.y + c.h - 76, 200, 56, claim, "green", {"size": 26, "pulse": true})
 	_card_end(c)
 
 
@@ -975,7 +978,7 @@ func _pop_win(pp: Dictionary) -> void:
 	if lvl.is_empty():
 		close()
 		return
-	var c := _card(370, 400, "Рівень %d" % int(lvl.id), false)
+	var c := _card(370, 400, T("level", {"n": int(lvl.id)}), false)
 	var cx: float = main.W / 2
 	var cy: float = c.y + 140
 	for k in 12:
@@ -983,11 +986,11 @@ func _pop_win(pp: Dictionary) -> void:
 		p.poly(PackedVector2Array([Vector2(cx, cy), Vector2(cx + cos(a - 0.13) * 120, cy + sin(a - 0.13) * 120), Vector2(cx + cos(a + 0.13) * 120, cy + sin(a + 0.13) * 120)]), Color(1, 0.82, 0.31, 0.22))
 	var k2 := clampf((main.now - pp.t0 - 0.2) / 0.5, 0.0, 1.0)
 	p.spr("star_big", cx, cy, 150 * ease_elastic(k2))
-	p.text("Чудово!", cx, c.y + 58, 34, Color("#ffd24a"), "center", 900, 0.0, Color("#7a3d12"), 6)
+	p.text(T("great"), cx, c.y + 58, 34, Color("#ffd24a"), "center", 900, 0.0, Color("#7a3d12"), 6)
 	p.text("+1", cx + 70, cy + 52, 30, Color("#fffdf0"), "center", 900, 0.0, Color("#7a3d12"), 5)
 	p.spr("coin", cx - 40, c.y + 262, 38)
 	p.text("+%d" % int(pp.coins), cx + 12, c.y + 263, 26, Color("#5a2a08"), "center", 900)
-	p.button("win-next", "Далі", cx - 100, c.y + c.h - 82, 200, 58, func(): go_home(true), "green", {"size": 28, "pulse": true})
+	p.button("win-next", T("next"), cx - 100, c.y + c.h - 82, 200, 58, func(): go_home(true), "green", {"size": 28, "pulse": true})
 	_card_end(c)
 
 
@@ -999,13 +1002,13 @@ func _pop_fail(_pp: Dictionary) -> void:
 	var costs: Array = ec().continueCost
 	var cost := int(costs[mini(cont, costs.size() - 1)])
 	var can_buy := cont < costs.size()
-	var c := _card(380, 380, "Ходи скінчилися", false)
+	var c := _card(380, 380, T("outOfMoves"), false)
 	var cx: float = main.W / 2
-	p.text("Залишилося зібрати", cx, c.y + 62, 17, Color("#6b3410"), "center", 800)
+	p.text(T("leftToCollect"), cx, c.y + 62, 17, Color("#6b3410"), "center", 800)
 	var left: Array = st.goals.filter(func(g): return int(g.n) > 0)
 	_goal_row(left, cx, c.y + 118, 50)
 	if can_buy:
-		p.text("+%d ходів і граємо далі?" % int(ec().continueMoves), cx, c.y + 180, 18, Color("#0b5a4c"), "center", 900)
+		p.text(T("moreMoves", {"n": int(ec().continueMoves)}), cx, c.y + 180, 18, Color("#0b5a4c"), "center", 900, c.w - 40)
 		var can := int(P().coins) >= cost
 		var buy := func():
 			if int(P().coins) < cost:
@@ -1019,7 +1022,7 @@ func _pop_fail(_pp: Dictionary) -> void:
 			main.sound("coin")
 		p.button("cont", str(cost), cx - 110, c.y + 208, 220, 58, buy, "green" if can else "off", {"icon": "coin", "size": 26})
 		if not can:
-			p.text("Не вистачає монет", cx, c.y + 280, 14, Color("#b0402a"), "center", 800)
+			p.text(T("noCoins"), cx, c.y + 280, 14, Color("#b0402a"), "center", 800)
 	var give_up := func():
 		main.lose_life()
 		P().run = null
@@ -1027,35 +1030,35 @@ func _pop_fail(_pp: Dictionary) -> void:
 		close()
 		open("lost")
 		main.sound("lose")
-	p.button("giveup", "Здатися", cx - 90, c.y + c.h - 72, 180, 50, give_up, "berry", {"size": 22})
+	p.button("giveup", T("giveUp"), cx - 90, c.y + c.h - 72, 180, 50, give_up, "berry", {"size": 22})
 	_card_end(c)
 
 
 func _pop_lost(_pp: Dictionary) -> void:
-	var c := _card(360, 320, "Рівень %d" % int(lvl.get("id", 0)), false)
+	var c := _card(360, 320, T("level", {"n": int(lvl.get("id", 0))}), false)
 	var cx: float = main.W / 2
-	p.text("Не вийшло…", cx, c.y + 66, 26, Color("#b0402a"), "center", 900)
+	p.text(T("failed"), cx, c.y + 66, 26, Color("#b0402a"), "center", 900)
 	p.spr("life", cx - 26, c.y + 130, 64, 0.5)
 	p.text("−1", cx + 26, c.y + 132, 30, Color("#b0402a"), "center", 900)
 	if main.lives() > 0:
 		var retry := func():
 			close()
 			open("start", {"lvl": lvl, "pick": [false, false, false]})
-		p.button("retry", "Ще раз", cx - 100, c.y + 180, 200, 56, retry, "green", {"size": 26, "pulse": true})
+		p.button("retry", T("retry"), cx - 100, c.y + 180, 200, 56, retry, "green", {"size": 26, "pulse": true})
 	else:
-		p.text("Життя повернеться через " + main.clock(main.next_life_in()), cx, c.y + 205, 16, Color("#6b3410"), "center", 800)
-	p.button("lost-home", "Додому", cx - 80, c.y + c.h - 66, 160, 46, func(): go_home(false), "light", {"size": 20})
+		p.text(T("nextLife", {"t": main.clock(main.next_life_in())}), cx, c.y + 205, 16, Color("#6b3410"), "center", 800)
+	p.button("lost-home", T("home"), cx - 80, c.y + c.h - 66, 160, 46, func(): go_home(false), "light", {"size": 20})
 	_card_end(c)
 
 
 func _pop_lives(_pp: Dictionary) -> void:
 	var lives: int = main.lives()
-	var c := _card(360, 330, "Життя", true)
+	var c := _card(360, 330, T("lives"), true)
 	var cx: float = main.W / 2
 	for k in int(ec().maxLives):
 		p.spr("life", cx + (k - 2) * 50, c.y + 90, 46, 1.0 if k < lives else 0.25)
-	p.text("Усі життя на місці!" if lives >= int(ec().maxLives) else "Наступне через " + main.clock(main.next_life_in()), cx, c.y + 145, 18, Color("#6b3410"), "center", 800)
-	p.text("Життя витрачається лише на програш.", cx, c.y + 175, 14, Color("#8a5a2a"), "center", 700)
+	p.text(T("livesFull") if lives >= int(ec().maxLives) else T("nextIn", {"t": main.clock(main.next_life_in())}), cx, c.y + 145, 18, Color("#6b3410"), "center", 800)
+	p.text(T("lifeRule"), cx, c.y + 175, 14, Color("#8a5a2a"), "center", 700, c.w - 40)
 	if lives < int(ec().maxLives):
 		var can := int(P().coins) >= int(ec().refillCost)
 		var refill := func():
@@ -1066,9 +1069,9 @@ func _pop_lives(_pp: Dictionary) -> void:
 			main.save()
 			main.sound("coin")
 			close()
-		p.button("refill", "Усі життя · %d" % int(ec().refillCost), cx - 125, c.y + 210, 250, 56, refill, "green" if can else "off", {"icon": "coin", "size": 20})
+		p.button("refill", T("refill", {"n": int(ec().refillCost)}), cx - 125, c.y + 210, 250, 56, refill, "green" if can else "off", {"icon": "coin", "size": 20})
 	else:
-		p.button("lives-ok", "Гаразд", cx - 90, c.y + 215, 180, 52, close, "green", {"size": 24})
+		p.button("lives-ok", T("ok"), cx - 90, c.y + 215, 180, 52, close, "green", {"size": 24})
 	_card_end(c)
 
 
@@ -1078,7 +1081,7 @@ func _pop_shop(pp: Dictionary) -> void:
 		items.append({"kind": "tool", "k": k, "t": meta().tools[k], "price": int(ec().toolPrice[k]), "open": unlocked(main.TOOL_KEYS[k]), "have": int(P().tools[k])})
 	for k in 3:
 		items.append({"kind": "boost", "k": k, "t": meta().boosts[k], "price": int(ec().boostPrice[k]), "open": unlocked("boost"), "have": int(P().boosts[k])})
-	var c := _card(400, 520, "Крамничка", true)
+	var c := _card(400, 520, T("shop"), true)
 	var cx: float = main.W / 2
 	p.spr("coin", cx - 40, c.y + 56, 32)
 	p.text(int(P().coins), cx + 4, c.y + 57, 22, Color("#5a2a08"), "left", 900)
@@ -1091,15 +1094,15 @@ func _pop_shop(pp: Dictionary) -> void:
 		var focus: bool = (it.kind == "tool" and pp.get("focus", -1) == it.k) or (it.kind == "boost" and pp.get("boost", -1) == it.k)
 		p.rr(x + 4, y, cw - 8, rh - 10, 14, Color(1, 0.82, 0.31, 0.35) if focus else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if focus else Color(0, 0, 0, 0), 2)
 		p.spr(it.t.sprite, x + 34, y + 34, 50, 1.0 if it.open else 0.4)
-		p.text(it.t.name, x + 64, y + 22, 14, Color("#4a2208"), "left", 800, cw - 76)
-		p.text("є: %d" % it.have, x + 64, y + 44, 13, Color("#8a5a2a"), "left", 700)
+		p.text(T("tool." + String(it.t.id)) if it.kind == "tool" else T("p." + String(it.t.id)), x + 64, y + 22, 14, Color("#4a2208"), "left", 800, cw - 76)
+		p.text(T("have", {"n": it.have}), x + 64, y + 44, 13, Color("#8a5a2a"), "left", 700, cw - 76)
 		if not it.open:
-			p.text("Ще закрито", x + cw / 2, y + 72, 13, Color("#8a5a2a"), "center", 800)
+			p.text(T("locked"), x + cw / 2, y + 72, 13, Color("#8a5a2a"), "center", 800, cw - 20)
 			continue
 		var can := int(P().coins) >= int(it.price)
 		var buy := func():
 			if int(P().coins) < int(it.price):
-				toast("Не вистачає монет")
+				toast(T("noCoins"))
 				return
 			P().coins = int(P().coins) - int(it.price)
 			if it.kind == "tool":
@@ -1109,17 +1112,17 @@ func _pop_shop(pp: Dictionary) -> void:
 			main.save()
 			main.sound("coin")
 		p.button("buy%s%d" % [it.kind, it.k], str(it.price), x + 12, y + 56, cw - 32, 30, buy, "gold" if can else "off", {"icon": "coin", "size": 16, "iconSize": 22})
-	p.text("Монети дають за перемоги й завершені розділи.", cx, c.y + c.h - 30, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.text(T("coinsInfo"), cx, c.y + c.h - 30, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
 	_card_end(c)
 
 
 func _pop_pause(_pp: Dictionary) -> void:
-	var c := _card(340, 360, "Пауза", true)
+	var c := _card(340, 360, T("pause"), true)
 	var cx: float = main.W / 2
-	p.button("resume", "Продовжити", cx - 120, c.y + 60, 240, 56, close, "green", {"size": 24})
-	p.button("snd", "Звук: " + ("увімк." if P().sound else "вимк."), cx - 120, c.y + 128, 240, 50, _toggle_sound, "light", {"size": 20})
-	p.button("help", "Як грати", cx - 120, c.y + 190, 240, 50, func(): open("help"), "light", {"size": 20})
-	p.button("quit", "Вийти з рівня", cx - 120, c.y + 252, 240, 50, _ask_quit, "berry", {"size": 20})
+	p.button("resume", T("continue"), cx - 120, c.y + 60, 240, 56, close, "green", {"size": 24})
+	p.button("snd", T("soundOn" if P().sound else "soundOff"), cx - 120, c.y + 128, 240, 50, _toggle_sound, "light", {"size": 20})
+	p.button("help", T("howTo"), cx - 120, c.y + 190, 240, 50, func(): open("help"), "light", {"size": 20})
+	p.button("quit", T("quitLevel"), cx - 120, c.y + 252, 240, 50, _ask_quit, "berry", {"size": 20})
 	_card_end(c)
 
 
@@ -1136,55 +1139,104 @@ func _ask_quit() -> void:
 
 
 func _pop_quit(_pp: Dictionary) -> void:
-	var c := _card(340, 280, "Вийти?", true)
+	var c := _card(340, 280, T("quitAsk"), true)
 	var cx: float = main.W / 2
-	p.para("Якщо вийти зараз, ти втратиш одне життя.", cx, c.y + 90, c.w - 60, 18, Color("#4a2208"))
-	p.button("stay", "Грати далі", cx - 120, c.y + 140, 240, 52, close_all, "green", {"size": 22})
-	p.button("leave", "Вийти · −1", cx - 100, c.y + 205, 200, 46, _quit_level, "berry", {"icon": "life", "size": 18})
+	p.para(T("quitWarn"), cx, c.y + 90, c.w - 60, 18, Color("#4a2208"))
+	p.button("stay", T("keepPlaying"), cx - 120, c.y + 140, 240, 52, close_all, "green", {"size": 22})
+	p.button("leave", T("leave"), cx - 100, c.y + 205, 200, 46, _quit_level, "berry", {"icon": "life", "size": 18})
 	_card_end(c)
 
 
 func _pop_settings(_pp: Dictionary) -> void:
-	var c := _card(340, 330, "Налаштування", true)
+	var c := _card(340, 400, T("settings"), true)
 	var cx: float = main.W / 2
-	p.button("snd", "Звук: " + ("увімк." if P().sound else "вимк."), cx - 120, c.y + 64, 240, 52, _toggle_sound, "light", {"size": 20})
-	p.button("help", "Як грати", cx - 120, c.y + 128, 240, 52, func(): open("help"), "light", {"size": 20})
-	p.text("Прогрес зберігається на цьому пристрої" if main.storage_ok else "Сховище недоступне — прогрес не збережеться", cx, c.y + 210, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
-	p.text("Смачний пікнік · тест 4.0", cx, c.y + 236, 13, Color("#8a5a2a"), "center", 700)
-	p.button("set-ok", "Готово", cx - 90, c.y + c.h - 70, 180, 50, close, "green", {"size": 22})
+	p.button("snd", T("soundOn" if P().sound else "soundOff"), cx - 120, c.y + 64, 240, 52, _toggle_sound, "light", {"size": 20})
+	p.button("lang", T("language") + ": " + main.lang_name(main.lang), cx - 120, c.y + 128, 240, 52, func(): open("lang", {"page": -1}), "light", {"size": 20})
+	p.button("help", T("howTo"), cx - 120, c.y + 192, 240, 52, func(): open("help"), "light", {"size": 20})
+	p.text(T("saved") if main.storage_ok else T("noStorage"), cx, c.y + 276, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.text(T("title") + " · 4.1", cx, c.y + 300, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.button("set-ok", T("done"), cx - 90, c.y + c.h - 70, 180, 50, close, "green", {"size": 22})
+	_card_end(c)
+
+
+## Language list, paged so it works without scrolling: "device language"
+## first (two cells wide), then all 70 languages by their own names.
+func _pop_lang(pp: Dictionary) -> void:
+	var c := _card(400, 620, T("language"), true)
+	var cx: float = main.W / 2
+	var rh := 46.0
+	var cols := 2
+	var rows := maxi(3, int(floor((c.h - 150.0) / rh)))
+	var per := rows * cols
+	var list: Array = [{"code": "auto", "name": T("langAuto") + " · " + main.lang_name(main.device_lang())}]
+	list.append_array(main.LANGS)
+	var pages := int(ceil(float(list.size() + 1) / float(per)))
+	var cur: String = String(P().get("lang", "auto"))
+	if int(pp.page) < 0:
+		var idx := 0
+		for i in list.size():
+			if String(list[i].code) == cur:
+				idx = i
+		pp.page = (idx + 1) / per
+	var page: int = int(pp.page)
+	var cw: float = (c.w - 48) / cols
+	var top: float = c.y + 56
+	var from := 0 if page == 0 else page * per - 1
+	var to := mini(list.size(), per - 1 if page == 0 else from + per)
+	for k in range(from, to):
+		var l: Dictionary = list[k]
+		var code: String = String(l.code)
+		var on := code == cur
+		var pick := func():
+			P().lang = code
+			main.save()
+			main.apply_lang()
+		if code == "auto":
+			p.button("lang-auto", String(l.name), c.x + 27, top, c.w - 54, rh - 8, pick, "green" if on else "light", {"size": 17})
+			continue
+		var slot: int = (k - from) + (1 if page == 0 else 0)
+		var x: float = c.x + 24 + (slot % cols) * cw
+		var y: float = top + (slot / cols) * rh
+		p.button("lang-" + code, String(l.name), x + 3, y, cw - 6, rh - 8, pick, "green" if on else "light", {"size": 17})
+	var by: float = c.y + c.h - 70
+	var prev := func(): pp.page = (int(pp.page) + pages - 1) % pages
+	var next := func(): pp.page = (int(pp.page) + 1) % pages
+	p.button("lang-prev", "‹", c.x + 24, by, 64, 50, prev, "teal", {"size": 30})
+	p.text("%d / %d" % [page + 1, pages], cx, by + 25, 18, Color("#6b3410"), "center", 900)
+	p.button("lang-next", "›", c.x + c.w - 88, by, 64, 50, next, "teal", {"size": 30})
 	_card_end(c)
 
 
 func _pop_help(_pp: Dictionary) -> void:
-	var c := _card(410, 560, "Як грати", true)
+	var c := _card(410, 560, T("howTo"), true)
 	var cx: float = main.W / 2
-	p.para("Міняй сусідні фрукти, щоб зібрати 3 однакові в ряд. Виконай ціль, поки є ходи.", cx, c.y + 70, c.w - 50, 15, Color("#4a2208"))
+	p.para(T("helpIntro"), cx, c.y + 70, c.w - 50, 15, Color("#4a2208"))
 	var k := 0
 	for pw in meta().powers:
 		var y: float = c.y + 120 + k * 82
 		p.rr(c.x + 20, y, c.w - 40, 72, 14, Color(0.63, 0.39, 0.16, 0.12))
 		p.spr(pw.sprite, c.x + 54, y + 36, 54)
-		p.text("%s — %s" % [pw.name, pw.how], c.x + 92, y + 20, 16, Color("#0b5a4c"), "left", 900, c.w - 120)
-		var lines := p.wrap_lines(pw.does, c.w - 124, 13, 700)
+		p.text("%s — %s" % [T(String(pw.key)), T(String(pw.key) + ".how")], c.x + 92, y + 20, 16, Color("#0b5a4c"), "left", 900, c.w - 120)
+		var lines := p.wrap_lines(T(String(pw.key) + ".does"), c.w - 124, 13, 700)
 		for j in mini(2, lines.size()):
-			p.text(lines[j], c.x + 92, y + 42 + j * 16, 13, Color("#4a2208"), "left", 700)
+			p.text(lines[j], c.x + 92, y + 42 + j * 16, 13, Color("#4a2208"), "left", 700, c.w - 120)
 		k += 1
-	p.para("Торкнись бонусу, щоб запустити. Посунь бонус на бонус — буде комбо!", cx, c.y + c.h - 50, c.w - 50, 14, Color("#6b3410"))
+	p.para(T("helpOutro"), cx, c.y + c.h - 50, c.w - 50, 14, Color("#6b3410"))
 	_card_end(c)
 
 
 func _pop_welcome(_pp: Dictionary) -> void:
-	var c := _card(380, 420, "Привіт!", false)
+	var c := _card(380, 420, T("hello"), false)
 	var cx: float = main.W / 2
 	p.circle(cx, c.y + 120, 73, Color("#e08a3a"))
 	p.spr("avatar", cx, c.y + 120, 136)
-	p.para("Я Крихта, і це моє кафе під ліщиною. Збирай фрукти, заробляй зірки — і разом облаштуємо кафе для друзів!", cx, c.y + 255, c.w - 60, 17, Color("#4a2208"))
+	p.para(T("welcome"), cx, c.y + 255, c.w - 60, 17, Color("#4a2208"))
 	var go := func():
 		P().seen.welcome = 1
 		main.save()
 		close()
 		open_start()
-	p.button("welcome-go", "Почнімо!", cx - 110, c.y + c.h - 84, 220, 60, go, "green", {"size": 28, "pulse": true})
+	p.button("welcome-go", T("letsGo"), cx - 110, c.y + c.h - 84, 220, 60, go, "green", {"size": 28, "pulse": true})
 	_card_end(c)
 
 
@@ -1218,7 +1270,7 @@ func draw_over() -> void:
 	if not banner.is_empty():
 		_draw_banner()
 	if skip_hint and b.busy:
-		p.text("Торкнись, щоб пропустити", main.W / 2, main.H - 40, 18, Color("#fffdf0"), "center", 900, 0.0, Color("#064a40"), 4)
+		p.text(T("tapSkip"), main.W / 2, main.H - 40, 18, Color("#fffdf0"), "center", 900, 0.0, Color("#064a40"), 4)
 		p.zone("skip", 0, 0, main.W, main.H, b.fast_forward)
 	if screen == "home":
 		main.fx.draw_parts(p)

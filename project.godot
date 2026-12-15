@@ -3,6 +3,7 @@ config_version=5
 
 [application]
 config/name="Смачний пікнік"
+config/name_localized={"en": "Tasty Picnic", "uk": "Смачний пікнік"}
 config/version="4.0.0"
 run/main_scene="res://main.tscn"
 config/icon="res://art/icon.png"
@@ -17,6 +18,10 @@ window/handheld/orientation=6
 
 [debug]
 gdscript/warnings/integer_division=0
+
+[internationalization]
+
+locale/include_text_server_data=true
 
 [input_devices]
 pointing/emulate_touch_from_mouse=true

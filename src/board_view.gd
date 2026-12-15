@@ -16,6 +16,8 @@ const T_FLY := 0.5
 const T_CHARGE := 0.3
 const T_BEAM := 0.035
 const FRUIT := ["t_strawberry", "t_blueberry", "t_lemon", "t_mint", "t_cookie"]
+## Mixer (radius 2) and two mixers (3) stir the board; bigger blasts are jelly + jelly.
+const SWIRL_MAX := 3
 
 var main
 var st: Dictionary = {}
@@ -36,6 +38,7 @@ var wave := 0
 var skip := false
 var jars := false
 var top: Array = []
+var swirls: Array = []
 
 
 func _init(m) -> void:
@@ -159,15 +162,10 @@ func draw_under(p: Paint) -> void:
 	_union(p, fr, Color("#cf8238"))
 	_union(p, fr - 2, Color("#e09a52"))
 	_union(p, fr * 0.45, Color("#5b2c0c"))
+	# Cells: one even colour under the fruit, no chequer pattern.
 	for i in st.n:
-		if not st.exists[i]:
-			continue
-		var cx: int = i % st.w
-		var cy: int = i / st.w
-		var x: float = rect.x + cx * cs
-		var y: float = rect.y + cy * cs
-		p.ci.draw_rect(Rect2(x, y, cs + 0.5, cs + 0.5), Color("#0b6a5c") if (cx + cy) % 2 else Color("#0e7a68"))
-		p.ci.draw_rect(Rect2(x, y, cs + 0.5, cs * 0.12), Color(1, 1, 1, 0.05))
+		if st.exists[i]:
+			p.ci.draw_rect(Rect2(rect.x + (i % st.w) * cs - 0.5, rect.y + (i / st.w) * cs - 0.5, cs + 1, cs + 1), Color("#0d7062"))
 	for i in st.n:
 		if not st.exists[i] or vc[i] == 0:
 			continue
@@ -306,10 +304,20 @@ func _place(sp: Dictionary) -> Dictionary:
 			y += k * k * 1.2
 			s *= 1.0 - k * 0.3
 			a = 1.0 - k
+		elif d.kind == "swirl":
+			# Pulled into the mixer bowl: circle the centre while sinking into it.
+			var e := k * k
+			var ang: float = d.a0 + e * 5.5 + k * 1.5
+			var rad: float = d.r0 * (1.0 - e)
+			x = d.cx + cos(ang) * rad
+			y = d.cy + sin(ang) * rad
+			s *= 1.0 - e * 0.85
+			a = 1.0 - maxf(0.0, (k - 0.65) / 0.35)
+			rot = k * 7.0
 		if k >= 1.0:
 			sp.gone = true
 			return {}
-	if not hint.is_empty() and not busy and (hint[0] == sp.get("cell", -2) or hint[1] == sp.get("cell", -2)):
+	if not hint.is_empty() and not busy and not sp.has("die") and (hint[0] == sp.get("cell", -2) or hint[1] == sp.get("cell", -2)):
 		rot = sin(now * 14.0) * 0.12 * maxf(0.0, sin(now * 2.2))
 	return {"x": rect.x + (x + 0.5) * cs, "y": rect.y + (y + 0.5) * cs, "s": s, "a": a, "rot": rot}
 
@@ -403,6 +411,11 @@ func _next() -> void:
 			p.evs = evs
 			p.ei = 0
 			p.dur = maxf(0.12, s.dur + 0.14)
+			swirls = []
+			for e in s.ev:
+				if e.e == "blast" and e.r <= SWIRL_MAX:
+					swirls.append({"cx": float(e.i % st.w), "cy": float(e.i / st.w), "r": e.r, "d": e.d})
+					p.dur = maxf(p.dur, e.d + 0.62)
 			for e in s.ev:
 				if e.e == "pop" or e.e == "merge":
 					wave += 1
@@ -434,7 +447,7 @@ func _next() -> void:
 				var id: int = st.ids[r.i]
 				if sprites.has(id):
 					sprites[id].v = r.v
-			main.ui.toast("Перемішуємо!")
+			main.ui.toast(main.T("shuffling"))
 			main.sound("swap", 0.7)
 			p.dur = 0.6
 
@@ -483,6 +496,25 @@ func update(dt: float) -> void:
 		_next()
 
 
+func _swirl_of(e: Dictionary) -> Dictionary:
+	var x: int = e.i % st.w
+	var y: int = e.i / st.w
+	for z in swirls:
+		if e.d < z.d - 0.000001 or e.d > z.d + 1.0:
+			continue
+		if maxf(absf(x - z.cx), absf(y - z.cy)) <= z.r:
+			return z
+	return {}
+
+
+func _cx(z: Dictionary) -> float:
+	return rect.x + (z.cx + 0.5) * rect.cs
+
+
+func _cy(z: Dictionary) -> float:
+	return rect.y + (z.cy + 0.5) * rect.cs
+
+
 func _apply(e: Dictionary) -> void:
 	var cs: float = rect.cs
 	var now: float = main.now
@@ -490,6 +522,15 @@ func _apply(e: Dictionary) -> void:
 	var sp: Dictionary = sprites.get(e.get("id", -1), {})
 	match e.e:
 		"pop":
+			var z := _swirl_of(e)
+			if not z.is_empty():
+				var x0 := float(e.i % st.w)
+				var y0 := float(e.i / st.w)
+				if not sp.is_empty():
+					sp.die = {"kind": "swirl", "t0": now, "dur": 0.55, "cx": z.cx, "cy": z.cy, "a0": atan2(y0 - z.cy, x0 - z.cx), "r0": Vector2(x0 - z.cx, y0 - z.cy).length()}
+				if e.v >= 0 and e.v <= 4:
+					fx.spin(px(e.i), py(e.i), _cx(z), _cy(z), 4, cs * 3.0, cs * 0.09, "", Fx.JUICE[e.v])
+				return
 			if not sp.is_empty():
 				sp.die = {"kind": "pop", "t0": now, "dur": 0.24}
 			if e.v >= 0 and e.v <= 4:
@@ -504,9 +545,11 @@ func _apply(e: Dictionary) -> void:
 					sp.die = {"kind": "pop", "t0": now, "dur": 0.24}
 			main.sound("pop", 1.0 + mini(10, wave - 1) * 0.07, 0.5)
 		"fire":
+			# A mixer hands over to its whirlpool, which draws the spinning mixer itself.
 			if not sp.is_empty():
-				sp.die = {"kind": "fire", "t0": now, "dur": 0.18}
-			fx.flash(px(e.i), py(e.i), cs * 0.9, 0.25)
+				sp.die = {"kind": "fire", "t0": now, "dur": 0.08 if e.v == M3.MIX else 0.18}
+			if e.v != M3.MIX:
+				fx.flash(px(e.i), py(e.i), cs * 0.9, 0.25)
 		"exit":
 			if not sp.is_empty():
 				sp.die = {"kind": "exit", "t0": now, "dur": 0.4}
@@ -528,10 +571,19 @@ func _apply(e: Dictionary) -> void:
 		"basket":
 			vb[e.i] = e.hp
 			shake_t[e.i] = now
+			var zb := _swirl_of(e)
+			if not zb.is_empty():
+				fx.spin(px(e.i), py(e.i), _cx(zb), _cy(zb), 4 if e.hp > 0 else 9, cs * 3.2, cs * 0.35, "fx_wicker", Color.WHITE)
+				main.sound("basket", 1.2, 0.5)
+				return
 			fx.debris(px(e.i), py(e.i), "fx_wicker", 4 if e.hp > 0 else 10, cs * 3.5, cs * 0.35)
 			main.sound("basket", 1.2 if e.hp > 0 else 1.0)
 		"cream":
 			vc[e.i] = e.hp
+			var zc := _swirl_of(e)
+			if not zc.is_empty():
+				fx.spin(px(e.i), py(e.i), _cx(zc), _cy(zc), 4, cs * 3.0, cs * 0.4, "fx_cream", Color.WHITE)
+				return
 			fx.debris(px(e.i), py(e.i), "fx_cream", 5, cs * 3.0, cs * 0.4)
 			main.sound("cream")
 		"goal":
@@ -550,6 +602,17 @@ func _apply(e: Dictionary) -> void:
 			fx.shake = maxf(fx.shake, 0.25)
 			main.sound("line")
 		"blast":
+			if e.r <= SWIRL_MAX:
+				# The mixer stirs instead of exploding: a whirlpool that pulls fruit in.
+				var bx := px(e.i)
+				var by := py(e.i)
+				fx.swirl(bx, by, cs * (e.r + 0.55), 0.8, cs)
+				fx.spin(bx + cs * 0.4, by, bx, by, 10, cs * 4.0, cs * 0.12, "", Color("#fff3d6"))
+				fx.spin(bx - cs * 0.4, by, bx, by, 8, cs * 4.0, cs * 0.12, "", Color("#ffb3cc"))
+				fx.shake = maxf(fx.shake, 0.12)
+				main.sound("mix")
+				main.buzz(25)
+				return
 			var big: bool = e.r >= 3
 			fx.flash(px(e.i), py(e.i), cs * (e.r + 1), 0.4)
 			fx.ring(px(e.i), py(e.i), cs * 0.3, cs * (e.r + 0.6), 0.45, Color("#fff3b0"), 14.0 if big else 9.0)
@@ -695,4 +758,4 @@ func draw_tutorial(p: Paint, W: float, H: float) -> void:
 		var hy := lerpf(py(a), py(b), e) + cs * 0.35
 		p.spr("hand", hx, hy, cs * 1.1, (1.0 - k) / 0.15 if k > 0.85 else 1.0, -0.3)
 	if tut.has("text"):
-		main.ui.bubble(tut.text, rect.y - 12, true)
+		main.ui.bubble(main.T(tut.text), rect.y - 12, true)

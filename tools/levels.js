@@ -20,80 +20,80 @@ const hand = [
     moves: 20, colors: 4,
     grid: ['.......', '.......', '.......', '.......', '.......', 'bbbbbbb', 'bbbbbbb', 'bbbbbbb'],
     goals: [{ t: B }],
-    tutorial: { kind: 'basket', text: 'Зсунь фрукт, щоб зібрати трійку біля кошика. Кошик відкриється!' }
+    tutorial: { kind: 'basket', text: 'tut.1' }
   },
   { // 2 — four in a row
     moves: 20, colors: 4,
     grid: ['.......', '.......', '.......', '...m...', '.ssusc.', '...s...', 'bbbbbbb', 'bbbbbbb', 'bbbbbbb'],
     goals: [{ t: B }],
-    tutorial: { move: [38, 31], text: 'Чотири в ряд — і вийде лимонад! Він очищає цілий ряд.' }
+    tutorial: { move: [38, 31], text: 'tut.2' }
   },
   { // 3 — square makes a plane
     moves: 22, colors: 4,
     grid: ['.......', '.......', '..cm...', '.ullm..', '.clul..', '..mc...', 'bbbbbbb', 'BbbbbbB', 'BBbbbBB'],
     goals: [{ t: B }],
-    tutorial: { move: [32, 31], text: 'Квадрат 2×2 складає літачок. Він сам летить до цілі.' }
+    tutorial: { move: [32, 31], text: 'tut.3' }
   },
   { // 4 — cream
     moves: 22, colors: 5,
     grid: ['.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......'],
     cream: ['.......', '.11.11.', '1122211', '1122211', '.11211.', '..111..', '...1...', '.......'],
     goals: [{ t: C }],
-    tutorial: { kind: 'cream', text: 'Збирай трійки на рожевому кремі, щоб його прибрати.' }
+    tutorial: { kind: 'cream', text: 'tut.4' }
   },
   { // 5 — shaped board, mixer
     moves: 26, colors: 5,
     grid: ['...#...', '...#...', '..m....', '..m....', '.mumm..', '..c....', '...#...', '...#...'],
     cream: ['111.111', '111.111', '1111111', '1111111', '1111111', '1111111', '111.111', '111.111'],
     goals: [{ t: C }],
-    tutorial: { move: [29, 30], text: 'Кут із п’яти фруктів дає міксер. Він збиває все довкола.' }
+    tutorial: { move: [29, 30], text: 'tut.5' }
   },
   { // 6 — combine bonuses
     moves: 30, colors: 5,
     grid: ['...##...', '...##...', '...##...', '.HV##...', '...##...', '...##...', '...##...', '...##...'],
     cream: ['111..111', '111..111', '111..111', '111..111', '111..111', '111..111', '111..111', '111..111'],
     goals: [{ t: C }],
-    tutorial: { move: [25, 26], text: 'Посунь бонус на бонус — разом вони б’ють сильніше!' }
+    tutorial: { move: [25, 26], text: 'tut.6' }
   },
   { // 7 — start boosters
     moves: 26, colors: 5,
     grid: ['........', '........', '........', 'bb....bb', 'bb....bb', '........', '...bb...', '...bb...'],
     cream: ['11111111', '11111111', '11111111', '........', '........', '........', '........', '........'],
     goals: [{ t: B }, { t: C }],
-    unlock: 'boost', tutorial: { kind: 'boost', text: 'Перед рівнем можна взяти бонус. Даруємо по три!' }
+    unlock: 'boost', tutorial: { kind: 'boost', text: 'tut.7' }
   },
   { // 8 — spoon, funnel
     moves: 28, colors: 5,
     grid: ['........', '........', '........', 'bbbbbbbb', '#bbbbbb#', '##bbbb##', '###bb###', '###bb###'],
     cream: ['........', '11111111', '11111111', '........', '........', '........', '........', '........'],
     goals: [{ t: B }, { t: C }],
-    unlock: 'spoon', tutorial: { kind: 'spoon', text: 'Ложка прибирає одну клітинку і не забирає хід. Спробуй!' }
+    unlock: 'spoon', tutorial: { kind: 'spoon', text: 'tut.8' }
   },
   { // 9 — jars
     moves: 22, colors: 5, jars: 2,
     grid: ['...J...', '.......', '.......', '.......', '.bb.bb.', '.......', '.......', 'b.....b'],
     goals: [{ t: J }, { t: B }],
-    tutorial: { kind: 'jar', text: 'Доправ банку джему донизу — збирай фрукти під нею.' }
+    tutorial: { kind: 'jar', text: 'tut.9' }
   },
   { // 10 — basket wall with double layer
     moves: 30, colors: 5,
     grid: ['...bb...', '...bb...', '...bb...', '...bb...', '...BB...', '...bb...', '...bb...', '...bb...', '...bb...'],
     cream: ['........', '........', '........', '........', '111..111', '111..111', '111..111', '111..111', '111..111'],
     goals: [{ t: B }, { t: C }],
-    tutorial: { kind: 'text', text: 'Темний кошик має два шари — потрібно два влучання.' }
+    tutorial: { kind: 'text', text: 'tut.10' }
   },
   { // 11 — fruit order
     moves: 24, colors: 5,
     grid: ['#......#', '........', '........', '........', '........', '........', '........', '#......#'],
     goals: [{ t: 0, n: 36 }, { t: 1, n: 36 }],
-    unlock: 'wheel', tutorial: { kind: 'text', text: 'Нове замовлення: полуниці й чорниці. Коліщатко ріже цілий ряд!' }
+    unlock: 'wheel', tutorial: { kind: 'text', text: 'tut.11' }
   },
   { // 12 — double cream
     moves: 28, colors: 5,
     grid: ['........', '........', '..bbbb..', '........', '........', '..bbbb..', '........', '........'],
     cream: ['........', '.222222.', '.2....2.', '.222222.', '.222222.', '.2....2.', '.222222.', '........'],
     goals: [{ t: C }, { t: B }],
-    tutorial: { kind: 'text', text: 'Подвійний крем знімається за два збіги.' }
+    tutorial: { kind: 'text', text: 'tut.12' }
   },
   { // 13 — jars through a maze
     moves: 30, colors: 5, jars: 2, jarMax: 2,
@@ -214,10 +214,10 @@ function build(n) {
 }
 
 const levels = [];
-hand.forEach((lv, k) => levels.push(Object.assign({ id: k + 1, name: names[k] }, lv)));
+hand.forEach((lv, k) => levels.push(Object.assign({ id: k + 1 }, lv)));
 for (let n = 16; n <= 100; n++) {
   const lv = build(n);
-  levels.push(Object.assign({ id: n, name: n <= 20 ? names[n - 1] : more[(n - 21) % more.length] + (n > 38 ? ' ' + ['II', 'III', 'IV', 'V'][Math.floor((n - 39) / 18)] : '') }, lv));
+  levels.push(Object.assign({ id: n }, lv));
 }
 
 // Every level must be playable from its first seed.

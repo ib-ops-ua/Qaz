@@ -84,6 +84,13 @@ def main():
     save('line', mix(env(bandpass(noise(0.45), 2, 9), 0.01, 0.4) * np.linspace(1, 0.3, int(0.45 * SR)),
                      0.4 * env(tone(600, 1800, 0.35), 0.01, 0.3)), 0.6)
     save('blast', mix(env(tone(120, 40, 0.5), 0.002, 0.45), 0.8 * env(lowpass(noise(0.45), 6), 0.002, 0.3)), 0.9)
+    # Mixer: a small motor that spins up, with a creamy swish on top.
+    tt = t(0.75)
+    f = np.linspace(95, 185, len(tt))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    motor = sum(np.sin(k * ph) / k for k in range(1, 7)) * (0.65 + 0.35 * np.sin(2 * np.pi * 26 * tt))
+    swish = bandpass(noise(0.75), 3, 14) * np.sin(np.pi * tt / 0.75)
+    save('mix', env(motor * 0.55 + swish * 0.6, 0.05, 0.7), 0.7)
     save('plane', mix(env(tone(700, 1400, 0.35), 0.03, 0.35) * 0.5, 0.25 * env(bandpass(noise(0.35), 2, 6), 0.05, 0.3)), 0.5)
     save('jelly', mix(*[at(env(tone(f, f, 0.35), 0.005, 0.3) * 0.5, i * 0.06) for i, f in enumerate((523, 659, 784, 1047, 1319, 1568))]), 0.6)
     save('basket', mix(env(bandpass(noise(0.18), 2, 7), 0.001, 0.12), 0.5 * env(tone(180, 120, 0.12, 'tri'), 0.001, 0.1)), 0.7)

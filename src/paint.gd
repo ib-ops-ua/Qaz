@@ -23,6 +23,8 @@ var fonts: Dictionary = {}
 var zones: Array = []
 var press: Dictionary = {}
 var now := 0.0
+var lang := "en-US"
+var rtl := false
 
 const TONES := {
 	"green": [Color("#9be35d"), Color("#4dbb3f"), Color("#23903a"), Color("#11632a"), Color("#fffde8")],
@@ -42,7 +44,11 @@ func load_assets() -> void:
 	for k in sc.keys():
 		scenes[k] = load("res://art/scenes/%s.webp" % k)
 	for w in ["700", "800", "900"]:
-		fonts[w] = load("res://art/fonts/Nunito-%s.ttf" % w)
+		var f: FontFile = load("res://art/fonts/Nunito-%s.ttf" % w)
+		# Nunito covers Latin and Cyrillic; other scripts (Arabic, Devanagari,
+		# CJK, Thai, Georgian...) come from the phone's system fonts.
+		f.allow_system_fallback = true
+		fonts[w] = f
 
 
 func begin(item: CanvasItem) -> void:
@@ -112,6 +118,10 @@ func text(s, x: float, y: float, size: float, color: Color, align := "center", w
 		if w > max_w:
 			fs = maxi(6, int(floor(size * max_w / w)))
 	var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	# In right-to-left languages a left-aligned label inside a box is mirrored.
+	if rtl and align == "left" and max_w > 0.0:
+		x += max_w
+		align = "right"
 	var px := x
 	if align == "center":
 		px = x - tw / 2.0
@@ -123,19 +133,21 @@ func text(s, x: float, y: float, size: float, color: Color, align := "center", w
 	ci.draw_string(f, Vector2(px, base), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 
 
+## Line breaking through the text server (ICU), so Chinese, Japanese and
+## Thai break between words even without spaces.
 func wrap_lines(s: String, max_w: float, size: float, weight := 700) -> PackedStringArray:
-	var words := s.split(" ")
 	var lines := PackedStringArray()
-	var cur := ""
-	for w in words:
-		var t := w if cur == "" else cur + " " + w
-		if cur != "" and text_width(t, size, weight) > max_w:
-			lines.append(cur)
-			cur = w
-		else:
-			cur = t
-	if cur != "":
-		lines.append(cur)
+	if s == "":
+		return lines
+	var para_ := TextParagraph.new()
+	para_.add_string(s, font(weight), int(round(size)), lang)
+	para_.width = max_w
+	para_.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	for k in para_.get_line_count():
+		var r := para_.get_line_range(k)
+		var line := s.substr(r.x, r.y - r.x).strip_edges()
+		if line != "":
+			lines.append(line)
 	return lines
 
 

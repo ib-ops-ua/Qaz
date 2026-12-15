@@ -9,10 +9,14 @@ const uri = (p, mime) => 'data:' + mime + ';base64,' + read(p).toString('base64'
 
 const sprites = JSON.parse(read('art/sprites.json'));
 const scenes = JSON.parse(read('art/scenes.json'));
+const languages = JSON.parse(read('data/i18n/languages.json'));
+const dicts = {};
+for (const l of languages) dicts[l.code] = JSON.parse(read('data/i18n/' + l.code + '.json'));
 const data = {
   levels: JSON.parse(read('data/levels.json')).levels,
   meta: JSON.parse(read('data/meta.json')),
-  sprites
+  sprites,
+  i18n: { languages, dicts }
 };
 const assets = {
   sprites: uri('art/sprites.webp', 'image/webp'),

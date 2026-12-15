@@ -78,6 +78,12 @@
   function cancel() { pointer = null; PK.press = null; B.drag = null; }
 
   function boot() {
+    const box = document.getElementById('loading');
+    box.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = PK.T('title');
+    box.appendChild(b);
+    box.appendChild(document.createTextNode(PK.T('loading')));
     PK.resize();
     window.addEventListener('resize', PK.resize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', PK.resize);
@@ -98,7 +104,7 @@
       if (PK.P.run) S.resume();
       else if (!PK.P.seen.welcome) S.open('welcome');
     }).catch(err => {
-      document.getElementById('loading').textContent = 'Не вдалося завантажити гру. Перевір, чи файл збережено повністю.';
+      document.getElementById('loading').textContent = PK.T('loadError');
       console.error(err);
     });
   }

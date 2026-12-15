@@ -70,6 +70,27 @@ func streak(x: float, y: float, vertical: bool, speed: float, len_max: float, cl
 	fx.append({"kind": "streak", "x": x, "y": y, "vertical": vertical, "speed": speed, "t": 0.0, "dur": len_max / speed + 0.25, "lenMax": len_max, "clip": clip})
 
 
+## Mixer whirlpool: spinning cream spirals and a vibrating mixer in the middle.
+func swirl(x: float, y: float, r: float, dur: float, size: float) -> void:
+	fx.append({"kind": "swirl", "x": x, "y": y, "r": r, "t": 0.0, "dur": dur, "size": size})
+
+
+## Bits thrown around a centre: tangential speed makes them circle outwards.
+func spin(x: float, y: float, cx: float, cy: float, n: int, speed: float, size: float, sprite: String, color: Color) -> void:
+	var a0 := atan2(y - cy, x - cx)
+	for k in n:
+		var a := a0 + (randf() - 0.5) * 0.8
+		var v := speed * (0.6 + randf() * 0.7)
+		var q := {"x": x, "y": y, "vx": -sin(a) * v + cos(a) * v * 0.25, "vy": cos(a) * v + sin(a) * v * 0.25,
+			"g": 0.0, "drag": 2.2, "t": 0.0, "life": 0.45 + randf() * 0.3, "size": size * (0.5 + randf() * 0.6), "rot": randf() * 6.0, "vr": 10.0}
+		if sprite != "":
+			q.sprite = sprite
+		else:
+			q.color = color
+			q.kind = "dot"
+		parts.append(q)
+
+
 func beam(x0: float, y0: float, x1: float, y1: float, delay: float, dur: float) -> void:
 	fx.append({"kind": "beam", "x0": x0, "y0": y0, "x1": x1, "y1": y1, "t": -delay, "dur": dur})
 
@@ -144,6 +165,23 @@ func draw_fx(p: Paint) -> void:
 					if fade < 1.0:
 						var rot: float = (0.0 if dir < 0 else PI) if f.vertical else dir * PI / 2
 						p.spr("t_lemonade", hx, hy, 34.0, 1.0 - fade, rot)
+			"swirl":
+				var a := sin(k * PI)
+				var rot: float = f.t * 11.0
+				var R: float = f.r * (1.0 - k * 0.35)
+				p.spr("fx_glow", f.x, f.y, R * 2.6, 0.6 * a, 0.0, Color(1, 0.93, 0.88))
+				var cols := [Color(1, 0.98, 0.93), Color(1, 0.67, 0.78), Color(1, 0.89, 0.59)]
+				for j in 6:
+					var a0 := rot + j * PI / 3.0
+					var pts := PackedVector2Array()
+					for s in 17:
+						var q := s / 16.0
+						var ang := a0 + q * 2.6
+						var rr := R * (1.0 - q * 0.82)
+						pts.append(Vector2(f.x + cos(ang) * rr, f.y + sin(ang) * rr))
+					p.ci.draw_polyline(pts, Color(cols[j % 3], 0.85 * a), maxf(2.0, f.size * 0.16 * a), true)
+				var buzz := sin(f.t * 70.0) * 0.12
+				p.spr("t_mixer", f.x + sin(f.t * 90.0) * 2.0, f.y + cos(f.t * 80.0) * 2.0, f.size * (1.25 + 0.08 * sin(f.t * 40.0)), minf(1.0, (1.0 - k) * 4.0), buzz)
 			"beam":
 				var a := sin(k * PI)
 				p.ci.draw_line(Vector2(f.x0, f.y0), Vector2(f.x1, f.y1), Color(1, 0.47, 0.86, 0.5 * a), 12.0 * a + 1.0, true)

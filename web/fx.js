@@ -54,6 +54,19 @@
   FX.streak = function (x, y, vertical, speed, lenMax, clip) {
     FX.fx.push({ kind: 'streak', x, y, vertical, speed, t: 0, dur: lenMax / speed + 0.25, lenMax, clip });
   };
+  // Mixer whirlpool: spinning cream spirals and a vibrating mixer in the middle.
+  FX.swirl = function (x, y, r, dur, size) { FX.fx.push({ kind: 'swirl', x, y, r, t: 0, dur, size }); };
+  // Bits thrown around a centre: tangential speed makes them circle outwards.
+  FX.spin = function (x, y, cx, cy, n, speed, size, look) {
+    const a0 = Math.atan2(y - cy, x - cx);
+    for (let k = 0; k < n; k++) {
+      const a = a0 + (Math.random() - 0.5) * 0.8, v = speed * (0.6 + Math.random() * 0.7);
+      const p = { x, y, vx: -Math.sin(a) * v + Math.cos(a) * v * 0.25, vy: Math.cos(a) * v + Math.sin(a) * v * 0.25,
+        g: 0, drag: 2.2, t: 0, life: 0.45 + Math.random() * 0.3, size: size * (0.5 + Math.random() * 0.6), rot: Math.random() * 6, vr: 10 };
+      if (look.sprite) p.sprite = look.sprite; else { p.color = look.color; p.kind = 'dot'; }
+      FX.parts.push(p);
+    }
+  };
   FX.beam = function (x0, y0, x1, y1, delay, dur) { FX.fx.push({ kind: 'beam', x0, y0, x1, y1, t: -delay, dur }); };
   FX.flight = function (sprite, x0, y0, x1, y1, dur, size, carry) {
     FX.fx.push({ kind: 'flight', sprite, x0, y0, x1, y1, t: 0, dur, size, carry });
@@ -113,6 +126,29 @@
           if (fade < 1) PK.spr('t_lemonade', hx, hy, 34, 1 - fade, f.vertical ? (dir < 0 ? 0 : Math.PI) : dir * Math.PI / 2);
         }
         ctx.restore();
+      } else if (f.kind === 'swirl') {
+        const a = Math.sin(k * Math.PI), rot = f.t * 11, R = f.r * (1 - k * 0.35);
+        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+        g.addColorStop(0, 'rgba(255,246,222,' + 0.55 * a + ')');
+        g.addColorStop(0.7, 'rgba(255,214,226,' + 0.35 * a + ')');
+        g.addColorStop(1, 'rgba(255,214,226,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill();
+        const cols = ['255,250,236', '255,170,200', '255,228,150'];
+        ctx.lineCap = 'round';
+        for (let j = 0; j < 6; j++) {
+          const a0 = rot + j * Math.PI / 3;
+          ctx.beginPath();
+          for (let s = 0; s <= 16; s++) {
+            const q = s / 16, ang = a0 + q * 2.6, rr = R * (1 - q * 0.82);
+            const px = f.x + Math.cos(ang) * rr, py = f.y + Math.sin(ang) * rr;
+            if (s) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+          }
+          ctx.strokeStyle = 'rgba(' + cols[j % 3] + ',' + 0.85 * a + ')';
+          ctx.lineWidth = Math.max(2, f.size * 0.16 * a);
+          ctx.stroke();
+        }
+        const buzz = Math.sin(f.t * 70) * 0.12;
+        PK.spr('t_mixer', f.x + Math.sin(f.t * 90) * 2, f.y + Math.cos(f.t * 80) * 2, f.size * (1.25 + 0.08 * Math.sin(f.t * 40)), Math.min(1, (1 - k) * 4), buzz);
       } else if (f.kind === 'beam') {
         const a = Math.sin(k * Math.PI);
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a) + ')'; ctx.lineWidth = 5 * a + 1;

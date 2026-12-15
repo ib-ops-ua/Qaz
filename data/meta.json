@@ -1,95 +1,412 @@
 {
- "title": "Смачний пікнік",
- "subtitle": "Під ліщиною",
  "economy": {
-  "startCoins": 300, "maxLives": 5, "lifeMinutes": 20, "refillCost": 150,
-  "winBase": 15, "winPerMove": 3, "winMax": 60,
-  "continueMoves": 5, "continueCost": [120, 200],
-  "toolPrice": [60, 90, 90, 50], "boostPrice": [80, 100, 150],
+  "startCoins": 300,
+  "maxLives": 5,
+  "lifeMinutes": 20,
+  "refillCost": 150,
+  "winBase": 15,
+  "winPerMove": 3,
+  "winMax": 60,
+  "continueMoves": 5,
+  "continueCost": [
+   120,
+   200
+  ],
+  "toolPrice": [
+   60,
+   90,
+   90,
+   50
+  ],
+  "boostPrice": [
+   80,
+   100,
+   150
+  ],
   "chapterCoins": 200
  },
  "unlocks": {
-  "boost": {"level": 7, "gift": 3, "text": "Бонуси на старт відкрито! Даруємо по три."},
-  "spoon": {"level": 8, "gift": 3, "text": "Ложка прибирає одну клітинку і не забирає хід."},
-  "wheel": {"level": 11, "gift": 2, "text": "Коліщатко ріже цілий ряд."},
-  "honey": {"level": 14, "gift": 2, "text": "Медова цівка очищає стовпець."},
-  "whisk": {"level": 17, "gift": 2, "text": "Вінчик перемішує фрукти."}
+  "boost": {
+   "level": 7,
+   "gift": 3
+  },
+  "spoon": {
+   "level": 8,
+   "gift": 3
+  },
+  "wheel": {
+   "level": 11,
+   "gift": 2
+  },
+  "honey": {
+   "level": 14,
+   "gift": 2
+  },
+  "whisk": {
+   "level": 17,
+   "gift": 2
+  }
  },
  "tools": [
-  {"id": "spoon", "sprite": "t_spoon", "name": "Ложка", "hint": "Обери клітинку"},
-  {"id": "wheel", "sprite": "t_wheel", "name": "Коліщатко", "hint": "Обери рядок"},
-  {"id": "honey", "sprite": "t_honey", "name": "Медова цівка", "hint": "Обери стовпець"},
-  {"id": "whisk", "sprite": "t_whisk", "name": "Вінчик", "hint": "Перемішати фрукти"}
+  {
+   "id": "spoon",
+   "sprite": "t_spoon"
+  },
+  {
+   "id": "wheel",
+   "sprite": "t_wheel"
+  },
+  {
+   "id": "honey",
+   "sprite": "t_honey"
+  },
+  {
+   "id": "whisk",
+   "sprite": "t_whisk"
+  }
  ],
  "boosts": [
-  {"id": "lemonade", "sprite": "t_lemonade", "name": "Лимонад"},
-  {"id": "mixer", "sprite": "t_mixer", "name": "Міксер"},
-  {"id": "jelly", "sprite": "t_jelly", "name": "Желе"}
+  {
+   "id": "lemonade",
+   "sprite": "t_lemonade"
+  },
+  {
+   "id": "mixer",
+   "sprite": "t_mixer"
+  },
+  {
+   "id": "jelly",
+   "sprite": "t_jelly"
+  }
  ],
  "chapters": [
   {
-   "name": "Кафе відчиняється", "scene": "cafe_0", "focus": 0.36,
-   "story": "Тимко хоче з’їсти печиво тут. Допоможи Крихті підготувати кафе!",
-   "done": "Кафе відчинилося! Руся вже поспішає на чай.",
+   "scene": "cafe_0",
+   "focus": 0.36,
    "tasks": [
-    {"name": "Поставити кошик для пікніка", "cost": 1, "props": [["t_basket", 0.42, 0.90, 0.085]]},
-    {"name": "Принести джем для Тимка", "cost": 1, "props": [["t_jar", 0.555, 0.64, 0.05]]},
-    {"name": "Спекти зіркове печиво", "cost": 1, "props": [["t_cookie", 0.30, 0.93, 0.05], ["t_cookie", 0.35, 0.95, 0.045]]},
-    {"name": "Зібрати полуниці", "cost": 2, "props": [["t_strawberry", 0.86, 0.91, 0.045], ["t_strawberry", 0.91, 0.93, 0.045], ["t_strawberry", 0.885, 0.86, 0.04]]},
-    {"name": "Зварити лимонад", "cost": 2, "props": [["t_lemonade", 0.62, 0.87, 0.06]]}
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_basket",
+       0.42,
+       0.9,
+       0.085
+      ]
+     ]
+    },
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_jar",
+       0.555,
+       0.64,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_cookie",
+       0.3,
+       0.93,
+       0.05
+      ],
+      [
+       "t_cookie",
+       0.35,
+       0.95,
+       0.045
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_strawberry",
+       0.86,
+       0.91,
+       0.045
+      ],
+      [
+       "t_strawberry",
+       0.91,
+       0.93,
+       0.045
+      ],
+      [
+       "t_strawberry",
+       0.885,
+       0.86,
+       0.04
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_lemonade",
+       0.62,
+       0.87,
+       0.06
+      ]
+     ]
+    }
    ]
   },
   {
-   "name": "Солодка вітрина", "scene": "cafe_1", "focus": 0.4,
-   "story": "Сусіди зазирають у вітрину. Підготуймо смаколики!",
-   "done": "Вітрина сяє! Час кликати всіх на свято.",
+   "scene": "cafe_1",
+   "focus": 0.4,
    "tasks": [
-    {"name": "Скласти серветки-літачки", "cost": 2, "props": [["t_plane", 0.25, 0.90, 0.07]]},
-    {"name": "Наварити чорничного джему", "cost": 2, "props": [["t_blueberry", 0.36, 0.92, 0.045], ["t_blueberry", 0.40, 0.95, 0.04]]},
-    {"name": "Розкласти м’яту для чаю", "cost": 2, "props": [["t_mint", 0.49, 0.93, 0.05]]},
-    {"name": "Принести міксер", "cost": 2, "props": [["t_mixer", 0.18, 0.69, 0.06]]},
-    {"name": "Спекти желе для свята", "cost": 2, "props": [["t_jelly", 0.58, 0.92, 0.065]]}
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_plane",
+       0.25,
+       0.9,
+       0.07
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_blueberry",
+       0.36,
+       0.92,
+       0.045
+      ],
+      [
+       "t_blueberry",
+       0.4,
+       0.95,
+       0.04
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_mint",
+       0.49,
+       0.93,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_mixer",
+       0.18,
+       0.69,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_jelly",
+       0.58,
+       0.92,
+       0.065
+      ]
+     ]
+    }
    ]
   },
   {
-   "name": "Свято під ліщиною", "scene": "cafe_2", "focus": 0.5,
-   "story": "Друзі вже за столом. Нехай на святі всього вистачить!",
-   "done": "Яке свято! А тепер — на кухню Крихти.",
+   "scene": "cafe_2",
+   "focus": 0.5,
    "tasks": [
-    {"name": "Нарізати лимонні дольки", "cost": 2, "props": [["t_lemon", 0.66, 0.95, 0.05]]},
-    {"name": "Додати кошик з ягодами", "cost": 3, "props": [["t_basket", 0.76, 0.95, 0.075]]},
-    {"name": "Збити крем для торта", "cost": 2, "props": [["t_cream", 0.575, 0.96, 0.055]]},
-    {"name": "Відкрити ще банку джему", "cost": 3, "props": [["t_jar", 0.86, 0.95, 0.05]]},
-    {"name": "Печиво для всіх гостей", "cost": 3, "props": [["t_cookie", 0.45, 0.96, 0.045], ["t_cookie", 0.49, 0.975, 0.045], ["t_cookie", 0.53, 0.96, 0.045]]}
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_lemon",
+       0.66,
+       0.95,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_basket",
+       0.76,
+       0.95,
+       0.075
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_cream",
+       0.575,
+       0.96,
+       0.055
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_jar",
+       0.86,
+       0.95,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_cookie",
+       0.45,
+       0.96,
+       0.045
+      ],
+      [
+       "t_cookie",
+       0.49,
+       0.975,
+       0.045
+      ],
+      [
+       "t_cookie",
+       0.53,
+       0.96,
+       0.045
+      ]
+     ]
+    }
    ]
   },
   {
-   "name": "Кухня Крихти", "scene": "kitchen", "focus": 0.45,
-   "story": "На кухні пахне пирогами. Зберімо все для великого пікніка!",
-   "done": "Усе готово до великого пікніка! Нові розділи — у наступному оновленні.",
+   "scene": "kitchen",
+   "focus": 0.45,
    "tasks": [
-    {"name": "Дерев’яна ложка", "cost": 3, "props": [["t_spoon", 0.36, 0.70, 0.06]]},
-    {"name": "Новий вінчик", "cost": 3, "props": [["t_whisk", 0.42, 0.72, 0.06]]},
-    {"name": "Коліщатко для тіста", "cost": 3, "props": [["t_wheel", 0.58, 0.70, 0.06]]},
-    {"name": "Медова цівка", "cost": 3, "props": [["t_honey", 0.66, 0.72, 0.06]]},
-    {"name": "Кошик для великого пікніка", "cost": 4, "props": [["t_basket", 0.62, 0.95, 0.08]]}
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_spoon",
+       0.36,
+       0.7,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_whisk",
+       0.42,
+       0.72,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_wheel",
+       0.58,
+       0.7,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_honey",
+       0.66,
+       0.72,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 4,
+     "props": [
+      [
+       "t_basket",
+       0.62,
+       0.95,
+       0.08
+      ]
+     ]
+    }
    ]
   }
  ],
  "goals": {
-  "0": {"sprite": "t_strawberry", "name": "Полуниці"},
-  "1": {"sprite": "t_blueberry", "name": "Чорниці"},
-  "2": {"sprite": "t_lemon", "name": "Лимони"},
-  "3": {"sprite": "t_mint", "name": "М’ята"},
-  "4": {"sprite": "t_cookie", "name": "Печиво"},
-  "20": {"sprite": "t_jar", "name": "Банки джему"},
-  "30": {"sprite": "t_basket", "name": "Кошики"},
-  "31": {"sprite": "t_cream", "name": "Крем"}
+  "0": {
+   "sprite": "t_strawberry"
+  },
+  "1": {
+   "sprite": "t_blueberry"
+  },
+  "2": {
+   "sprite": "t_lemon"
+  },
+  "3": {
+   "sprite": "t_mint"
+  },
+  "4": {
+   "sprite": "t_cookie"
+  },
+  "20": {
+   "sprite": "t_jar"
+  },
+  "30": {
+   "sprite": "t_basket"
+  },
+  "31": {
+   "sprite": "t_cream"
+  }
  },
  "powers": [
-  {"code": 10, "sprite": "t_lemonade", "name": "Лимонад", "how": "4 в ряд", "does": "Очищає ряд або стовпець — куди показують стрілки."},
-  {"code": 13, "sprite": "t_plane", "name": "Літачок", "how": "Квадрат 2×2", "does": "Збиває сусідів і летить до найважливішої цілі."},
-  {"code": 12, "sprite": "t_mixer", "name": "Міксер", "how": "Кут або Т з 5", "does": "Збиває все в радіусі двох клітинок."},
-  {"code": 14, "sprite": "t_jelly", "name": "Желе", "how": "5 в ряд", "does": "Посунь на фрукт — зникнуть усі такі фрукти."}
+  {
+   "code": 10,
+   "sprite": "t_lemonade",
+   "key": "p.lemonade"
+  },
+  {
+   "code": 13,
+   "sprite": "t_plane",
+   "key": "p.plane"
+  },
+  {
+   "code": 12,
+   "sprite": "t_mixer",
+   "key": "p.mixer"
+  },
+  {
+   "code": 14,
+   "sprite": "t_jelly",
+   "key": "p.jelly"
+  }
  ]
 }

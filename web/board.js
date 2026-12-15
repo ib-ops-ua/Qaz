@@ -16,6 +16,16 @@
     play: null, busy: false, sel: -1, drag: null, idle: 0, hint: null, tut: null, wave: 0, skip: false, jars: false
   };
   const T_LINE = 0.045, T_FLY = 0.5, T_CHARGE = 0.3, T_BEAM = 0.035;
+  const SWIRL_MAX = 3; // mixer (2) and two mixers (3) whirl; bigger blasts are jelly + jelly
+  B.swirls = [];
+  function swirlOf(e) {
+    const x = e.i % B.st.w, y = Math.floor(e.i / B.st.w);
+    for (const z of B.swirls) {
+      if (e.d < z.d - 1e-6 || e.d > z.d + 1) continue;
+      if (Math.max(Math.abs(x - z.cx), Math.abs(y - z.cy)) <= z.r) return z;
+    }
+    return null;
+  }
 
   const FRUIT = ['t_strawberry', 't_blueberry', 't_lemon', 't_mint', 't_cookie'];
   B.spriteOf = function (v) {
@@ -105,14 +115,11 @@
     frameUnion(fr + 1, 'rgba(70,30,5,0.55)', 6);
     frameUnion(fr, PK.grad(0, r.y - fr, 0, r.y + r.h + fr, ['#f2b066', '#cf8238', '#a9601f']));
     frameUnion(fr * 0.45, '#5b2c0c');
-    // Cells.
+    // Cells: one even colour under the fruit, no chequer pattern.
+    ctx.fillStyle = '#0d7062';
     for (let i = 0; i < st.n; i++) {
       if (!st.exists[i]) continue;
-      const cx = i % st.w, cy = Math.floor(i / st.w), x = r.x + cx * cs, y = r.y + cy * cs;
-      ctx.fillStyle = (cx + cy) % 2 ? '#0b6a5c' : '#0e7a68';
-      ctx.fillRect(x, y, cs + 0.5, cs + 0.5);
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      ctx.fillRect(x, y, cs + 0.5, cs * 0.12);
+      ctx.fillRect(r.x + (i % st.w) * cs - 0.5, r.y + Math.floor(i / st.w) * cs - 0.5, cs + 1, cs + 1);
     }
     // Cream under the fruit.
     for (let i = 0; i < st.n; i++) {
@@ -210,9 +217,15 @@
       else if (d.kind === 'merge') { x = PK.lerp(x, d.tx, PK.ease.in(k)); y = PK.lerp(y, d.ty, PK.ease.in(k)); s *= 1 - k * 0.4; a = 1 - k; }
       else if (d.kind === 'fire') { s *= 1 + k * 0.5; a = 1 - k; }
       else if (d.kind === 'exit') { y += PK.ease.in(k) * 1.2; s *= 1 - k * 0.3; a = 1 - k; }
+      else if (d.kind === 'swirl') {
+        // Pulled into the mixer bowl: circle the centre while sinking into it.
+        const e = PK.ease.in(k), ang = d.a0 + e * 5.5 + k * 1.5, rad = d.r0 * (1 - e);
+        x = d.cx + Math.cos(ang) * rad; y = d.cy + Math.sin(ang) * rad;
+        s *= 1 - e * 0.85; a = 1 - Math.max(0, (k - 0.65) / 0.35); rot = k * 7;
+      }
       if (k >= 1) { delete B.sprites[sp.id]; return null; }
     }
-    if (B.hint && !B.busy && (B.hint[0] === sp.cell || B.hint[1] === sp.cell)) rot = Math.sin(PK.now * 14) * 0.12 * Math.max(0, Math.sin(PK.now * 2.2));
+    if (B.hint && !B.busy && !sp.die && (B.hint[0] === sp.cell || B.hint[1] === sp.cell)) rot = Math.sin(PK.now * 14) * 0.12 * Math.max(0, Math.sin(PK.now * 2.2));
     return { x: B.rect.x + (x + 0.5) * cs, y: B.rect.y + (y + 0.5) * cs, s, a, rot };
   }
 
@@ -288,6 +301,10 @@
       p.evs = s.ev.slice().sort((a, b) => a.d - b.d);
       p.ei = 0;
       p.dur = Math.max(0.12, s.dur + 0.14);
+      // Mixer zones are known up front so every hit inside can join the whirl,
+      // whatever order events with equal times arrive in.
+      B.swirls = s.ev.filter(e => e.e === 'blast' && e.r <= SWIRL_MAX).map(e => ({ cx: e.i % B.st.w, cy: Math.floor(e.i / B.st.w), r: e.r, d: e.d }));
+      for (const z of B.swirls) p.dur = Math.max(p.dur, z.d + 0.62);
       if (s.ev.some(e => e.e === 'pop' || e.e === 'merge')) B.wave++;
     } else if (s.t === 'fall') {
       let longest = 0;
@@ -317,7 +334,7 @@
         const id = B.st.ids[r.i], sp = B.sprites[id];
         if (sp) sp.v = r.v;
       }
-      if (PK.S && PK.S.toast) PK.S.toast('Перемішуємо!');
+      if (PK.S && PK.S.toast) PK.S.toast(PK.T('shuffling'));
       PK.sound('swap', 0.7);
       p.dur = 0.6;
     }
@@ -366,6 +383,13 @@
     const sp = e.id ? B.sprites[e.id] : null;
     switch (e.e) {
       case 'pop': {
+        const z = swirlOf(e);
+        if (z) {
+          const x0 = e.i % B.st.w, y0 = Math.floor(e.i / B.st.w);
+          if (sp) sp.die = { kind: 'swirl', t0: PK.now, dur: 0.55, cx: z.cx, cy: z.cy, a0: Math.atan2(y0 - z.cy, x0 - z.cx), r0: Math.hypot(x0 - z.cx, y0 - z.cy) };
+          if (e.v >= 0 && e.v <= 4) FX.spin(B.px(e.i), B.py(e.i), B.rect.x + (z.cx + 0.5) * cs, B.rect.y + (z.cy + 0.5) * cs, 4, cs * 3, cs * 0.09, { color: FX.JUICE[e.v] });
+          break;
+        }
         if (sp) sp.die = { kind: 'pop', t0: PK.now, dur: 0.24 };
         const [x, y] = cellPx(e.i);
         if (e.v >= 0 && e.v <= 4) { FX.burst(x, y, FX.JUICE[e.v], 7, cs * 4, cs * 0.09); FX.sparks(x, y, 2, cs * 2.2, cs * 0.3); }
@@ -379,9 +403,10 @@
         break;
       }
       case 'fire': {
-        if (sp) sp.die = { kind: 'fire', t0: PK.now, dur: 0.18 };
+        // A mixer hands over to its whirlpool, which draws the spinning mixer itself.
+        if (sp) sp.die = { kind: 'fire', t0: PK.now, dur: e.v === E.MIX ? 0.08 : 0.18 };
         const [x, y] = cellPx(e.i);
-        FX.flash(x, y, cs * 0.9, 0.25);
+        if (e.v !== E.MIX) FX.flash(x, y, cs * 0.9, 0.25);
         break;
       }
       case 'exit': {
@@ -405,6 +430,8 @@
       case 'basket': {
         B.vb[e.i] = e.hp; B.shake[e.i] = PK.now;
         const [x, y] = cellPx(e.i);
+        const z = swirlOf(e);
+        if (z) { FX.spin(x, y, B.rect.x + (z.cx + 0.5) * cs, B.rect.y + (z.cy + 0.5) * cs, e.hp ? 4 : 9, cs * 3.2, cs * 0.35, { sprite: 'fx_wicker' }); PK.sound('basket', 1.2, 0.5); break; }
         FX.debris(x, y, 'fx_wicker', e.hp ? 4 : 10, cs * 3.5, cs * 0.35);
         PK.sound('basket', e.hp ? 1.2 : 1);
         break;
@@ -412,6 +439,8 @@
       case 'cream': {
         B.vc[e.i] = e.hp;
         const [x, y] = cellPx(e.i);
+        const z = swirlOf(e);
+        if (z) { FX.spin(x, y, B.rect.x + (z.cx + 0.5) * cs, B.rect.y + (z.cy + 0.5) * cs, 4, cs * 3, cs * 0.4, { sprite: 'fx_cream' }); break; }
         FX.debris(x, y, 'fx_cream', 5, cs * 3, cs * 0.4);
         PK.sound('cream');
         break;
@@ -436,6 +465,16 @@
       }
       case 'blast': {
         const [x, y] = cellPx(e.i);
+        if (e.r <= SWIRL_MAX) {
+          // The mixer stirs instead of exploding: a whirlpool that pulls fruit in.
+          FX.swirl(x, y, cs * (e.r + 0.55), 0.8, cs);
+          FX.spin(x + cs * 0.4, y, x, y, 10, cs * 4, cs * 0.12, { color: '#fff3d6' });
+          FX.spin(x - cs * 0.4, y, x, y, 8, cs * 4, cs * 0.12, { color: '#ffb3cc' });
+          FX.shake = Math.max(FX.shake, 0.12);
+          PK.sound('mix');
+          PK.buzz(25);
+          break;
+        }
         const big = e.r >= 3;
         FX.flash(x, y, cs * (e.r + 1), 0.4);
         FX.ring(x, y, cs * 0.3, cs * (e.r + 0.6), 0.45, '#fff3b0', big ? 14 : 9);
@@ -552,6 +591,6 @@
       const hx = PK.lerp(B.px(a), B.px(b), e) + cs * 0.25, hy = PK.lerp(B.py(a), B.py(b), e) + cs * 0.35;
       PK.spr('hand', hx, hy, cs * 1.1, k > 0.85 ? (1 - k) / 0.15 : 1, -0.3);
     }
-    if (t.text) PK.S.bubble(t.text, B.rect.y - 12, true);
+    if (t.text) PK.S.bubble(PK.T(t.text), B.rect.y - 12, true);
   };
 })();

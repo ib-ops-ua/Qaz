@@ -67,6 +67,7 @@ func _drag(a: int, b: int) -> void:
 
 func _run() -> void:
 	main.P = main._blank()
+	main.apply_lang()
 	main.ui.pops.clear()
 	main.ui.open("welcome")
 	await _wait(1.0)
@@ -139,4 +140,11 @@ func _run() -> void:
 	await _shot("14_build")
 	await _wait(1.0)
 	await _shot("15_built")
+	main.ui.close_all()
+	main.ui.open("settings")
+	await _wait(0.6)
+	await _shot("16_settings")
+	_press("lang")
+	await _wait(0.6)
+	await _shot("17_lang")
 	get_tree().quit()

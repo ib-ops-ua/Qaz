@@ -17,6 +17,62 @@
   PK.META = DATA.meta;
   PK.LEVELS = DATA.levels;
 
+  // ---------------------------------------------------------------- language
+  // 70 dictionaries ship with the page. 'auto' follows the browser/device
+  // language; a manual pick in Settings is stored in the profile.
+  PK.LANGS = DATA.i18n.languages;
+  PK.T = function (key, p) {
+    let s = PK.dict[key];
+    if (s === undefined) s = DATA.i18n.dicts['en-US'][key];
+    if (s === undefined) s = DATA.i18n.dicts.uk[key];
+    if (s === undefined) s = key;
+    if (p) for (const k in p) s = s.split('{' + k + '}').join(String(p[k]));
+    return s;
+  };
+  // Map BCP 47 tags (navigator.languages, Android locales) to a shipped language.
+  PK.pickLang = function (tags) {
+    const codes = PK.LANGS.map(l => l.code), lower = codes.map(c => c.toLowerCase());
+    for (const raw of tags) {
+      if (!raw) continue;
+      const tag = String(raw).replace(/_/g, '-').toLowerCase(), parts = tag.split('-'), base = parts[0];
+      const exact = lower.indexOf(tag);
+      if (exact >= 0) return codes[exact];
+      if (base === 'zh') return /hant|tw|hk|mo/.test(tag) ? 'zh-Hant' : 'zh-Hans';
+      if (base === 'en') return /-(gb|ie|au|nz|za|in)\b/.test(tag) ? 'en-GB' : 'en-US';
+      if (base === 'pt') return 'pt-PT';
+      if (base === 'no' || base === 'nb') return 'nb';
+      if (base === 'tl' || base === 'fil') return 'fil';
+      if (base === 'iw') return 'he';
+      if (base === 'in') return 'id';
+      if (base === 'sh') return 'hr';
+      const i = lower.indexOf(base);
+      if (i >= 0) return codes[i];
+    }
+    return 'en-US';
+  };
+  PK.deviceLang = function () {
+    const tags = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en-US'];
+    return PK.pickLang(tags);
+  };
+  PK.applyLang = function () {
+    const want = PK.P && PK.P.lang && PK.P.lang !== 'auto' ? PK.P.lang : PK.deviceLang();
+    PK.lang = DATA.i18n.dicts[want] ? want : 'en-US';
+    PK.dict = DATA.i18n.dicts[PK.lang];
+    const info = PK.LANGS.find(l => l.code === PK.lang);
+    PK.rtl = !!(info && info.rtl);
+    document.documentElement.lang = PK.lang;
+    document.documentElement.dir = PK.rtl ? 'rtl' : 'ltr';
+    document.title = PK.T('title') + ' · ' + PK.T('subtitle');
+    PK.segmenter = null;
+    PK.noSpaces = /^(zh|ja|th)/.test(PK.lang);
+    try { if (window.Intl && Intl.Segmenter) PK.segmenter = new Intl.Segmenter(PK.lang, { granularity: 'word' }); } catch (e) { PK.segmenter = null; }
+  };
+  PK.dict = DATA.i18n.dicts.uk;
+  PK.langName = code => { const l = PK.LANGS.find(x => x.code === code); return l ? l.name : code; };
+  // Chapter words: PK.chText('name'|'story'|'done', chapterIndex?) and task names.
+  PK.chText = (field, k) => PK.T('ch' + ((k === undefined ? PK.P.chapter : k) + 1) + '.' + field);
+  PK.taskName = (ti, k) => PK.T('ch' + ((k === undefined ? PK.P.chapter : k) + 1) + '.t' + (ti + 1));
+
   // ---------------------------------------------------------------- canvas
   const cv = document.getElementById('c');
   const ctx = cv.getContext('2d');
@@ -88,7 +144,7 @@
   };
 
   // ---------------------------------------------------------------- text
-  PK.FONT = 'Nunito, "Trebuchet MS", sans-serif';
+  PK.FONT = 'Nunito, "Noto Sans", system-ui, sans-serif';
   PK.text = function (s, x, y, size, color, o) {
     o = o || {};
     s = String(s);
@@ -98,7 +154,11 @@
       const w = ctx.measureText(s).width;
       if (w > o.maxW) { size = size * o.maxW / w; ctx.font = weight + ' ' + size + 'px ' + PK.FONT; }
     }
-    ctx.textAlign = o.align || 'center';
+    let align = o.align || 'center';
+    // In right-to-left languages a left-aligned label inside a box is mirrored.
+    if (PK.rtl && align === 'left' && o.maxW) { x += o.maxW; align = 'right'; }
+    ctx.textAlign = align;
+    ctx.direction = PK.rtl ? 'rtl' : 'ltr';
     ctx.textBaseline = 'middle';
     if (o.shadow) {
       ctx.fillStyle = o.shadow;
@@ -114,22 +174,34 @@
     ctx.fillText(s, x, y);
     return size;
   };
+  // Line breaking that also works for scripts without spaces (CJK, Thai):
+  // Intl.Segmenter gives word pieces; plain splitting on spaces is the fallback.
   PK.wrap = function (s, maxW, size, weight) {
     ctx.font = (weight || 700) + ' ' + size + 'px ' + PK.FONT;
-    const words = String(s).split(' '), lines = [];
+    s = String(s);
+    let pieces;
+    if (PK.segmenter && PK.noSpaces) {
+      // Words for Chinese, Japanese and Thai; punctuation sticks to the word before it.
+      pieces = [];
+      for (const g of PK.segmenter.segment(s)) {
+        if (pieces.length && (!g.isWordLike || /^[\s]+$/.test(g.segment))) pieces[pieces.length - 1] += g.segment;
+        else pieces.push(g.segment);
+      }
+    } else pieces = s.match(/\S+\s*|\s+/g) || [];
+    const lines = [];
     let cur = '';
-    for (const w of words) {
-      const t = cur ? cur + ' ' + w : w;
-      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+    for (const piece of pieces) {
+      const t = cur + piece;
+      if (cur.trim() && ctx.measureText(t.trim()).width > maxW) { lines.push(cur.trim()); cur = piece.trimStart(); } else cur = t;
     }
-    if (cur) lines.push(cur);
+    if (cur.trim()) lines.push(cur.trim());
     return lines;
   };
   PK.para = function (s, x, y, maxW, size, color, o) {
     o = o || {};
     const lines = PK.wrap(s, maxW, size, o.weight || 700), lh = size * 1.22;
     const top = y - (lines.length - 1) * lh / 2;
-    lines.forEach((l, k) => PK.text(l, x, top + k * lh, size, color, Object.assign({ weight: 700 }, o)));
+    lines.forEach((l, k) => PK.text(l, x, top + k * lh, size, color, Object.assign({ weight: 700, maxW: maxW + 4 }, o)));
     return lines.length * lh;
   };
 
@@ -298,7 +370,7 @@
   PK.blank = function () {
     return {
       v: 4, level: 1, coins: EC.startCoins, stars: 0, lost: [], chapter: 0, built: [],
-      tools: [0, 0, 0, 0], boosts: [0, 0, 0], seen: {}, sound: true, run: null, tries: 0, best: 0
+      tools: [0, 0, 0, 0], boosts: [0, 0, 0], seen: {}, sound: true, run: null, tries: 0, best: 0, lang: 'auto'
     };
   };
   PK.storage = true;
@@ -316,6 +388,8 @@
     try { localStorage.setItem(KEY, JSON.stringify(PK.P)); PK.storage = true; } catch (e) { PK.storage = false; }
   };
   PK.P = PK.load();
+  PK.applyLang();
+  window.addEventListener('languagechange', () => { if (PK.P.lang === 'auto') PK.applyLang(); });
 
   // Lives regenerate one by one; each lost life stores its return time.
   PK.lives = function () {
