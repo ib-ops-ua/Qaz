@@ -334,7 +334,11 @@
       // whatever order events with equal times arrive in.
       B.swirls = s.ev.filter(e => e.e === 'blast' && e.r <= SWIRL_MAX).map(e => ({ cx: e.i % B.st.w, cy: Math.floor(e.i / B.st.w), r: e.r, d: e.d }));
       for (const z of B.swirls) p.dur = Math.max(p.dur, z.d + 0.62);
-      if (s.ev.some(e => e.e === 'pop' || e.e === 'merge')) B.wave++;
+      if (s.ev.some(e => e.e === 'pop' || e.e === 'merge')) {
+        B.wave++;
+        // Long cascades get a word of praise and a small buzz.
+        if (!B.quiet && (B.wave === 4 || B.wave === 7) && PK.S && PK.S.toast) { PK.S.toast(PK.T(B.wave === 4 ? 'yummy' : 'great')); PK.buzz(B.wave === 4 ? 25 : 45); }
+      }
     } else if (s.t === 'fall') {
       let longest = 0;
       const g = 60;
@@ -539,7 +543,7 @@
         FX.pop('p_lem_splash', x, y, cs * 0.6, cs * 1.5, 0.4);
         FX.debris(x, y, 'p_lem_bits', 3, cs * 4, cs * 0.5);
         FX.shake = Math.max(FX.shake, 0.25);
-        PK.sound('line');
+        PK.sound('line'); PK.buzz(15);
         break;
       }
       case 'blast': {
@@ -568,7 +572,7 @@
         FX.flight('t_plane', x0, y0, x1, y1, T_FLY, cs * 0.95, e.carry >= 0 ? B.spriteOf(e.carry) : null);
         FX.pop('p_poof', x0, y0, cs * 0.6, cs * 1.3, 0.4, 0, 0.5);
         FX.pop('p_poof', x1, y1, cs * 0.5, cs * 1.5, 0.45, T_FLY, 0.5);
-        PK.sound('plane');
+        PK.sound('plane'); PK.buzz(15);
         break;
       }
       case 'beam': {
@@ -578,7 +582,7 @@
         FX.pop('p_confetti', x0, y0, cs * 0.8, cs * 2.4, 0.7, T_CHARGE, 0.6);
         FX.ring(x0, y0, cs * 1.2, cs * 0.2, T_CHARGE, e.gold ? '#ffd23a' : '#ff9ae6', 6);
         e.list.forEach((t, k) => { const [x1, y1] = cellPx(t); FX.beam(x0, y0, x1, y1, T_CHARGE + k * T_BEAM * (e.gold ? 0.6 : 1), 0.28); });
-        PK.sound('jelly');
+        PK.sound('jelly'); PK.buzz(40);
         break;
       }
       case 'combo': {

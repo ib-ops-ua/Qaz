@@ -464,6 +464,10 @@ func _next() -> void:
 			for e in s.ev:
 				if e.e == "pop" or e.e == "merge":
 					wave += 1
+					# Long cascades get a word of praise and a small buzz.
+					if wave == 4 or wave == 7:
+						main.ui.toast(main.T("yummy" if wave == 4 else "great"))
+						main.buzz(25 if wave == 4 else 45)
 					break
 		"fall":
 			var longest := 0.0
@@ -689,6 +693,7 @@ func _apply(e: Dictionary) -> void:
 			fx.streak(x, y, e.vert == 1, cs / T_LINE, maxf(st.w, st.h) * cs, Rect2(rect.x - 20, rect.y - 20, rect.w + 40, rect.h + 40))
 			fx.shake = maxf(fx.shake, 0.25)
 			main.sound("line")
+			main.buzz(15)
 		"blast":
 			if e.r <= SWIRL_MAX:
 				# The mixer stirs instead of exploding: a whirlpool that pulls fruit in.
@@ -713,6 +718,7 @@ func _apply(e: Dictionary) -> void:
 			fx.pop("p_poof", px(e.i), py(e.i), cs * 0.6, cs * 1.3, 0.4, 0.0, 0.5)
 			fx.pop("p_poof", px(e.to), py(e.to), cs * 0.5, cs * 1.5, 0.45, T_FLY, 0.5)
 			main.sound("plane")
+			main.buzz(15)
 		"beam":
 			fx.flash(px(e.i), py(e.i), cs * 1.4, T_CHARGE + 0.1)
 			fx.pop("p_glow", px(e.i), py(e.i), cs * 0.8, cs * 2.8, T_CHARGE + 0.35, 0.0, 1.5, true)
@@ -724,6 +730,7 @@ func _apply(e: Dictionary) -> void:
 				fx.beam(px(e.i), py(e.i), px(t), py(t), T_CHARGE + k * T_BEAM * (0.6 if gold else 1.0), 0.28)
 				k += 1
 			main.sound("jelly")
+			main.buzz(40)
 		"combo":
 			fx.flash(px(e.i), py(e.i), cs * 2.0, 0.35)
 			fx.ring(px(e.i), py(e.i), cs * 0.3, cs * 1.6, 0.35, Color.WHITE, 10.0)
