@@ -751,6 +751,7 @@
     const c = card(380, 360, T('streakTitle'), () => S.close());
     const cx = PK.W / 2, n = P().streak;
     PK.spr('i_streak' + Math.max(1, L.streakLevel()), cx, c.y + 100, 104);
+    PK.spr('mood_cool', c.x + 68, c.y + 104, 92);
     PK.text('×' + n, cx + 62, c.y + 132, 30, '#c8323f', { weight: 900, stroke: '#fffaf0', strokeW: 4 });
     PK.para(T('streakInfo', { n: META.live.streak.superAt }), cx, c.y + 196, c.w - 60, 15, '#4a2208');
     const kinds = L.streakKinds();
@@ -1011,6 +1012,7 @@
     const c = card(360, 320, T('level', { n: S.lvl.id }), null);
     const cx = PK.W / 2;
     PK.text(T('failed'), cx, c.y + 66, 26, '#b0402a', { weight: 900 });
+    PK.spr('mood_think', c.x + 64, c.y + 126, 96);
     PK.spr('life', cx - 26, c.y + 130, 64, 0.5);
     PK.text('−1', cx + 26, c.y + 132, 30, '#b0402a', { weight: 900 });
     const lives = PK.lives();
@@ -1198,8 +1200,7 @@
     ctx.fillStyle = 'rgba(8,30,24,' + 0.45 * k + ')'; ctx.fillRect(0, 0, W, H);
     const s = PK.ease.back(k), cy = H * 0.42;
     ctx.save(); ctx.translate(W / 2, cy); ctx.scale(s, s);
-    PK.spr('avatar', 0, -96, 120);
-    ctx.beginPath(); ctx.arc(0, -96, 58, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.strokeStyle = '#ffd24a'; ctx.stroke();
+    PK.spr('mood_yum', 0, -100, 150);
     const bw = Math.min(W - 30, 360);
     ribbon('', 0, 14, bw);
     PK.text(S.banner.text, 0, 12, 46, '#fff5b8', { weight: 900, stroke: '#7a3d12', strokeW: 7 });

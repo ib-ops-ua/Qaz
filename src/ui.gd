@@ -1112,6 +1112,7 @@ func _pop_lost(_pp: Dictionary) -> void:
 	var c := _card(360, 320, T("level", {"n": int(lvl.get("id", 0))}), false)
 	var cx: float = main.W / 2
 	p.text(T("failed"), cx, c.y + 66, 26, Color("#b0402a"), "center", 900)
+	p.spr("mood_think", c.x + 64, c.y + 126, 96)
 	p.spr("life", cx - 26, c.y + 130, 64, 0.5)
 	p.text("−1", cx + 26, c.y + 132, 30, Color("#b0402a"), "center", 900)
 	if main.lives() > 0:
@@ -1370,8 +1371,7 @@ func _draw_banner() -> void:
 	var s := maxf(0.01, ease_back(k))
 	var cy := H * 0.42
 	p.push_xf(Transform2D(0.0, Vector2(s, s), 0.0, Vector2(W / 2, cy) * (1.0 - s)))
-	p.circle(W / 2, cy - 96, 62, Color("#ffd24a"))
-	p.spr("avatar", W / 2, cy - 96, 116)
+	p.spr("mood_yum", W / 2, cy - 100, 146)
 	_ribbon("", W / 2, cy + 14, minf(W - 30, 360.0))
 	p.text(banner.text, W / 2, cy + 12, 46, Color("#fff5b8"), "center", 900, 0.0, Color("#7a3d12"), 7)
 	p.reset_xf()
@@ -1587,6 +1587,7 @@ func _pop_streak(_pp: Dictionary) -> void:
 	var c := _card(380, 360, T("streakTitle"), true)
 	var cx: float = main.W / 2
 	p.spr("i_streak%d" % maxi(1, L().streak_level()), cx, c.y + 100, 104)
+	p.spr("mood_cool", c.x + 68, c.y + 104, 92)
 	p.text("×%d" % int(P().streak), cx + 62, c.y + 132, 30, Color("#c8323f"), "center", 900, 0.0, Color("#fffaf0"), 4)
 	p.para(T("streakInfo", {"n": int(meta().live.streak.superAt)}), cx, c.y + 196, c.w - 60, 15, Color("#4a2208"))
 	var kinds := L().streak_kinds()

@@ -12,6 +12,7 @@ import os
 import sys
 
 import numpy as np
+import cv2
 from PIL import Image
 from scipy import ndimage as nd
 
@@ -37,6 +38,33 @@ SHEET_A = ['t_caramel1', 't_caramel2', 't_shell3', 't_shell2', 't_shell1', 't_ho
            't_super', 'i_streak1', 'i_streak2', 'i_streak3', 'i_piggy', 'i_piggy_full', 'i_chest', 'i_chest_open']
 SHEET_B = ['i_calendar', 'i_gift', 'i_flag', 'i_cup1', 'i_cup2', 'i_cup3', 'i_coins1', 'i_coins2',
            'i_coins3', 'i_coins4', 'i_inf', 'i_hard', 'i_super', 'i_clock', 'i_noads', 'i_crown']
+# Krykhta's moods, cut by box from the owner's UI sheet (x, y, w, h).
+MOODS = {'mood_yum': (622, 426, 140, 112), 'mood_love': (345, 424, 132, 114), 'mood_think': (883, 428, 134, 112),
+         'mood_cool': (1003, 428, 113, 111), 'mood_sleep': (1117, 421, 126, 117), 'mood_whisk': (467, 425, 147, 114)}
+
+
+def moods():
+    path = os.path.join(SRC, 'gpt_ui2.webp')
+    if not os.path.exists(path):
+        return {}
+    im = Image.open(path).convert('RGBA')
+    out = {}
+    for name, (x, y, w, h) in MOODS.items():
+        sub = im.crop((x, y, x + w, y + h))
+        # Drop bits of neighbouring stickers that poke in at the crop edges.
+        a = np.array(sub)
+        n, lab, st, _ = cv2.connectedComponentsWithStats((a[:, :, 3] > 30).astype(np.uint8))
+        big = max(range(1, n), key=lambda i: st[i][4])
+        for i in range(1, n):
+            bx, by, bw, bh = st[i][:4]
+            if i != big and (bx == 0 or bx + bw >= w):
+                a[lab == i, 3] = 0
+        sub = Image.fromarray(a, 'RGBA')
+        k = 128 / max(w, h)
+        out[name] = sub.resize((round(w * k), round(h * k)), Image.LANCZOS)
+    return out
+
+
 SHEET_FACES = ['av_timko', 'av_rusia', 'av_bear', 'av_hedgehog', 'av_bunny', 'av_fox']
 
 
@@ -197,6 +225,7 @@ def main():
                     im = glaze
                 sprites[name] = im
     sprites['avatar'] = avatar()
+    sprites.update(moods())
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
     with open(os.path.join(ART, 'sprites.json'), 'w') as f:
