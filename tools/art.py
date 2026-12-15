@@ -269,6 +269,14 @@ def main():
     sprites['avatar'] = avatar()
     sprites.update(moods())
     sprites.update(power_parts())
+    if 'p_mix_on' in sprites:
+        # One blender everywhere: the board tile matches the whirl animation.
+        on, size = sprites['p_mix_on'], sprites['t_mixer'].size
+        k = size[1] * 0.96 / on.height
+        sm = on.resize((round(on.width * k), round(on.height * k)), Image.LANCZOS)
+        tile = Image.new('RGBA', size, (0, 0, 0, 0))
+        tile.alpha_composite(sm, ((size[0] - sm.width) // 2, (size[1] - sm.height) // 2))
+        sprites['t_mixer'] = tile
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
     with open(os.path.join(ART, 'sprites.json'), 'w') as f:
