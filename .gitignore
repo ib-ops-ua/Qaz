@@ -1,0 +1,9 @@
+.godot/
+build/
+*.keystore
+*.jks
+.env*
+*.apk
+*.aab
+node_modules/
+*.import

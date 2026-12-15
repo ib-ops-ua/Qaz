@@ -861,7 +861,7 @@
   S.draw = function () {
     PK.zones = [];
     if (S.screen === 'home') homeDraw(); else playDraw();
-    if (S.screen === 'play') topBarMini();
+    FX.drawFlyers();
     for (let k = 0; k < S.pops.length; k++) {
       const top = k === S.pops.length - 1;
       if (!top) continue;
@@ -876,12 +876,10 @@
       PK.text('Торкнись, щоб пропустити', PK.W / 2, PK.H - 40, 18, '#fffdf0', { weight: 900, stroke: '#064a40', strokeW: 4 });
       PK.zone('skip', 0, 0, PK.W, PK.H, () => B.fastForward());
     }
-    FX.drawFlyers();
     if (S.screen === 'home') FX.drawParts();
     const f = PK.now - S.fadeT;
     if (f < 0.35) { ctx.fillStyle = 'rgba(6,40,32,' + (1 - f / 0.35) + ')'; ctx.fillRect(0, 0, PK.W, PK.H); }
   };
-  function topBarMini() { /* the level screen keeps its own HUD; lives live on the home screen */ }
 
   function drawBanner() {
     const k = PK.clamp((PK.now - S.banner.t0) / 0.45, 0, 1), W = PK.W, H = PK.H;
