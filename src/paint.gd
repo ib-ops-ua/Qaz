@@ -32,6 +32,7 @@ const TONES := {
 	"berry": [Color("#ff9f8a"), Color("#ee5450"), Color("#c8323f"), Color("#8c1e2c"), Color("#fffde8")],
 	"light": [Color("#fffbe8"), Color("#ffe8b8"), Color("#ffd690"), Color("#a8641f"), Color("#6b3410")],
 	"gold": [Color("#fff38a"), Color("#ffc72c"), Color("#f09a0e"), Color("#a35a06"), Color("#fffde8")],
+	"plum": [Color("#e0b4ff"), Color("#a45ae6"), Color("#7a32c2"), Color("#4a137a"), Color("#fffde8")],
 	"off": [Color("#eee6d2"), Color("#ddd2b8"), Color("#cbbd9e"), Color("#9a8a68"), Color("#7a6a50")],
 }
 
@@ -264,7 +265,7 @@ func button(id: String, label: String, x: float, y: float, w: float, h: float, f
 
 func round_button(id: String, x: float, y: float, d: float, icon: String, fn: Callable, o := {}) -> void:
 	var dy := 2.0 if pressed(id) else 0.0
-	circle(x, y + 4, d / 2, Color("#0b5246"))
+	circle(x, y + 4, d / 2, Color(o.get("dark", "#0b5246")))
 	var cols: Array
 	if o.get("active", false):
 		cols = [Color("#fff59a"), Color("#ffc93a"), Color("#ef9612")]

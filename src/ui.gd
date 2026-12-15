@@ -36,6 +36,11 @@ var coin_pos := Vector2.ZERO
 var star_pos := Vector2.ZERO
 var tasks_btn := Vector2.ZERO
 var top_inset := 0.0
+var last_win: Dictionary = {}
+var daily_shown := false
+var tick_t := 0.0
+const TIER_TONE := {"": "green", "hard": "plum", "super": "berry"}
+const TIER_ICON := {"hard": "i_hard", "super": "i_super"}
 
 var p: Paint
 var b: BoardView
@@ -55,6 +60,14 @@ func _init(m) -> void:
 
 func P() -> Dictionary:
 	return main.P
+
+
+func L() -> Live:
+	return main.live
+
+
+func ST() -> Store:
+	return main.live.store
 
 
 func meta() -> Dictionary:
@@ -216,12 +229,14 @@ func _top_bar(y: float) -> void:
 	var w := minf(150.0, (avail - gap * 2) / 3)
 	var x := 12.0
 	var life_label := str(lives) if lives >= int(ec().maxLives) else "%d  %s" % [lives, main.clock(main.next_life_in())]
-	p.pill("pill-lives", x, y, w, h, "life", life_label, func(): open("lives"))
+	if L().infinite():
+		life_label = "∞ " + main.clock(L().inf_left())
+	p.pill("pill-lives", x, y, w, h, "i_inf" if L().infinite() else "life", life_label, func(): open("lives"))
 	x += w + gap
 	coins_shown += (float(P().coins) - coins_shown) * minf(1.0, main.dt * 8.0)
 	if absf(float(P().coins) - coins_shown) < 0.5:
 		coins_shown = float(P().coins)
-	p.pill("pill-coins", x, y, w, h, "coin", int(round(coins_shown)), func(): open("shop"), true)
+	p.pill("pill-coins", x, y, w, h, "coin", int(round(coins_shown)), func(): open("bank"), true)
 	coin_pos = Vector2(x + h * 0.32, y + h / 2)
 	x += w + gap
 	p.pill("pill-stars", x, y, w, h, "star", stars_shown, open_tasks)
@@ -269,10 +284,28 @@ func _draw_scene(L: Dictionary) -> void:
 			p.ci.draw_texture_rect(old, Rect2(L.sx - maxf(0.0, ow - L.sw) * 0.5, L.sy - maxf(0.0, oh - L.sh) * 0.55, ow, oh), false, Color(1, 1, 1, 1.0 - Fx.ease_inout(k)))
 		else:
 			scene_fade = {}
+	# Renovated areas: the finished part of the "after" picture fades in.
+	if ch.has("after"):
+		var after: Texture2D = p.scenes[ch.after]
+		var aw := float(after.get_width())
+		var ah := float(after.get_height())
+		for ti in P().built:
+			if int(ti) >= ch.tasks.size() or not ch.tasks[int(ti)].has("zone"):
+				continue
+			var z: Array = ch.tasks[int(ti)].zone
+			var za := 1.0
+			if not building.is_empty() and building.task == int(ti):
+				za = clampf((main.now - building.t0) / 0.9, 0.0, 1.0)
+				if za <= 0.0:
+					continue
+			p.ci.draw_texture_rect_region(after, Rect2(v.ox + z[0] * v.vw, v.oy + z[1] * v.vh, z[2] * v.vw, z[3] * v.vh),
+				Rect2(z[0] * aw, z[1] * ah, z[2] * aw, z[3] * ah), Color(1, 1, 1, Fx.ease_inout(za)))
 	for ti in P().built:
 		if int(ti) >= ch.tasks.size():
 			continue
 		var task: Dictionary = ch.tasks[int(ti)]
+		if not task.has("props"):
+			continue
 		var a := 1.0
 		var sc := 1.0
 		if not building.is_empty() and building.task == int(ti):
@@ -343,7 +376,12 @@ func _home_draw() -> void:
 	var tw := inner - gap - lw
 	var lx := cx - inner / 2
 	var play_label: String = T("continue") if P().run != null else T("level", {"n": int(P().level)})
-	p.button("play", play_label, lx, y, lw, b_h, open_start, "green", {"pulse": pops.is_empty(), "size": 26 * minf(1.0, u)})
+	var tier: String = "" if P().run != null else L().tier_of(level_def(int(P().level)))
+	var po := {"pulse": pops.is_empty(), "size": 26 * minf(1.0, u)}
+	if tier != "":
+		po.icon = TIER_ICON[tier]
+		p.text(T("tierHard" if tier == "hard" else "tierSuper"), lx + lw / 2, y - 9 * u, 12 * u, Color("#7a32c2") if tier == "hard" else Color("#c8323f"), "center", 900, lw)
+	p.button("play", play_label, lx, y, lw, b_h, open_start, TIER_TONE[tier], po)
 	var can_build := not chapter_done() and next_task_cost() <= int(P().stars)
 	p.button("tasks", T("tasks"), lx + lw + gap, y, tw, b_h, open_tasks, "teal", {"icon": "star", "pulse": can_build and pops.is_empty(), "size": 19 * minf(1.0, u)})
 	if int(P().stars) > 0:
@@ -358,6 +396,7 @@ func _home_draw() -> void:
 		note = T("nextLife", {"t": main.clock(main.next_life_in())})
 	if y < py + ph - 12:
 		p.text(note, cx, minf(y, py + ph - 22), 13 * u, Color("#8a5a2a"), "center", 700, inner)
+	_live_icons(0.0, 64.0 + top_inset, W - (L.pw + 30.0) if L.wide else W)
 	_top_bar(10 + top_inset)
 	if home_pointer and can_build and pops.is_empty():
 		var k := fmod(main.now * 1.4, 1.0)
@@ -367,7 +406,8 @@ func _home_draw() -> void:
 		if k > 0.0 and not building.get("fx", false):
 			building.fx = true
 			var task: Dictionary = ch.tasks[building.task]
-			for pr in task.props:
+			var spots: Array = task.props if task.has("props") else [[null, task.zone[0] + task.zone[2] * 0.3, task.zone[1] + task.zone[3] * 0.5], [null, task.zone[0] + task.zone[2] * 0.7, task.zone[1] + task.zone[3] * 0.4]]
+			for pr in spots:
 				var x: float = view.ox + float(pr[1]) * view.vw
 				var yy: float = view.oy + float(pr[2]) * view.vh
 				main.fx.sparks(x, yy, 14, 220, 26)
@@ -407,7 +447,7 @@ func _build_task(k: int) -> void:
 	main.save()
 	close_all()
 	if not pan.is_empty():
-		pan.target = float(t.props[0][1])
+		pan.target = float(t.props[0][1]) if t.has("props") else float(t.zone[0]) + float(t.zone[2]) / 2
 	building = {"task": k, "t0": main.now + 0.35}
 
 
@@ -638,7 +678,7 @@ func start_level(lv: Dictionary, pick: Array) -> void:
 		var sp: Dictionary = b.sprites[id]
 		var y0: float = sp.y - st.h - 1 - (st.w - sp.x) * 0.15
 		sp.mv = {"kind": "fall", "x0": sp.x, "y0": y0, "x1": sp.x, "y1": sp.y, "t0": main.now + 0.15 + sp.x * 0.03, "dur": sqrt(2.0 * (sp.y - y0) / 60.0)}
-	var kinds: Array = []
+	var kinds: Array = L().streak_kinds()
 	for k in 3:
 		if pick[k] and int(P().boosts[k]) > 0:
 			P().boosts[k] = int(P().boosts[k]) - 1
@@ -793,19 +833,16 @@ func _victory() -> void:
 	P().run = null
 	var st: Dictionary = b.st
 	var bonus_moves: int = st.moves
-	var coins := mini(int(ec().winMax), int(ec().winBase) + int(ec().winPerMove) * bonus_moves)
-	if int(lvl.id) == int(P().level):
-		P().level = int(P().level) + 1
-		P().stars = int(P().stars) + 1
-	P().coins = int(P().coins) + coins
-	main.save()
+	var mult: float = float(ec().coinsByTier.get(L().tier_of(lvl), 1))
+	var coins := int(round(mini(int(ec().winMax), int(ec().winBase) + int(ec().winPerMove) * bonus_moves) * mult))
+	last_win = L().on_win(lvl, coins)
 	banner = {"t0": main.now, "text": T("yummy")}
 	main.sound("win")
 	main.fx.confetti(main.W * 0.25, main.H * 0.55, 40, 1.4)
 	main.fx.confetti(main.W * 0.75, main.H * 0.55, 40, 1.4)
 	var done := func():
 		skip_hint = false
-		open("win", {"coins": coins})
+		open("win", {"coins": coins, "res": last_win})
 	var party := func():
 		banner = {}
 		var res := M3.celebrate(st)
@@ -854,6 +891,7 @@ func _reward_flight() -> void:
 func _quit_level() -> void:
 	if P().run != null and not b.st.is_empty() and int(b.st.used) > 0:
 		main.lose_life()
+		L().on_lose()
 	P().run = null
 	main.save()
 	go_home(false)
@@ -863,9 +901,16 @@ func _quit_level() -> void:
 func _pop_start(pp: Dictionary) -> void:
 	var lv: Dictionary = pp.lvl
 	var is_open := unlocked("boost")
-	var c := _card(380, 414 if is_open else 374, T("level", {"n": int(lv.id)}), true)
+	var tier: String = L().tier_of(lv)
+	var streak_on := unlocked("streak")
+	var c := _card(380, (414 if is_open else 374) + (34 if tier != "" else 0) + (62 if streak_on else 0), T("level", {"n": int(lv.id)}), true)
 	var cx: float = main.W / 2
 	var y: float = c.y + 50
+	if tier != "":
+		p.rr(c.x + 40, y - 6, c.w - 80, 30, 15, Color("#7a32c2") if tier == "hard" else Color("#c8323f"))
+		p.spr(TIER_ICON[tier], c.x + 58, y + 9, 34)
+		p.text(T("tierHard" if tier == "hard" else "tierSuper") + " · +%d★" % L().stars_for(lv), cx + 8, y + 10, 15, Color("#fffdf0"), "center", 900, c.w - 140)
+		y += 34
 	y += 4
 	p.rr(c.x + 28, y, c.w - 56, 104, 16, Color(0.63, 0.39, 0.16, 0.12), Color(0.63, 0.39, 0.16, 0.35), 1.5)
 	p.text(T("goal"), cx, y + 18, 17, Color("#0b5a4c"), "center", 900)
@@ -899,10 +944,22 @@ func _pop_start(pp: Dictionary) -> void:
 	if t != null and t.get("kind") == "boost" and is_open and not P().seen.has("bt%d" % int(lv.id)):
 		p.spr("hand", cx + 20, y + 50 + sin(main.now * 6.0) * 5, 52, 1.0, -0.3)
 	y += 60 if is_open else 64
+	if streak_on:
+		var kinds := L().streak_kinds()
+		p.rr(c.x + 28, y - 6, c.w - 56, 54, 14, Color(1, 0.47, 0.24, 0.14), Color(0.78, 0.31, 0.16, 0.4), 1.5)
+		p.spr("i_streak%d" % maxi(1, L().streak_level()), c.x + 56, y + 21, 42, 1.0 if int(P().streak) > 0 else 0.5)
+		if not kinds.is_empty():
+			p.text(T("streakN", {"n": int(P().streak)}), c.x + 84, y + 21, 14, Color("#a83a10"), "left", 900, 120)
+			for k in kinds.size():
+				p.spr(BoardView.sprite_of(kinds[k]), c.x + c.w - 52 - k * 38, y + 21, 34)
+		else:
+			p.text(T("streakHint"), c.x + 84, y + 21, 13, Color("#a83a10"), "left", 800, c.w - 130)
+		p.zone("start-streak", c.x + 28, y - 6, c.w - 56, 54, func(): open("streak"))
+		y += 62
 	var go := func():
 		P().seen["bt%d" % int(lv.id)] = 1
 		start_level(lv, pp.pick)
-	p.button("go", T("play"), cx - 110, minf(y, c.y + c.h - 78), 220, 60, go, "green", {"size": 28, "pulse": true})
+	p.button("go", T("play"), cx - 110, minf(y, c.y + c.h - 78), 220, 60, go, TIER_TONE[tier], {"size": 28, "pulse": true})
 	_card_end(c)
 
 
@@ -928,7 +985,7 @@ func _pop_tasks(_pp: Dictionary) -> void:
 		var t: Dictionary = ch.tasks[k]
 		var ry := y + n * rh
 		p.rr(c.x + 22, ry, c.w - 44, rh - 8, 14, Color(0.63, 0.39, 0.16, 0.10 if n % 2 else 0.16))
-		p.spr(t.props[0][0], c.x + 50, ry + (rh - 8) / 2, 42)
+		p.spr(t.props[0][0] if t.has("props") else String(t.icon), c.x + 50, ry + (rh - 8) / 2, 42)
 		var tw: float = c.w - 78 - 112
 		var lines := p.wrap_lines(main.task_name(k), tw, 15, 800)
 		var nl := mini(2, lines.size())
@@ -978,7 +1035,7 @@ func _pop_win(pp: Dictionary) -> void:
 	if lvl.is_empty():
 		close()
 		return
-	var c := _card(370, 400, T("level", {"n": int(lvl.id)}), false)
+	var c := _card(370, 430, T("level", {"n": int(lvl.id)}), false)
 	var cx: float = main.W / 2
 	var cy: float = c.y + 140
 	for k in 12:
@@ -987,7 +1044,20 @@ func _pop_win(pp: Dictionary) -> void:
 	var k2 := clampf((main.now - pp.t0 - 0.2) / 0.5, 0.0, 1.0)
 	p.spr("star_big", cx, cy, 150 * ease_elastic(k2))
 	p.text(T("great"), cx, c.y + 58, 34, Color("#ffd24a"), "center", 900, 0.0, Color("#7a3d12"), 6)
-	p.text("+1", cx + 70, cy + 52, 30, Color("#fffdf0"), "center", 900, 0.0, Color("#7a3d12"), 5)
+	var res: Dictionary = pp.get("res", {"stars": 1})
+	if int(res.get("stars", 0)) > 0:
+		p.text("+%d" % int(res.stars), cx + 70, cy + 52, 30, Color("#fffdf0"), "center", 900, 0.0, Color("#7a3d12"), 5)
+	var extra: Array = []
+	if int(res.get("piggy", 0)) > 0:
+		extra.append(["i_piggy", "+%d" % int(res.piggy)])
+	if int(res.get("race", 0)) > 0:
+		extra.append(["i_flag", "%d/%d" % [int(res.race), int(meta().live.race.target)]])
+	if int(P().streak) > 0 and unlocked("streak"):
+		extra.append(["i_streak%d" % L().streak_level(), "×%d" % int(P().streak)])
+	for k in extra.size():
+		var ex := cx + (k - (extra.size() - 1) / 2.0) * 96
+		p.spr(extra[k][0], ex - 18, c.y + 306, 32)
+		p.text(extra[k][1], ex + 16, c.y + 307, 15, Color("#5a2a08"), "center", 900)
 	p.spr("coin", cx - 40, c.y + 262, 38)
 	p.text("+%d" % int(pp.coins), cx + 12, c.y + 263, 26, Color("#5a2a08"), "center", 900)
 	p.button("win-next", T("next"), cx - 100, c.y + c.h - 82, 200, 58, func(): go_home(true), "green", {"size": 28, "pulse": true})
@@ -1002,7 +1072,7 @@ func _pop_fail(_pp: Dictionary) -> void:
 	var costs: Array = ec().continueCost
 	var cost := int(costs[mini(cont, costs.size() - 1)])
 	var can_buy := cont < costs.size()
-	var c := _card(380, 380, T("outOfMoves"), false)
+	var c := _card(380, 420 if int(P().streak) > 0 else 380, T("outOfMoves"), false)
 	var cx: float = main.W / 2
 	p.text(T("leftToCollect"), cx, c.y + 62, 17, Color("#6b3410"), "center", 800)
 	var left: Array = st.goals.filter(func(g): return int(g.n) > 0)
@@ -1012,7 +1082,7 @@ func _pop_fail(_pp: Dictionary) -> void:
 		var can := int(P().coins) >= cost
 		var buy := func():
 			if int(P().coins) < cost:
-				open("shop")
+				open("bank")
 				return
 			P().coins = int(P().coins) - cost
 			cont += 1
@@ -1023,8 +1093,12 @@ func _pop_fail(_pp: Dictionary) -> void:
 		p.button("cont", str(cost), cx - 110, c.y + 208, 220, 58, buy, "green" if can else "off", {"icon": "coin", "size": 26})
 		if not can:
 			p.text(T("noCoins"), cx, c.y + 280, 14, Color("#b0402a"), "center", 800)
+	if int(P().streak) > 0:
+		p.spr("i_streak%d" % L().streak_level(), c.x + 46, c.y + c.h - 100, 34)
+		p.text(T("streakLose", {"n": int(P().streak)}), cx + 14, c.y + c.h - 100, 13.5, Color("#b0402a"), "center", 900, c.w - 100)
 	var give_up := func():
 		main.lose_life()
+		L().on_lose()
 		P().run = null
 		main.save()
 		close()
@@ -1057,7 +1131,10 @@ func _pop_lives(_pp: Dictionary) -> void:
 	var cx: float = main.W / 2
 	for k in int(ec().maxLives):
 		p.spr("life", cx + (k - 2) * 50, c.y + 90, 46, 1.0 if k < lives else 0.25)
-	p.text(T("livesFull") if lives >= int(ec().maxLives) else T("nextIn", {"t": main.clock(main.next_life_in())}), cx, c.y + 145, 18, Color("#6b3410"), "center", 800)
+	var lt: String = T("livesFull") if lives >= int(ec().maxLives) else T("nextIn", {"t": main.clock(main.next_life_in())})
+	if L().infinite():
+		lt = T("infLives", {"t": main.clock(L().inf_left())})
+	p.text(lt, cx, c.y + 145, 18, Color("#6b3410"), "center", 800)
 	p.text(T("lifeRule"), cx, c.y + 175, 14, Color("#8a5a2a"), "center", 700, c.w - 40)
 	if lives < int(ec().maxLives):
 		var can := int(P().coins) >= int(ec().refillCost)
@@ -1081,7 +1158,7 @@ func _pop_shop(pp: Dictionary) -> void:
 		items.append({"kind": "tool", "k": k, "t": meta().tools[k], "price": int(ec().toolPrice[k]), "open": unlocked(main.TOOL_KEYS[k]), "have": int(P().tools[k])})
 	for k in 3:
 		items.append({"kind": "boost", "k": k, "t": meta().boosts[k], "price": int(ec().boostPrice[k]), "open": unlocked("boost"), "have": int(P().boosts[k])})
-	var c := _card(400, 520, T("shop"), true)
+	var c := _card(400, 560, T("shop"), true)
 	var cx: float = main.W / 2
 	p.spr("coin", cx - 40, c.y + 56, 32)
 	p.text(int(P().coins), cx + 4, c.y + 57, 22, Color("#5a2a08"), "left", 900)
@@ -1112,7 +1189,8 @@ func _pop_shop(pp: Dictionary) -> void:
 			main.save()
 			main.sound("coin")
 		p.button("buy%s%d" % [it.kind, it.k], str(it.price), x + 12, y + 56, cw - 32, 30, buy, "gold" if can else "off", {"icon": "coin", "size": 16, "iconSize": 22})
-	p.text(T("coinsInfo"), cx, c.y + c.h - 30, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.button("shop-bank", T("bank"), cx - 90, c.y + c.h - 62, 180, 44, func(): open("bank"), "gold", {"icon": "i_coins2", "size": 18})
+	p.text(T("coinsInfo"), cx, c.y + c.h - 76, 12, Color("#8a5a2a"), "center", 700, c.w - 40)
 	_card_end(c)
 
 
@@ -1242,6 +1320,11 @@ func _pop_welcome(_pp: Dictionary) -> void:
 
 # ================================================================ draw root
 func update(dt: float) -> void:
+	tick_t += dt
+	if tick_t > 1.0:
+		tick_t = 0.0
+		L().tick()
+		home_nudges()
 	if not pan.is_empty() and pan.has("target"):
 		pan.x += (pan.target - pan.x) * minf(1.0, dt * 4.0)
 		if absf(pan.target - pan.x) < 0.002:
@@ -1292,3 +1375,336 @@ func _draw_banner() -> void:
 	_ribbon("", W / 2, cy + 14, minf(W - 30, 360.0))
 	p.text(banner.text, W / 2, cy + 12, 46, Color("#fff5b8"), "center", 900, 0.0, Color("#7a3d12"), 7)
 	p.reset_xf()
+
+
+# ================================================================ EVENTS ON HOME
+## Round icons over the scene: daily gift, star chest, piggy bank and the
+## win streak on the left; the race and the coin bank on the right.
+func _live_icon(id: String, x: float, y: float, d: float, sprite: String, label, fn: Callable, dot := false, active := false) -> void:
+	p.round_button(id, x, y, d, sprite, fn, {"iconScale": 0.78, "active": active, "dark": "#3a1a05"})
+	if label != null:
+		p.text(String(label), x, y + d / 2 + 9, 12.5, Color("#fffdf0"), "center", 900, d + 26, Color("#3a1a05"), 3.5)
+	if dot:
+		p.circle(x + d * 0.36, y - d * 0.34, 9, Color.WHITE)
+		p.circle(x + d * 0.36, y - d * 0.34, 7, Color("#ff3b4a"))
+
+
+func _live_icons(x0: float, y0: float, w: float) -> void:
+	var d := minf(58.0, maxf(44.0, w * 0.13))
+	var lx := x0 + d / 2 + 10
+	var rx := x0 + w - d / 2 - 10
+	var ly := y0 + d / 2 + 6
+	var ry := ly
+	var step := d + 26
+	var lv: Live = L()
+	if unlocked("daily"):
+		_live_icon("live-daily", lx, ly, d, "i_gift" if lv.daily_ready() else "i_calendar", null, func(): open("daily"), lv.daily_ready(), lv.daily_ready())
+		ly += step
+	if unlocked("chest"):
+		var ready := lv.chest_ready()
+		var every: int = int(meta().live.chest.every)
+		_live_icon("live-chest", lx, ly, d, "i_chest_open" if ready else "i_chest", T("open") if ready else "%d/%d" % [mini(int(P().chestStars), every), every], func(): open("chest"), ready, ready)
+		ly += step
+	if lv.piggy_open():
+		_live_icon("live-piggy", lx, ly, d, "i_piggy_full" if lv.piggy_ready() else "i_piggy", str(int(P().piggy)), func(): open("piggy"), int(P().piggy) >= int(meta().live.piggy.max))
+		ly += step
+	if unlocked("streak") and int(P().streak) > 0:
+		_live_icon("live-streak", lx, ly, d, "i_streak%d" % lv.streak_level(), "×%d" % int(P().streak), func(): open("streak"))
+		ly += step
+	if lv.race_open():
+		if P().race != null:
+			var over := lv.race_over()
+			_live_icon("live-race", rx, ry, d, "i_flag", T("raceEnd") if over else "#%d · %s" % [lv.race_place(), main.clock(lv.race_left())], func(): open("race"), over, over)
+		else:
+			_live_icon("live-race", rx, ry, d, "i_clock", main.clock(maxf(0.0, float(P().raceNext) - main.ms_now())), func(): toast(T("raceSoon")))
+		ry += step
+	_live_icon("live-bank", rx, ry, d, "i_coins2", T("bank"), func(): open("bank"))
+
+
+## Pop-ups that ask for attention when the player comes home.
+func home_nudges() -> void:
+	if screen != "home" or not pops.is_empty() or not building.is_empty():
+		return
+	if P().race != null and L().race_over():
+		open("race")
+		return
+	if L().daily_ready() and not daily_shown:
+		daily_shown = true
+		open("daily")
+
+
+func _reward_row(g: Dictionary, cx: float, y: float, size: float) -> void:
+	var items: Array = []
+	if g.has("coins") and int(g.coins) > 0:
+		items.append(["coin", "+%d" % int(g.coins)])
+	if g.has("tool") and g.tool != null:
+		items.append([meta().tools[int(g.tool)].sprite, "+%d" % int(g.get("n", 1))])
+	if g.has("boost") and g.boost != null:
+		items.append([meta().boosts[int(g.boost)].sprite, "+%d" % int(g.get("n", 1))])
+	if g.has("tools"):
+		for k in g.tools.size():
+			if int(g.tools[k]) > 0:
+				items.append([meta().tools[k].sprite, "+%d" % int(g.tools[k])])
+	if g.has("boosts"):
+		for k in g.boosts.size():
+			if int(g.boosts[k]) > 0:
+				items.append([meta().boosts[k].sprite, "+%d" % int(g.boosts[k])])
+	if g.has("infMin"):
+		items.append(["i_inf", "%d %s" % [int(g.infMin), T("min")]])
+	var gap := size * 1.75
+	var x0 := cx - (items.size() - 1) * gap / 2
+	for k in items.size():
+		p.spr(items[k][0], x0 + k * gap, y, size)
+		p.text(items[k][1], x0 + k * gap, y + size * 0.66, size * 0.36, Color("#5a2a08"), "center", 900, 0.0, Color("#fffaf0"), 3)
+
+
+func _bar(x: float, y: float, w: float, h: float, k: float, col_a: Color) -> void:
+	p.rr(x, y, w, h, h / 2, Color("#e2c99a"), Color("#a2601f"), 1.5)
+	p.rr(x + 2, y + 2, maxf(h - 4, (w - 4) * clampf(k, 0.0, 1.0)), h - 4, (h - 4) / 2, col_a)
+
+
+func _pop_daily(_pp: Dictionary) -> void:
+	var R: Array = meta().live.daily.rewards
+	var nxt := L().daily_next()
+	var ready := L().daily_ready()
+	var c := _card(400, 470, T("daily"), true)
+	var cx: float = main.W / 2
+	p.text(T("dailyInfo"), cx, c.y + 52, 14, Color("#6b3410"), "center", 800, c.w - 50)
+	var cw: float = (c.w - 50) / 4
+	var chh := 104.0
+	for k in R.size():
+		var g: Dictionary = R[k]
+		var col := k if k < 4 else k - 4
+		var row := 0 if k < 4 else 1
+		var wide := k == 6
+		var x: float = c.x + 25 + col * cw
+		var y: float = c.y + 78 + row * (chh + 10)
+		var ww: float = cw * 2 - 6 if wide else cw - 6
+		var done := k < nxt or (not ready and k == nxt)
+		var today := ready and k == nxt
+		var fill := Color(1, 0.82, 0.31, 0.55) if today else (Color(0.47, 0.78, 0.47, 0.25) if done else Color(0.63, 0.39, 0.16, 0.12))
+		p.rr(x + 3, y, ww, chh, 14, fill, Color("#e0a030") if today else Color(0, 0, 0, 0), 2.5)
+		p.text(T("dayN", {"n": k + 1}), x + 3 + ww / 2, y + 14, 12.5, Color("#6b3410"), "center", 900, ww - 8)
+		var spr := ""
+		if g.has("coins"):
+			spr = "i_chest_open" if wide else "coin"
+		elif g.has("tool"):
+			spr = meta().tools[int(g.tool)].sprite
+		else:
+			spr = meta().boosts[int(g.boost)].sprite
+		p.spr(spr, x + 3 + ww / 2, y + 52, 56 if wide else 44, 0.45 if done else 1.0)
+		p.text("+%d" % (int(g.coins) if g.has("coins") else int(g.get("n", 1))), x + 3 + ww / 2, y + 88, 14, Color("#5a2a08"), "center", 900)
+		if done:
+			p.spr("check", x + ww - 10, y + 16, 26)
+	if ready:
+		var claim := func():
+			var got := L().daily_claim()
+			if got.is_empty():
+				return
+			main.sound("coin")
+			main.fx.confetti(cx, c.y + 160, 30, 1.2)
+			close()
+			open("gift", {"g": got, "title": T("daily")})
+		p.button("daily-claim", T("claim"), cx - 110, c.y + c.h - 84, 220, 58, claim, "green", {"size": 26, "pulse": true})
+	else:
+		p.text(T("dailyCome"), cx, c.y + c.h - 56, 15, Color("#6b3410"), "center", 800, c.w - 40)
+	_card_end(c)
+
+
+func _pop_gift(pp: Dictionary) -> void:
+	var c := _card(360, 330, String(pp.get("title", T("reward"))), false)
+	var cx: float = main.W / 2
+	var glow_r := 64 + sin(main.now * 3.0) * 6
+	p.spr("fx_glow", cx, c.y + 130, (glow_r + 30) * 2.2, 0.9, 0.0, Color(1, 0.94, 0.6))
+	_reward_row(pp.g, cx, c.y + 130, 54)
+	p.button("gift-ok", T("great"), cx - 90, c.y + c.h - 78, 180, 56, close, "green", {"size": 24})
+	_card_end(c)
+
+
+func _pop_chest(_pp: Dictionary) -> void:
+	var C: Dictionary = meta().live.chest
+	var have: int = int(P().chestStars)
+	var ready := L().chest_ready()
+	var c := _card(360, 380, T("chest"), true)
+	var cx: float = main.W / 2
+	p.spr("i_chest_open" if ready else "i_chest", cx, c.y + 110, 110 + (sin(main.now * 5.0) * 6 if ready else 0.0))
+	p.text(T("chestInfo", {"n": int(C.every)}), cx, c.y + 186, 14, Color("#6b3410"), "center", 800, c.w - 50)
+	var bw: float = c.w - 90
+	var bx := cx - bw / 2
+	var by: float = c.y + 220
+	_bar(bx, by, bw, 22, float(have) / float(C.every), Color("#f6c02a"))
+	p.spr("star", bx - 4, by + 11, 34)
+	p.text("%d / %d" % [mini(have, int(C.every)), int(C.every)], cx, by + 12, 14, Color("#4a2208"), "center", 900)
+	if ready:
+		var opn := func():
+			var g := L().chest_open()
+			if g.is_empty():
+				return
+			main.sound("build")
+			close()
+			open("gift", {"g": g, "title": T("chest")})
+		p.button("chest-open", T("open"), cx - 100, c.y + c.h - 80, 200, 58, opn, "gold", {"size": 26, "pulse": true})
+	else:
+		var go := func():
+			close()
+			open_start()
+		p.button("chest-play", T("playForStars"), cx - 120, c.y + c.h - 80, 240, 56, go, "green", {"size": 20})
+	_card_end(c)
+
+
+func _pop_piggy(_pp: Dictionary) -> void:
+	var G: Dictionary = meta().live.piggy
+	var have: int = int(P().piggy)
+	var ready := L().piggy_ready()
+	var c := _card(380, 430, T("piggy"), true)
+	var cx: float = main.W / 2
+	p.spr("i_piggy_full" if ready else "i_piggy", cx, c.y + 108, 120)
+	p.text(T("piggyInfo", {"n": int(G.perWin)}), cx, c.y + 186, 14, Color("#6b3410"), "center", 800, c.w - 50)
+	var bw: float = c.w - 90
+	var bx := cx - bw / 2
+	var by: float = c.y + 218
+	_bar(bx, by, bw, 24, float(have) / float(G.max), Color("#f6c02a"))
+	var mk := bx + 2 + (bw - 4) * float(G.min) / float(G.max)
+	p.ci.draw_rect(Rect2(mk - 1, by - 4, 2, 32), Color("#7a3d12"))
+	p.spr("coin", bx - 4, by + 12, 34)
+	p.text("%d / %d" % [have, int(G.max)], cx, by + 13, 14, Color("#4a2208"), "center", 900)
+	if have >= int(G.max):
+		p.text(T("piggyFull"), cx, by + 44, 14, Color("#b0402a"), "center", 900, c.w - 40)
+	if ready:
+		var done := func(ok: bool, got: int):
+			if not ok:
+				return
+			main.sound("coin")
+			close_all()
+			open("gift", {"g": {"coins": got}, "title": T("piggy")})
+		p.button("piggy-break", T("piggyBreak", {"p": ST().price("piggy")}), cx - 130, c.y + c.h - 86, 260, 60, func(): ST().buy("piggy", done), "gold", {"size": 21})
+	else:
+		p.text(T("piggyMin", {"n": int(G.min)}), cx, c.y + c.h - 58, 15, Color("#6b3410"), "center", 800, c.w - 40)
+	_card_end(c)
+
+
+func _pop_streak(_pp: Dictionary) -> void:
+	var c := _card(380, 360, T("streakTitle"), true)
+	var cx: float = main.W / 2
+	p.spr("i_streak%d" % maxi(1, L().streak_level()), cx, c.y + 100, 104)
+	p.text("×%d" % int(P().streak), cx + 62, c.y + 132, 30, Color("#c8323f"), "center", 900, 0.0, Color("#fffaf0"), 4)
+	p.para(T("streakInfo", {"n": int(meta().live.streak.superAt)}), cx, c.y + 196, c.w - 60, 15, Color("#4a2208"))
+	var kinds := L().streak_kinds()
+	for k in kinds.size():
+		p.spr(BoardView.sprite_of(kinds[k]), cx + (k - (kinds.size() - 1) / 2.0) * 56, c.y + 262, 48)
+	p.button("streak-ok", T("ok"), cx - 80, c.y + c.h - 70, 160, 50, close, "green", {"size": 22})
+	_card_end(c)
+
+
+func _pop_race(_pp: Dictionary) -> void:
+	if P().race == null:
+		close()
+		return
+	var over := L().race_over()
+	var rows := L().race_table()
+	var R: Dictionary = meta().live.race
+	var c := _card(400, 520, T("race"), not over)
+	var cx: float = main.W / 2
+	p.text(T("raceDone") if over else T("raceInfo", {"n": int(R.target), "t": main.clock(L().race_left())}), cx, c.y + 54, 14, Color("#6b3410"), "center", 800, c.w - 50)
+	var rh := 58.0
+	var top: float = c.y + 80
+	for k in rows.size():
+		var row: Dictionary = rows[k]
+		var y: float = top + k * rh
+		p.rr(c.x + 24, y, c.w - 48, rh - 8, 14, Color(1, 0.82, 0.31, 0.5) if row.me else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if row.me else Color(0, 0, 0, 0), 2)
+		if k < 3:
+			p.spr("i_cup%d" % (k + 1), c.x + 50, y + rh / 2 - 4, 38)
+		else:
+			p.text(k + 1, c.x + 50, y + rh / 2 - 4, 18, Color("#6b3410"), "center", 900)
+		p.spr(String(row.face), c.x + 96, y + rh / 2 - 4, 42)
+		p.text(T("you") if row.me else T(String(row.face)), c.x + 124, y + rh / 2 - 4, 15, Color("#4a2208"), "left", 900, 110)
+		var bw: float = c.w - 300
+		var bx: float = c.x + c.w - 40 - bw
+		_bar(bx, y + rh / 2 - 13, bw, 18, float(row.score) / float(R.target), Color("#58c447"))
+		p.text("%d/%d" % [int(row.score), int(R.target)], bx + bw / 2, y + rh / 2 - 3, 11, Color("#11402a"), "center", 900)
+	var py: float = top + rows.size() * rh + 8
+	for k in R.prizes.size():
+		var x: float = cx + (k - 1) * 110
+		p.spr("i_cup%d" % (k + 1), x - 26, py + 20, 30)
+		p.spr("coin", x + 6, py + 20, 24)
+		p.text(int(R.prizes[k].coins), x + 34, py + 21, 14, Color("#5a2a08"), "center", 900)
+	if over:
+		var claim := func():
+			var res := L().race_claim()
+			close()
+			if res.prize != null:
+				main.sound("win")
+				var g := {"coins": int(res.prize.coins)}
+				if res.prize.has("boost"):
+					g.boost = 0
+					g.n = int(res.prize.boost)
+				open("gift", {"g": g, "title": T("place", {"n": res.place})})
+			else:
+				toast(T("place", {"n": res.place}))
+		p.button("race-claim", T("claim"), cx - 110, c.y + c.h - 80, 220, 58, claim, "green", {"size": 26, "pulse": true})
+	else:
+		var go := func():
+			close()
+			open_start()
+		p.button("race-play", T("play"), cx - 100, c.y + c.h - 78, 200, 56, go, "green", {"size": 24})
+	_card_end(c)
+
+
+## Real-money coin packs and the starter bundle.
+func _pop_bank(_pp: Dictionary) -> void:
+	var list: Array = ST().products().filter(func(pr): return (pr.kind == "coins" or pr.kind == "bundle") and ST().available(pr))
+	var rh := 76.0
+	var c := _card(400, 120 + list.size() * rh + (26.0 if ST().test_mode() else 0.0), T("bank"), true)
+	var cx: float = main.W / 2
+	p.spr("coin", cx - 40, c.y + 52, 30)
+	p.text(int(P().coins), cx + 2, c.y + 53, 20, Color("#5a2a08"), "left", 900)
+	for k in list.size():
+		var pr: Dictionary = list[k]
+		var y: float = c.y + 78 + k * rh
+		var bundle: bool = pr.kind == "bundle"
+		p.rr(c.x + 22, y, c.w - 44, rh - 10, 14, Color(1, 0.82, 0.31, 0.4) if bundle else Color(0.63, 0.39, 0.16, 0.12), Color("#e0a030") if bundle else Color(0, 0, 0, 0), 2)
+		p.spr(String(pr.icon), c.x + 58, y + (rh - 10) / 2, 54)
+		p.text(T("starter") if bundle else str(int(pr.coins)), c.x + 94, y + (18 if bundle else 22), 17, Color("#4a2208"), "left", 900, c.w - 260)
+		if bundle:
+			var ls := p.wrap_lines(T("starterInfo", {"n": int(pr.coins)}), c.w - 270, 11.5, 800)
+			for j in mini(2, ls.size()):
+				p.text(ls[j], c.x + 94, y + 38 + j * 13, 11.5, Color("#8a5a2a"), "left", 800, c.w - 266)
+		else:
+			p.text(T("coinsWord"), c.x + 94, y + 44, 12.5, Color("#8a5a2a"), "left", 800, c.w - 260)
+		if pr.has("tag"):
+			p.text(T(String(pr.tag)), c.x + c.w - 98, y + 6, 11, Color("#c8323f"), "center", 900, 120)
+		var pid: String = String(pr.id)
+		var done := func(ok: bool, got: int):
+			if not ok:
+				return
+			main.sound("coin")
+			close()
+			var g := {"coins": got}
+			if bundle:
+				g = {"coins": int(pr.coins), "tools": pr.tools, "boosts": pr.boosts, "infMin": int(pr.infMin)}
+			open("gift", {"g": g, "title": T("thanks")})
+		p.button("iap-" + pid, ST().price(pid), c.x + c.w - 160, y + 12, 128, 44, func(): ST().buy(pid, done), "gold", {"size": 17})
+	if ST().test_mode():
+		p.text(T("testStore"), cx, c.y + c.h - 30, 12, Color("#b0402a"), "center", 800, c.w - 40)
+	_card_end(c)
+
+
+## Shown only when no real store is connected: nothing is charged.
+func _pop_payTest(pp: Dictionary) -> void:
+	var pr := ST().product(String(pp.id))
+	var c := _card(360, 320, T("testBuy"), false)
+	var cx: float = main.W / 2
+	p.spr(String(pr.get("icon", "i_piggy_full")), cx, c.y + 96, 80)
+	p.text(ST().price(String(pp.id)), cx, c.y + 156, 24, Color("#5a2a08"), "center", 900)
+	p.para(T("testBuyInfo"), cx, c.y + 194, c.w - 50, 13.5, Color("#b0402a"))
+	var cb: Callable = pp.cb
+	var cancel := func():
+		close()
+		cb.call(false, 0)
+	var ok := func():
+		close()
+		cb.call(true, ST().deliver(String(pp.id)))
+	var bw: float = (c.w - 66) / 2
+	p.button("pay-cancel", T("cancel"), c.x + 26, c.y + c.h - 74, bw, 50, cancel, "light", {"size": 19})
+	p.button("pay-ok", T("testOk"), c.x + 40 + bw, c.y + c.h - 74, bw, 50, ok, "green", {"size": 19})
+	_card_end(c)

@@ -67,6 +67,7 @@ func _drag(a: int, b: int) -> void:
 
 func _run() -> void:
 	main.P = main._blank()
+	main.live.fill(main.P)
 	main.apply_lang()
 	main.ui.pops.clear()
 	main.ui.open("welcome")
@@ -147,4 +148,35 @@ func _run() -> void:
 	_press("lang")
 	await _wait(0.6)
 	await _shot("17_lang")
+	# Events, tiers and the new obstacles.
+	main.ui.close_all()
+	var pr: Dictionary = main.P
+	pr.level = 25
+	pr.stars = 7
+	pr.chapter = 4
+	pr.built = [0, 3]
+	pr.coins = 900
+	pr.streak = 3
+	pr.piggy = 1240
+	pr.chestStars = 15
+	pr.daily = {"day": -1, "last": ""}
+	main.live.race_start()
+	main.ui.daily_shown = true
+	main.ui.go_home(false)
+	await _wait(1.2)
+	await _shot("20_home_live")
+	for kind in ["daily", "chest", "piggy", "race", "bank", "streak"]:
+		main.ui.close_all()
+		main.ui.open(kind)
+		await _wait(0.5)
+		await _shot("21_" + kind)
+	main.ui.close_all()
+	main.ui.open_start()
+	await _wait(0.6)
+	await _shot("22_start_hard")
+	for n in [22, 32, 42, 52]:
+		main.ui.close_all()
+		main.ui.start_level(main.ui.level_def(n), [false, false, false])
+		await _wait(2.6)
+		await _shot("23_level_%d" % n)
 	get_tree().quit()

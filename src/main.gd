@@ -42,6 +42,7 @@ var paint := Paint.new()
 var fx := Fx.new()
 var board: BoardView
 var ui: Ui
+var live: Live
 
 var under: Layer
 var mask: Layer
@@ -65,6 +66,8 @@ func _ready() -> void:
 		add_child(pl)
 		players.append(pl)
 	P = _load_profile()
+	live = Live.new(self)
+	live.fill(P)
 	apply_lang()
 	board = BoardView.new(self)
 	ui = Ui.new(self)
@@ -271,6 +274,8 @@ func ms_now() -> float:
 
 
 func lives() -> int:
+	if live != null and live.infinite():
+		return int(META.economy.maxLives)
 	var t := ms_now()
 	var keep: Array = P.lost.filter(func(x): return float(x) > t)
 	if keep.size() != P.lost.size():
@@ -280,6 +285,8 @@ func lives() -> int:
 
 
 func lose_life() -> void:
+	if live != null and live.infinite():
+		return
 	var t := ms_now()
 	var step := float(META.economy.lifeMinutes) * 60000.0
 	var last := t
@@ -300,6 +307,8 @@ func next_life_in() -> float:
 
 func clock(ms: float) -> String:
 	var s := int(ceil(ms / 1000.0))
+	if s >= 3600:
+		return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 	return "%d:%02d" % [s / 60, s % 60]
 
 
@@ -422,9 +431,12 @@ func save() -> void:
 
 ## JSON turns every number into a float; the rules need integers back.
 func fix_state(st: Dictionary) -> Dictionary:
-	for k in ["w", "h", "n", "seed", "nextId", "colors", "moves", "jarQueue", "jarMax", "used"]:
-		st[k] = int(st[k])
-	for k in ["exists", "item", "ids", "basket", "cream", "moved"]:
+	for k in ["w", "h", "n", "seed", "nextId", "colors", "moves", "jarQueue", "jarMax", "used", "honeyCut"]:
+		st[k] = int(st.get(k, 0))
+	for k in ["caramel", "honey", "charge"]:
+		if not st.has(k):
+			st[k] = st.exists.map(func(_x): return 0)
+	for k in ["exists", "item", "ids", "basket", "cream", "moved", "caramel", "honey", "charge"]:
 		st[k] = st[k].map(func(x): return int(x))
 	var gs: Array = []
 	for g in st.goals:

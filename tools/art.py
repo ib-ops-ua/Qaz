@@ -44,6 +44,28 @@ def clean_tiles():
     return cut_sheet('gpt_tiles.webp', ['t_' + n for n in TILE_NAMES], 4, 4, TILE)
 
 
+def key_white(sub, holes=False):
+    """Make the white paper behind a GPT drawing transparent.
+
+    White areas that touch the cell border become clear; with holes=True
+    every white area does (the inside of the caramel frames). The edge is
+    softened so no white halo is left around the object.
+    """
+    rgb = sub[..., :3]
+    white = (rgb.min(axis=2) > 228) & ((rgb.max(axis=2) - rgb.min(axis=2)) < 22)
+    lab, n = nd.label(white)
+    if holes:
+        clear = white
+    else:
+        edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        clear = np.isin(lab, list(edge))
+    clear = nd.binary_dilation(clear, iterations=1)
+    alpha = 1.0 - nd.gaussian_filter(clear.astype(np.float32), 0.8)
+    alpha[clear & ~nd.binary_dilation(~clear, iterations=1)] = 0
+    sub[..., 3] = np.clip(alpha, 0, 1) * 255
+    return sub
+
+
 def cut_sheet(fname, names, cols, rows, size):
     """Cut a sheet and drop the stray coloured specks around each object.
 
@@ -58,6 +80,8 @@ def cut_sheet(fname, names, cols, rows, size):
         x0, y0 = int(round(c * cw)), int(round(r * ch))
         x1, y1 = int(round((c + 1) * cw)), int(round((r + 1) * ch))
         sub = im[y0:y1, x0:x1].copy()
+        if im[..., 3].min() > 250:
+            sub = key_white(sub, holes=name.startswith('t_caramel'))
         solid = sub[..., 3] > 90
         lab, n = nd.label(solid, structure=np.ones((3, 3)))
         sizes = nd.sum(solid, lab, range(1, n + 1))
@@ -161,7 +185,17 @@ def main():
                                      ('gpt_faces.webp', SHEET_FACES, 3, 2)):
         if os.path.exists(os.path.join(SRC, fname)):
             for name, im in cut_sheet(fname, names, cols, rows, TILE).items():
-                sprites[name] = im.resize(sprites[name].size, Image.LANCZOS)
+                im = im.resize(sprites[name].size, Image.LANCZOS)
+                if name.startswith('t_caramel'):
+                    # A thin amber glaze inside the frame shows the fruit is stuck.
+                    from PIL import ImageDraw
+                    glaze = Image.new('RGBA', im.size, (0, 0, 0, 0))
+                    w, h = im.size
+                    a = 70 if name == 't_caramel1' else 105
+                    ImageDraw.Draw(glaze).rounded_rectangle((w * 0.1, h * 0.1, w * 0.9, h * 0.9), radius=w * 0.16, fill=(240, 150, 40, a))
+                    glaze.alpha_composite(im)
+                    im = glaze
+                sprites[name] = im
     sprites['avatar'] = avatar()
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
