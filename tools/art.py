@@ -65,6 +65,48 @@ def moods():
     return out
 
 
+# Power-up parts for animation: a 4x4 sheet, kept at their own aspect ratio.
+POWER_PARTS = ['p_mix_body', 'p_mix_lid', 'p_mix_swirl', 'p_mix_on', 'p_lem_jug', 'p_lem_wave', 'p_lem_splash', 'p_lem_bits',
+               'p_plane', 'p_prop', 'p_trail', 'p_poof', 'p_jelly', 'p_glow', 'p_confetti', 'p_rainbow']
+
+
+def power_parts():
+    path = os.path.join(SRC, 'gpt_powers.webp')
+    if not os.path.exists(path):
+        return {}
+    im = Image.open(path).convert('RGBA')
+    W, H = im.size
+    out = {}
+    for k, name in enumerate(POWER_PARTS):
+        c, r = k % 4, k // 4
+        sub = im.crop((c * W // 4, r * H // 4, (c + 1) * W // 4, (r + 1) * H // 4))
+        a = np.array(sub)
+        a[:, :, 3] = np.where(a[:, :, 3] < 12, 0, a[:, :, 3])
+        # Bits of the neighbouring cells that poke in at the edges go.
+        n, lab, st, _ = cv2.connectedComponentsWithStats((a[:, :, 3] > 0).astype(np.uint8))
+        total = st[1:, 4].sum()
+        h, w = a.shape[:2]
+        for i in range(1, n):
+            bx, by, bw, bh, area = st[i]
+            if area < total * 0.03 and (bx == 0 or by == 0 or bx + bw >= w or by + bh >= h):
+                a[lab == i, 3] = 0
+        sub = Image.fromarray(a, 'RGBA')
+        sub = sub.crop(sub.getbbox())
+        k2 = 150 / max(sub.size)
+        out[name] = sub.resize((max(1, round(sub.width * k2)), max(1, round(sub.height * k2))), Image.LANCZOS)
+    # The propeller spins about its silver hub, so the hub goes to the sprite's centre.
+    a = np.asarray(out['p_prop']).astype(int)
+    hub = (a[..., 3] > 200) & (abs(a[..., 0] - a[..., 1]) < 14) & (abs(a[..., 1] - a[..., 2]) < 14) & (a[..., 0] > 90) & (a[..., 0] < 235)
+    ys, xs = np.nonzero(hub)
+    cx, cy = int(round(xs.mean())), int(round(ys.mean()))
+    w, h = out['p_prop'].size
+    side = 2 * max(cx, w - cx, cy, h - cy)
+    sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    sq.alpha_composite(out['p_prop'], (side // 2 - cx, side // 2 - cy))
+    out['p_prop'] = sq
+    return out
+
+
 SHEET_FACES = ['av_timko', 'av_rusia', 'av_bear', 'av_hedgehog', 'av_bunny', 'av_fox']
 
 
@@ -226,6 +268,7 @@ def main():
                 sprites[name] = im
     sprites['avatar'] = avatar()
     sprites.update(moods())
+    sprites.update(power_parts())
     sheet, rects = pack(sprites)
     sheet.save(os.path.join(ART, 'sprites.webp'), quality=92, alpha_quality=100, method=6)
     with open(os.path.join(ART, 'sprites.json'), 'w') as f:

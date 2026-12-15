@@ -91,6 +91,21 @@ func spin(x: float, y: float, cx: float, cy: float, n: int, speed: float, size: 
 		parts.append(q)
 
 
+## A sprite that grows and fades in place (glow, puff, splash).
+func pop(sprite: String, x: float, y: float, s0: float, s1: float, dur: float, delay := 0.0, spin := 0.0, add := false) -> void:
+	fx.append({"kind": "pop", "sprite": sprite, "x": x, "y": y, "s0": s0, "s1": s1, "t": -delay, "dur": dur, "spin": spin, "add": add})
+
+
+## The toy plane with a spinning propeller; it faces left unless flipped.
+func plane(p: Paint, x: float, y: float, w: float, a: float, rot: float, flip: bool, spin: float, now: float) -> void:
+	var old := p.xf
+	p.push_xf(old * Transform2D(rot, Vector2(-1.0 if flip else 1.0, 1.0), 0.0, Vector2(x, y)))
+	p.spr("p_plane", 0, 0, w, a)
+	p.push_xf(p.xf * Transform2D(0.0, Vector2(0.34, 1.0), 0.0, Vector2(-w * 0.35, -w * 0.045)) * Transform2D(now * spin, Vector2.ZERO))
+	p.spr("p_prop", 0, 0, w * 0.5, a)
+	p.push_xf(old)
+
+
 func beam(x0: float, y0: float, x1: float, y1: float, delay: float, dur: float) -> void:
 	fx.append({"kind": "beam", "x0": x0, "y0": y0, "x1": x1, "y1": y1, "t": -delay, "dur": dur})
 
@@ -164,12 +179,13 @@ func draw_fx(p: Paint) -> void:
 					p.ci.draw_line(Vector2(lerpf(tx, hx, 0.5), lerpf(ty, hy, 0.5)), Vector2(hx, hy), Color(1, 1, 1, 1.0 - fade), 6.0, true)
 					if fade < 1.0:
 						var rot: float = (0.0 if dir < 0 else PI) if f.vertical else dir * PI / 2
-						p.spr("t_lemonade", hx, hy, 34.0, 1.0 - fade, rot)
+						p.spr("p_lem_wave", hx, hy, 74.0, 1.0 - fade, dir * PI / 2 if f.vertical else (PI if dir < 0 else 0.0))
 			"swirl":
 				var a := sin(k * PI)
 				var rot: float = f.t * 11.0
 				var R: float = f.r * (1.0 - k * 0.35)
 				p.spr("fx_glow", f.x, f.y, R * 2.6, 0.6 * a, 0.0, Color(1, 0.93, 0.88))
+				p.spr("p_mix_swirl", f.x, f.y, R * 1.7, 0.9 * a, -rot * 0.5)
 				var cols := [Color(1, 0.98, 0.93), Color(1, 0.67, 0.78), Color(1, 0.89, 0.59)]
 				for j in 6:
 					var a0 := rot + j * PI / 3.0
@@ -181,9 +197,18 @@ func draw_fx(p: Paint) -> void:
 						pts.append(Vector2(f.x + cos(ang) * rr, f.y + sin(ang) * rr))
 					p.ci.draw_polyline(pts, Color(cols[j % 3], 0.85 * a), maxf(2.0, f.size * 0.16 * a), true)
 				var buzz := sin(f.t * 70.0) * 0.12
-				p.spr("t_mixer", f.x + sin(f.t * 90.0) * 2.0, f.y + cos(f.t * 80.0) * 2.0, f.size * (1.25 + 0.08 * sin(f.t * 40.0)), minf(1.0, (1.0 - k) * 4.0), buzz)
+				p.spr("p_mix_on", f.x + sin(f.t * 90.0) * 2.0, f.y + cos(f.t * 80.0) * 2.0, f.size * (1.25 + 0.08 * sin(f.t * 40.0)), minf(1.0, (1.0 - k) * 4.0), buzz)
+			"pop":
+				var sz := lerpf(f.s0, f.s1, ease_out(k))
+				p.spr(f.sprite, f.x, f.y, sz, 1.0 if k < 0.5 else (1.0 - k) * 2.0, f.t * f.spin)
 			"beam":
 				var a := sin(k * PI)
+				var bl := Vector2(f.x1 - f.x0, f.y1 - f.y0).length()
+				if bl > 1.0:
+					var old := p.xf
+					p.push_xf(old * Transform2D(atan2(f.y1 - f.y0, f.x1 - f.x0), Vector2(1.0, 30.0 / (bl * 0.77)), 0.0, Vector2((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2)))
+					p.spr("p_rainbow", 0, 0, bl, 0.85 * a)
+					p.push_xf(old)
 				p.ci.draw_line(Vector2(f.x0, f.y0), Vector2(f.x1, f.y1), Color(1, 0.47, 0.86, 0.5 * a), 12.0 * a + 1.0, true)
 				p.ci.draw_line(Vector2(f.x0, f.y0), Vector2(f.x1, f.y1), Color(1, 1, 1, 0.9 * a), 5.0 * a + 1.0, true)
 			"flight":
@@ -193,9 +218,11 @@ func draw_fx(p: Paint) -> void:
 				var ang := atan2(f.y1 - f.y0 - cos(k * PI) * 280.0, f.x1 - f.x0) * 0.35
 				if f.carry != "":
 					p.spr(f.carry, x + 6, y + 12, f.size * 0.7)
-				p.spr(f.sprite, x, y, f.size * (1.0 + 0.25 * sin(k * PI)), 1.0, ang)
-				if randf() < 0.6:
-					parts.append({"x": x, "y": y, "vx": 0.0, "vy": 0.0, "g": 0.0, "t": 0.0, "life": 0.35, "size": 10.0, "sprite": "fx_spark", "rot": 0.0, "vr": 3.0})
+				var right: bool = f.x1 >= f.x0
+				var tilt := atan2(f.y1 - f.y0 - cos(k * PI) * 280.0, absf(f.x1 - f.x0) + 1.0) * 0.35 * (1.0 if right else -1.0)
+				plane(p, x, y, f.size * 1.15 * (1.0 + 0.25 * sin(k * PI)), 1.0, tilt, right, 40.0, f.t)
+				if randf() < 0.5:
+					parts.append({"x": x + (-1.0 if right else 1.0) * f.size * 0.45, "y": y, "vx": 0.0, "vy": -10.0, "g": 0.0, "t": 0.0, "life": 0.45, "size": f.size * (0.22 + randf() * 0.12), "sprite": "p_poof", "rot": randf() * 6.0, "vr": 1.0})
 
 
 func draw_parts(p: Paint) -> void:

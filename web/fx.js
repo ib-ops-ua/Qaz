@@ -67,6 +67,18 @@
       FX.parts.push(p);
     }
   };
+  // A sprite that grows and fades in place (glow, puff, splash).
+  FX.pop = function (sprite, x, y, s0, s1, dur, delay, spin, add) {
+    FX.fx.push({ kind: 'pop', sprite, x, y, s0, s1, t: -(delay || 0), dur, spin: spin || 0, add: !!add });
+  };
+  // The toy plane with a spinning propeller; it faces left unless flipped.
+  FX.plane = function (x, y, w, a, rot, flip, spin) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); if (flip) ctx.scale(-1, 1);
+    PK.spr('p_plane', 0, 0, w, a);
+    ctx.translate(-w * 0.35, -w * 0.045); ctx.scale(0.34, 1); ctx.rotate(PK.now * spin);
+    PK.spr('p_prop', 0, 0, w * 0.5, a);
+    ctx.restore();
+  };
   FX.beam = function (x0, y0, x1, y1, delay, dur) { FX.fx.push({ kind: 'beam', x0, y0, x1, y1, t: -delay, dur }); };
   FX.flight = function (sprite, x0, y0, x1, y1, dur, size, carry) {
     FX.fx.push({ kind: 'flight', sprite, x0, y0, x1, y1, t: 0, dur, size, carry });
@@ -123,7 +135,7 @@
           ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
           ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,' + (1 - fade) + ')';
           ctx.beginPath(); ctx.moveTo(PK.lerp(tx, hx, 0.5), PK.lerp(ty, hy, 0.5)); ctx.lineTo(hx, hy); ctx.stroke();
-          if (fade < 1) PK.spr('t_lemonade', hx, hy, 34, 1 - fade, f.vertical ? (dir < 0 ? 0 : Math.PI) : dir * Math.PI / 2);
+          if (fade < 1) PK.spr('p_lem_wave', hx, hy, 74, 1 - fade, f.vertical ? dir * Math.PI / 2 : (dir < 0 ? Math.PI : 0));
         }
         ctx.restore();
       } else if (f.kind === 'swirl') {
@@ -133,6 +145,7 @@
         g.addColorStop(0.7, 'rgba(255,214,226,' + 0.35 * a + ')');
         g.addColorStop(1, 'rgba(255,214,226,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill();
+        PK.spr('p_mix_swirl', f.x, f.y, R * 1.7, 0.9 * a, -rot * 0.5);
         const cols = ['255,250,236', '255,170,200', '255,228,150'];
         ctx.lineCap = 'round';
         for (let j = 0; j < 6; j++) {
@@ -148,9 +161,16 @@
           ctx.stroke();
         }
         const buzz = Math.sin(f.t * 70) * 0.12;
-        PK.spr('t_mixer', f.x + Math.sin(f.t * 90) * 2, f.y + Math.cos(f.t * 80) * 2, f.size * (1.25 + 0.08 * Math.sin(f.t * 40)), Math.min(1, (1 - k) * 4), buzz);
+        PK.spr('p_mix_on', f.x + Math.sin(f.t * 90) * 2, f.y + Math.cos(f.t * 80) * 2, f.size * (1.25 + 0.08 * Math.sin(f.t * 40)), Math.min(1, (1 - k) * 4), buzz);
+      } else if (f.kind === 'pop') {
+        const s = PK.lerp(f.s0, f.s1, PK.ease.out(k));
+        if (f.add) ctx.globalCompositeOperation = 'lighter';
+        PK.spr(f.sprite, f.x, f.y, s, k < 0.5 ? 1 : (1 - k) * 2, f.t * f.spin);
+        ctx.globalCompositeOperation = 'source-over';
       } else if (f.kind === 'beam') {
         const a = Math.sin(k * Math.PI);
+        const len = Math.hypot(f.x1 - f.x0, f.y1 - f.y0);
+        if (len > 1) PK.spr('p_rainbow', (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, len, 0.85 * a, Math.atan2(f.y1 - f.y0, f.x1 - f.x0), 30 / (len * 0.77));
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a) + ')'; ctx.lineWidth = 5 * a + 1;
         ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,120,220,' + (0.5 * a) + ')'; ctx.lineWidth = 12 * a + 1;
@@ -159,8 +179,9 @@
         const e = PK.ease.inOut(k), x = PK.lerp(f.x0, f.x1, e), y = PK.lerp(f.y0, f.y1, e) - Math.sin(k * Math.PI) * 90;
         const dx = f.x1 - f.x0, dy = f.y1 - f.y0 - Math.cos(k * Math.PI) * 280;
         if (f.carry) PK.spr(f.carry, x + 6, y + 12, f.size * 0.7);
-        PK.spr(f.sprite, x, y, f.size * (1 + 0.25 * Math.sin(k * Math.PI)), 1, Math.atan2(dy, dx) * 0.35);
-        if (Math.random() < 0.6) FX.parts.push({ x, y, vx: 0, vy: 0, g: 0, t: 0, life: 0.35, size: 10, sprite: 'fx_spark', rot: 0, vr: 3 });
+        const right = f.x1 >= f.x0, tilt = Math.atan2(dy, Math.abs(dx) + 1) * 0.35 * (right ? 1 : -1);
+        FX.plane(x, y, f.size * 1.15 * (1 + 0.25 * Math.sin(k * Math.PI)), 1, tilt, right, 40);
+        if (Math.random() < 0.5) FX.parts.push({ x: x + (right ? -1 : 1) * f.size * 0.45, y, vx: 0, vy: -10, g: 0, t: 0, life: 0.45, size: f.size * (0.22 + Math.random() * 0.12), sprite: 'p_poof', rot: Math.random() * 6, vr: 1 });
       }
     }
   };

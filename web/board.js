@@ -278,6 +278,8 @@
         ctx.fillStyle = k < q ? '#ffcf3a' : 'rgba(40,20,5,0.55)'; ctx.fill();
         ctx.lineWidth = 1.5; ctx.strokeStyle = '#5a2a08'; ctx.stroke();
       }
+    } else if (v === E.PLANE) {
+      FX.plane(p.x, p.y + Math.sin(PK.now * 3 + sp.id) * cs * 0.025, size * 1.02, p.a, p.rot, false, 14);
     } else PK.spr(name, p.x, p.y, size, p.a, p.rot);
   }
 
@@ -534,6 +536,8 @@
       case 'line': {
         const x = B.rect.x + (e.x + 0.5) * cs, y = B.rect.y + (e.y + 0.5) * cs;
         FX.streak(x, y, !!e.vert, cs / T_LINE, Math.max(B.st.w, B.st.h) * cs, { x: B.rect.x - 20, y: B.rect.y - 20, w: B.rect.w + 40, h: B.rect.h + 40 });
+        FX.pop('p_lem_splash', x, y, cs * 0.6, cs * 1.5, 0.4);
+        FX.debris(x, y, 'p_lem_bits', 3, cs * 4, cs * 0.5);
         FX.shake = Math.max(FX.shake, 0.25);
         PK.sound('line');
         break;
@@ -562,12 +566,16 @@
       case 'fly': {
         const [x0, y0] = cellPx(e.i), [x1, y1] = cellPx(e.to);
         FX.flight('t_plane', x0, y0, x1, y1, T_FLY, cs * 0.95, e.carry >= 0 ? B.spriteOf(e.carry) : null);
+        FX.pop('p_poof', x0, y0, cs * 0.6, cs * 1.3, 0.4, 0, 0.5);
+        FX.pop('p_poof', x1, y1, cs * 0.5, cs * 1.5, 0.45, T_FLY, 0.5);
         PK.sound('plane');
         break;
       }
       case 'beam': {
         const [x0, y0] = cellPx(e.i);
         FX.flash(x0, y0, cs * 1.4, T_CHARGE + 0.1);
+        FX.pop('p_glow', x0, y0, cs * 0.8, cs * 2.8, T_CHARGE + 0.35, 0, 1.5, true);
+        FX.pop('p_confetti', x0, y0, cs * 0.8, cs * 2.4, 0.7, T_CHARGE, 0.6);
         FX.ring(x0, y0, cs * 1.2, cs * 0.2, T_CHARGE, e.gold ? '#ffd23a' : '#ff9ae6', 6);
         e.list.forEach((t, k) => { const [x1, y1] = cellPx(t); FX.beam(x0, y0, x1, y1, T_CHARGE + k * T_BEAM * (e.gold ? 0.6 : 1), 0.28); });
         PK.sound('jelly');

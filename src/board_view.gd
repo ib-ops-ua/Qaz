@@ -388,6 +388,8 @@ func _draw_item(p: Paint, sp: Dictionary, outside: bool) -> void:
 			var dx := (k - 1) * cs * 0.2
 			p.circle(q.x + dx, q.y + cs * 0.4, cs * 0.085, Color("#5a2a08"))
 			p.circle(q.x + dx, q.y + cs * 0.4, cs * 0.065, Color("#ffcf3a") if k < ch else Color(0.16, 0.08, 0.02, 0.55))
+	elif v == M3.PLANE:
+		main.fx.plane(p, q.x, q.y + sin(main.now * 3.0 + float(sp.id)) * cs * 0.025, size * 1.02, q.a, q.rot, false, 14.0, main.now)
 	else:
 		p.spr(name, q.x, q.y, size, q.a, q.rot)
 
@@ -708,9 +710,13 @@ func _apply(e: Dictionary) -> void:
 			main.buzz(60 if big else 30)
 		"fly":
 			fx.flight("t_plane", px(e.i), py(e.i), px(e.to), py(e.to), T_FLY, cs * 0.95, sprite_of(e.carry) if e.carry >= 0 else "")
+			fx.pop("p_poof", px(e.i), py(e.i), cs * 0.6, cs * 1.3, 0.4, 0.0, 0.5)
+			fx.pop("p_poof", px(e.to), py(e.to), cs * 0.5, cs * 1.5, 0.45, T_FLY, 0.5)
 			main.sound("plane")
 		"beam":
 			fx.flash(px(e.i), py(e.i), cs * 1.4, T_CHARGE + 0.1)
+			fx.pop("p_glow", px(e.i), py(e.i), cs * 0.8, cs * 2.8, T_CHARGE + 0.35, 0.0, 1.5, true)
+			fx.pop("p_confetti", px(e.i), py(e.i), cs * 0.8, cs * 2.4, 0.7, T_CHARGE, 0.6)
 			var gold: bool = e.has("gold")
 			fx.ring(px(e.i), py(e.i), cs * 1.2, cs * 0.2, T_CHARGE, Color("#ffd23a") if gold else Color("#ff9ae6"), 6.0)
 			var k := 0
