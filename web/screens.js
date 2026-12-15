@@ -852,9 +852,9 @@
       PK.button('lang-' + l.code, l.name, x + 3, y, cw - 6, rh - 8, () => { P().lang = l.code; PK.save(); PK.applyLang(); }, on ? 'green' : 'light', { size: 17 });
     });
     const by = c.y + c.h - 70;
-    PK.button('lang-prev', '‹', c.x + 24, by, 64, 50, () => { p.page = (p.page + pages - 1) % pages; }, 'teal', { size: 30 });
-    PK.text((p.page + 1) + ' / ' + pages, cx, by + 25, 18, '#6b3410', { weight: 900 });
-    PK.button('lang-next', '›', c.x + c.w - 88, by, 64, 50, () => { p.page = (p.page + 1) % pages; }, 'teal', { size: 30 });
+    PK.button('lang-prev', '\u2066‹\u2069', c.x + 24, by, 64, 50, () => { p.page = (p.page + pages - 1) % pages; }, 'teal', { size: 30 });
+    PK.text('\u2066' + (p.page + 1) + ' / ' + pages + '\u2069', cx, by + 25, 18, '#6b3410', { weight: 900 });
+    PK.button('lang-next', '\u2066›\u2069', c.x + c.w - 88, by, 64, 50, () => { p.page = (p.page + 1) % pages; }, 'teal', { size: 30 });
     c.after();
   };
 
