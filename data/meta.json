@@ -1,0 +1,970 @@
+{
+ "economy": {
+  "startCoins": 300,
+  "maxLives": 5,
+  "lifeMinutes": 20,
+  "refillCost": 150,
+  "winBase": 15,
+  "winPerMove": 3,
+  "winMax": 60,
+  "continueMoves": 5,
+  "continueCost": [
+   120,
+   200
+  ],
+  "toolPrice": [
+   60,
+   90,
+   90,
+   50
+  ],
+  "boostPrice": [
+   80,
+   100,
+   150
+  ],
+  "chapterCoins": 200,
+  "starsByTier": {
+   "": 1,
+   "hard": 2,
+   "super": 3
+  },
+  "coinsByTier": {
+   "": 1,
+   "hard": 1.5,
+   "super": 2
+  }
+ },
+ "unlocks": {
+  "boost": {
+   "level": 7,
+   "gift": 3
+  },
+  "spoon": {
+   "level": 8,
+   "gift": 3
+  },
+  "wheel": {
+   "level": 11,
+   "gift": 2
+  },
+  "honey": {
+   "level": 14,
+   "gift": 2
+  },
+  "whisk": {
+   "level": 17,
+   "gift": 2
+  },
+  "streak": {
+   "level": 10,
+   "gift": 0
+  },
+  "piggy": {
+   "level": 12,
+   "gift": 0
+  },
+  "daily": {
+   "level": 5,
+   "gift": 0
+  },
+  "chest": {
+   "level": 8,
+   "gift": 0
+  },
+  "race": {
+   "level": 20,
+   "gift": 0
+  }
+ },
+ "tools": [
+  {
+   "id": "spoon",
+   "sprite": "t_spoon"
+  },
+  {
+   "id": "wheel",
+   "sprite": "t_wheel"
+  },
+  {
+   "id": "honey",
+   "sprite": "t_honey"
+  },
+  {
+   "id": "whisk",
+   "sprite": "t_whisk"
+  }
+ ],
+ "boosts": [
+  {
+   "id": "lemonade",
+   "sprite": "t_lemonade"
+  },
+  {
+   "id": "mixer",
+   "sprite": "t_mixer"
+  },
+  {
+   "id": "jelly",
+   "sprite": "t_jelly"
+  }
+ ],
+ "chapters": [
+  {
+   "scene": "cafe_0",
+   "focus": 0.36,
+   "tasks": [
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_basket",
+       0.42,
+       0.9,
+       0.085
+      ]
+     ]
+    },
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_jar",
+       0.555,
+       0.64,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 1,
+     "props": [
+      [
+       "t_cookie",
+       0.3,
+       0.93,
+       0.05
+      ],
+      [
+       "t_cookie",
+       0.35,
+       0.95,
+       0.045
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_strawberry",
+       0.86,
+       0.91,
+       0.045
+      ],
+      [
+       "t_strawberry",
+       0.91,
+       0.93,
+       0.045
+      ],
+      [
+       "t_strawberry",
+       0.885,
+       0.86,
+       0.04
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_lemonade",
+       0.62,
+       0.87,
+       0.06
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "scene": "cafe_1",
+   "focus": 0.4,
+   "tasks": [
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_plane",
+       0.25,
+       0.9,
+       0.07
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_blueberry",
+       0.36,
+       0.92,
+       0.045
+      ],
+      [
+       "t_blueberry",
+       0.4,
+       0.95,
+       0.04
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_mint",
+       0.49,
+       0.93,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_mixer",
+       0.18,
+       0.69,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_jelly",
+       0.58,
+       0.92,
+       0.065
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "scene": "cafe_2",
+   "focus": 0.5,
+   "tasks": [
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_lemon",
+       0.66,
+       0.95,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_basket",
+       0.76,
+       0.95,
+       0.075
+      ]
+     ]
+    },
+    {
+     "cost": 2,
+     "props": [
+      [
+       "t_cream",
+       0.575,
+       0.96,
+       0.055
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_jar",
+       0.86,
+       0.95,
+       0.05
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_cookie",
+       0.45,
+       0.96,
+       0.045
+      ],
+      [
+       "t_cookie",
+       0.49,
+       0.975,
+       0.045
+      ],
+      [
+       "t_cookie",
+       0.53,
+       0.96,
+       0.045
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "scene": "kitchen",
+   "focus": 0.45,
+   "tasks": [
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_spoon",
+       0.36,
+       0.7,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_whisk",
+       0.42,
+       0.72,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_wheel",
+       0.58,
+       0.7,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 3,
+     "props": [
+      [
+       "t_honey",
+       0.66,
+       0.72,
+       0.06
+      ]
+     ]
+    },
+    {
+     "cost": 4,
+     "props": [
+      [
+       "t_basket",
+       0.62,
+       0.95,
+       0.08
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "scene": "ch5_before",
+   "after": "ch5_after",
+   "focus": 0.45,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_basket"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_lemonade"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "i_crown"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_jelly"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_plane"
+    }
+   ]
+  },
+  {
+   "scene": "ch6_before",
+   "after": "ch6_after",
+   "focus": 0.45,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_spoon"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_honey"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_jar"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_cookie"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "i_gift"
+    }
+   ]
+  },
+  {
+   "scene": "ch7_before",
+   "after": "ch7_after",
+   "focus": 0.5,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_mint"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_cream"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_whisk"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_strawberry"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "i_crown"
+    }
+   ]
+  },
+  {
+   "scene": "ch8_before",
+   "after": "ch8_after",
+   "focus": 0.45,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_cookie"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_wheel"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_samovar"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_jar"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_basket"
+    }
+   ],
+   "reveal": "fade"
+  },
+  {
+   "scene": "ch9_before",
+   "after": "ch9_after",
+   "focus": 0.4,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_lemon"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_jelly"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "i_gift"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_blueberry"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "i_flag"
+    }
+   ],
+   "reveal": "fade"
+  },
+  {
+   "scene": "ch10_before",
+   "after": "ch10_after",
+   "focus": 0.5,
+   "tasks": [
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "t_super"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.33,
+      0.52,
+      0.34,
+      0.48
+     ],
+     "icon": "t_cream"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.64,
+      0.48,
+      0.36,
+      0.52
+     ],
+     "icon": "i_crown"
+    },
+    {
+     "cost": 2,
+     "zone": [
+      0.0,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "t_samovar_hot"
+    },
+    {
+     "cost": 3,
+     "zone": [
+      0.5,
+      0.0,
+      0.5,
+      0.5
+     ],
+     "icon": "i_chest_open"
+    }
+   ],
+   "reveal": "fade"
+  }
+ ],
+ "goals": {
+  "0": {
+   "sprite": "t_strawberry"
+  },
+  "1": {
+   "sprite": "t_blueberry"
+  },
+  "2": {
+   "sprite": "t_lemon"
+  },
+  "3": {
+   "sprite": "t_mint"
+  },
+  "4": {
+   "sprite": "t_cookie"
+  },
+  "20": {
+   "sprite": "t_jar"
+  },
+  "30": {
+   "sprite": "t_basket"
+  },
+  "31": {
+   "sprite": "t_cream"
+  },
+  "32": {
+   "sprite": "t_caramel2"
+  },
+  "33": {
+   "sprite": "t_shell3"
+  },
+  "34": {
+   "sprite": "t_honeytile"
+  },
+  "35": {
+   "sprite": "t_samovar_hot"
+  }
+ },
+ "powers": [
+  {
+   "code": 10,
+   "sprite": "t_lemonade",
+   "key": "p.lemonade"
+  },
+  {
+   "code": 13,
+   "sprite": "t_plane",
+   "key": "p.plane"
+  },
+  {
+   "code": 12,
+   "sprite": "t_mixer",
+   "key": "p.mixer"
+  },
+  {
+   "code": 14,
+   "sprite": "t_jelly",
+   "key": "p.jelly"
+  }
+ ],
+ "live": {
+  "streak": {
+   "rewards": [
+    [
+     10
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     10,
+     13,
+     12
+    ]
+   ],
+   "superAt": 5
+  },
+  "piggy": {
+   "perWin": 40,
+   "tierBonus": {
+    "": 0,
+    "hard": 20,
+    "super": 40
+   },
+   "min": 1000,
+   "max": 3000,
+   "product": "piggy"
+  },
+  "daily": {
+   "rewards": [
+    {
+     "coins": 50
+    },
+    {
+     "tool": 0,
+     "n": 1
+    },
+    {
+     "coins": 100
+    },
+    {
+     "boost": 0,
+     "n": 1
+    },
+    {
+     "coins": 150
+    },
+    {
+     "tool": 1,
+     "n": 1
+    },
+    {
+     "coins": 200,
+     "infMin": 30
+    }
+   ]
+  },
+  "chest": {
+   "every": 15,
+   "coins": 100,
+   "tools": 1,
+   "infMin": 15
+  },
+  "race": {
+   "target": 10,
+   "hours": 24,
+   "cooldownHours": 2,
+   "bots": 4,
+   "rate": [
+    0.35,
+    1.1
+   ],
+   "prizes": [
+    {
+     "coins": 300,
+     "boost": 1
+    },
+    {
+     "coins": 150
+    },
+    {
+     "coins": 75
+    }
+   ],
+   "names": [
+    "av_bear",
+    "av_hedgehog",
+    "av_bunny",
+    "av_fox"
+   ]
+  }
+ },
+ "store": {
+  "note": "Real-money products. Prices are shown from the store when it is connected; these are fallbacks.",
+  "products": [
+   {
+    "id": "piggy",
+    "kind": "piggy",
+    "price": {
+     "UAH": 99.99,
+     "USD": 2.99
+    }
+   },
+   {
+    "id": "coins_s",
+    "kind": "coins",
+    "coins": 500,
+    "icon": "i_coins1",
+    "price": {
+     "UAH": 49.99,
+     "USD": 1.49
+    }
+   },
+   {
+    "id": "coins_m",
+    "kind": "coins",
+    "coins": 1200,
+    "icon": "i_coins2",
+    "price": {
+     "UAH": 99.99,
+     "USD": 2.99
+    },
+    "tag": "popular"
+   },
+   {
+    "id": "coins_l",
+    "kind": "coins",
+    "coins": 2800,
+    "icon": "i_coins3",
+    "price": {
+     "UAH": 199.99,
+     "USD": 5.99
+    }
+   },
+   {
+    "id": "coins_xl",
+    "kind": "coins",
+    "coins": 7000,
+    "icon": "i_coins4",
+    "price": {
+     "UAH": 449.99,
+     "USD": 12.99
+    },
+    "tag": "best"
+   },
+   {
+    "id": "starter",
+    "kind": "bundle",
+    "once": true,
+    "coins": 1000,
+    "tools": [
+     2,
+     1,
+     1,
+     1
+    ],
+    "boosts": [
+     2,
+     2,
+     2
+    ],
+    "infMin": 60,
+    "icon": "i_gift",
+    "price": {
+     "UAH": 79.99,
+     "USD": 1.99
+    }
+   }
+  ]
+ }
+}
