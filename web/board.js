@@ -219,7 +219,8 @@
         const e = PK.ease.inOut(k);
         x = PK.lerp(m.x0, m.x1, e); y = PK.lerp(m.y0, m.y1, e);
       }
-      if (k >= 1) { sp.x = m.x1; sp.y = m.y1; sp.mv = null; }
+      // A refused swap (bounce) ends back where it started.
+      if (k >= 1) { const back = m.kind === 'bounce'; sp.x = back ? m.x0 : m.x1; sp.y = back ? m.y0 : m.y1; sp.mv = null; }
     }
     if (sp.land) {
       const k = (PK.now - sp.land) / 0.16;

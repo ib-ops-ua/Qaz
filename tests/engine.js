@@ -260,4 +260,13 @@ test('random play with the new obstacles keeps the board consistent', () => {
   }
 });
 
+test('a gap under a basket fills by a diagonal slide', () => {
+  const st = E.create(L(['sBl', 'ulm', 'csu'], { goals: [{ t: E.G_BASKET }] }), 3);
+  assert.strictEqual(st.basket[1], 2);
+  const r = E.tool(st, 0, 4);
+  assert.ok(r.ok);
+  for (let i = 0; i < st.n; i++) if (i !== 1) assert.notStrictEqual(st.item[i], -1, 'gap left at ' + i);
+  assert.ok(r.steps.some(s => s.t === 'fall' && s.moves.some(m => m.to === 4 && Math.abs((m.from % 3) - 1) === 1)), 'diagonal move into the gap');
+});
+
 console.log('PASS engine ' + passed + ' tests');

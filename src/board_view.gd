@@ -303,8 +303,10 @@ func _place(sp: Dictionary) -> Dictionary:
 			x = lerpf(m.x0, m.x1, e)
 			y = lerpf(m.y0, m.y1, e)
 		if k >= 1.0:
-			sp.x = m.x1
-			sp.y = m.y1
+			# A refused swap (bounce) ends back where it started.
+			var back: bool = m.kind == "bounce"
+			sp.x = m.x0 if back else m.x1
+			sp.y = m.y0 if back else m.y1
 			sp.erase("mv")
 	if sp.has("land"):
 		var k: float = (now - sp.land) / 0.16

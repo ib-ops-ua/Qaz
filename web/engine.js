@@ -622,9 +622,24 @@
   // ---- gravity -----------------------------------------------------
   // Items fall straight down through gaps; baskets block. New fruit
   // enters from above each column segment that is open to the top.
-  function gravity(st) {
+  // A gap that nothing can reach from above (a basket or a hole sits
+  // over it) takes an item sliding down from the upper left or right.
+  function fixedAt(st, i) {
+    return st.basket[i] > 0 || st.caramel[i] > 0 || st.item[i] === SAMOVAR;
+  }
+
+  // True when no item can fall into the empty cell i from straight above.
+  function blockedAbove(st, i) {
+    for (var j = i - st.w; j >= 0; j -= st.w) {
+      if (!st.exists[j] || fixedAt(st, j)) return true;
+      if (st.item[j] !== EMPTY) return false;
+    }
+    return false;
+  }
+
+  function gravity(st, keep) {
     var w = st.w, h = st.h, moves = [], spawns = [], x, y, i, k;
-    for (i = 0; i < st.n; i++) st.moved[i] = 0;
+    if (!keep) for (i = 0; i < st.n; i++) st.moved[i] = 0;
     for (x = 0; x < w; x++) {
       var queue = [];
       for (y = h - 1; y >= 0; y--) {
@@ -658,6 +673,29 @@
       s.id = st.ids[s.cell];
       s.v = v;
     }
+    // Diagonal slides, lowest rows first; an item moves at most once per pass.
+    var busy = [];
+    for (k = 0; k < moves.length; k++) busy[moves[k].to] = 1;
+    for (k = 0; k < spawns.length; k++) busy[spawns[k].cell] = 1;
+    for (y = h - 1; y >= 1; y--) {
+      for (x = 0; x < w; x++) {
+        i = y * w + x;
+        if (!st.exists[i] || st.item[i] !== EMPTY || fixedAt(st, i) || !blockedAbove(st, i)) continue;
+        for (var side = 0; side < 2; side++) {
+          var sx = side === 0 ? x - 1 : x + 1;
+          if (sx < 0 || sx >= w) continue;
+          var from = (y - 1) * w + sx;
+          if (!st.exists[from] || busy[from] || fixedAt(st, from)) continue;
+          var fv = st.item[from];
+          if (fv === EMPTY) continue;
+          st.item[i] = fv; st.ids[i] = st.ids[from];
+          st.item[from] = EMPTY; st.ids[from] = 0;
+          st.moved[i] = 1; busy[i] = 1;
+          moves.push({ id: st.ids[i], from: from, to: i });
+          break;
+        }
+      }
+    }
     return { t: 'fall', moves: moves, spawns: spawns };
   }
 
@@ -682,10 +720,11 @@
   }
 
   function settle(st, steps) {
-    for (var guard = 0; guard < 20; guard++) {
-      var f = gravity(st);
-      if (f.moves.length || f.spawns.length) steps.push(f);
-      if (!collectJars(st, steps)) break;
+    for (var guard = 0; guard < 40; guard++) {
+      var f = gravity(st, guard > 0);
+      var any = f.moves.length > 0 || f.spawns.length > 0;
+      if (any) steps.push(f);
+      if (!collectJars(st, steps) && !any) break;
     }
   }
 

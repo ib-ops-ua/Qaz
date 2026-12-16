@@ -825,13 +825,32 @@ static func _clear_groups(ctx: Dictionary, groups: Array, pref: Array) -> void:
 
 
 # ---------------------------------------------------------------- gravity
-static func _gravity(st: Dictionary) -> Dictionary:
+# A gap that nothing can reach from above (a basket or a hole sits over
+# it) takes an item sliding down from the upper left or right.
+static func _fixed_at(st: Dictionary, i: int) -> bool:
+	return st.basket[i] > 0 or st.caramel[i] > 0 or st.item[i] == SAMOVAR
+
+
+# True when no item can fall into the empty cell i from straight above.
+static func _blocked_above(st: Dictionary, i: int) -> bool:
+	var j: int = i - st.w
+	while j >= 0:
+		if not st.exists[j] or _fixed_at(st, j):
+			return true
+		if st.item[j] != EMPTY:
+			return false
+		j -= st.w
+	return false
+
+
+static func _gravity(st: Dictionary, keep := false) -> Dictionary:
 	var w: int = st.w
 	var h: int = st.h
 	var moves: Array = []
 	var spawns: Array = []
-	for i in st.n:
-		st.moved[i] = 0
+	if not keep:
+		for i in st.n:
+			st.moved[i] = 0
 	for x in w:
 		var queue: Array = []
 		var y := h - 1
@@ -879,6 +898,37 @@ static func _gravity(st: Dictionary) -> Dictionary:
 		st.moved[s.cell] = 1
 		s.id = st.ids[s.cell]
 		s.v = v
+	# Diagonal slides, lowest rows first; an item moves at most once per pass.
+	var busy := {}
+	for m in moves:
+		busy[int(m.to)] = 1
+	for sp in spawns:
+		busy[int(sp.cell)] = 1
+	var yy := h - 1
+	while yy >= 1:
+		for x in w:
+			var i := yy * w + x
+			if not st.exists[i] or st.item[i] != EMPTY or _fixed_at(st, i) or not _blocked_above(st, i):
+				continue
+			for side in 2:
+				var sx := x - 1 if side == 0 else x + 1
+				if sx < 0 or sx >= w:
+					continue
+				var from := (yy - 1) * w + sx
+				if not st.exists[from] or busy.has(from) or _fixed_at(st, from):
+					continue
+				var fv: int = st.item[from]
+				if fv == EMPTY:
+					continue
+				st.item[i] = fv
+				st.ids[i] = st.ids[from]
+				st.item[from] = EMPTY
+				st.ids[from] = 0
+				st.moved[i] = 1
+				busy[i] = 1
+				moves.append({"id": st.ids[i], "from": from, "to": i})
+				break
+		yy -= 1
 	return {"t": "fall", "moves": moves, "spawns": spawns}
 
 
@@ -907,11 +957,12 @@ static func _collect_jars(st: Dictionary, steps: Array) -> bool:
 
 
 static func _settle(st: Dictionary, steps: Array) -> void:
-	for guard in 20:
-		var f := _gravity(st)
-		if not f.moves.is_empty() or not f.spawns.is_empty():
+	for guard in 40:
+		var f := _gravity(st, guard > 0)
+		var any: bool = not f.moves.is_empty() or not f.spawns.is_empty()
+		if any:
 			steps.append(f)
-		if not _collect_jars(st, steps):
+		if not _collect_jars(st, steps) and not any:
 			break
 
 
