@@ -1043,6 +1043,8 @@ func _pop_chapter(_pp: Dictionary) -> void:
 		main.save()
 		close()
 		main.sound("coin")
+		if last:
+			maybe_soon()
 	p.button("chapter-ok", T("next"), cx - 100, c.y + c.h - 76, 200, 56, claim, "green", {"size": 26, "pulse": true})
 	_card_end(c)
 
@@ -1262,15 +1264,144 @@ func _pop_quit(_pp: Dictionary) -> void:
 
 
 func _pop_settings(_pp: Dictionary) -> void:
-	var c := _card(340, 400, T("settings"), true)
+	var c := _card(360, 560, T("settings"), true)
 	var cx: float = main.W / 2
-	p.button("snd", T("soundOn" if P().sound else "soundOff"), cx - 120, c.y + 64, 240, 52, _toggle_sound, "light", {"size": 20})
-	p.button("lang", T("language") + ": " + main.lang_name(main.lang), cx - 120, c.y + 128, 240, 52, func(): open("lang", {"page": -1}), "light", {"size": 20})
-	p.button("help", T("howTo"), cx - 120, c.y + 192, 240, 52, func(): open("help"), "light", {"size": 20})
-	p.text(T("saved") if main.storage_ok else T("noStorage"), cx, c.y + 276, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
-	p.text(T("title") + " · 4.2", cx, c.y + 300, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
-	p.button("set-ok", T("done"), cx - 90, c.y + c.h - 70, 180, 50, close, "green", {"size": 22})
+	# Switches in a 2×2 grid: green plate with a tick when on. Reminders
+	# appear only when the notification plugin is in the build.
+	var sw: Array = [["sound", "sound"], ["music", "music"], ["vibro", "vibration"]]
+	if main.remind.available():
+		sw.append(["remind", "reminders"])
+	var tw: float = (c.w - 52) / 2
+	var th := 54.0
+	for j in sw.size():
+		var k: String = sw[j][0]
+		var odd: bool = j == sw.size() - 1 and sw.size() % 2 == 1
+		var x: float = c.x + (c.w - tw) / 2 if odd else c.x + 20 + (j % 2) * (tw + 12)
+		var y: float = c.y + 52 + floorf(j / 2.0) * (th + 10)
+		var on: bool = bool(P().get(k, true))
+		if k == "remind":
+			on = on and main.remind.allowed()
+		p.plate(x, y, tw, th, "ok" if on else "off")
+		p.text(T(sw[j][1]), x + 14, y + th / 2 + 1, 16, Color("#0b4a20") if on else Color("#5a4a3a"), "left", 900, tw - 58)
+		p.spr("check" if on else "close", x + tw - 24, y + th / 2, 30, 1.0 if on else 0.7)
+		p.zone("set-" + k, x, y, tw, th, _toggle_setting.bind(k, on))
+	var bx := cx - 130
+	var bw := 260.0
+	var by: float = c.y + 188
+	p.button("lang", T("language") + ": " + main.lang_name(main.lang), bx, by, bw, 50, func(): open("lang", {"page": -1}), "light", {"size": 19})
+	p.button("help", T("howTo"), bx, by + 60, bw, 50, func(): open("help"), "light", {"size": 19})
+	p.button("transfer", T("transfer"), bx, by + 120, bw, 50, func(): open("transfer"), "light", {"size": 19})
+	p.button("privacy", T("privacy"), bx, by + 180, bw, 50, func(): open("privacy"), "light", {"size": 19})
+	p.text(T("saved") if main.storage_ok else T("noStorage"), cx, c.y + 438, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	p.text(T("title") + " · " + main.VERSION, cx, c.y + 460, 13, Color("#8a5a2a"), "center", 700, c.w - 40)
+	# Five taps on the version show the frame counter (for phone tests).
+	p.zone("ver", cx - 90, c.y + 448, 180, 26, _tap_version)
+	p.button("set-ok", T("done"), cx - 90, c.y + c.h - 66, 180, 50, close, "green", {"size": 22})
 	_card_end(c)
+
+
+func _toggle_setting(k: String, on: bool) -> void:
+	P()[k] = not on
+	if k == "remind" and not on:
+		main.remind.ask()
+	if k == "vibro" and not on:
+		main.buzz(30)
+	main.save()
+
+
+var ver_taps := 0
+func _tap_version() -> void:
+	ver_taps += 1
+	if ver_taps >= 5:
+		ver_taps = 0
+		main.show_fps = not main.show_fps
+
+
+func _pop_privacy(_pp: Dictionary) -> void:
+	var c := _card(360, 420, T("privacy"), true)
+	var cx: float = main.W / 2
+	p.spr("lock", cx, c.y + 78, 58)
+	p.para(T("privacyText"), cx, c.y + 190, c.w - 50, 16, Color("#4a2208"))
+	p.button("erase", T("eraseData"), cx - 110, c.y + c.h - 128, 220, 46, func(): open("erase"), "berry", {"size": 18})
+	p.button("priv-ok", T("done"), cx - 90, c.y + c.h - 68, 180, 50, close, "green", {"size": 22})
+	_card_end(c)
+
+
+func _pop_erase(_pp: Dictionary) -> void:
+	var c := _card(340, 300, T("eraseData"), true)
+	var cx: float = main.W / 2
+	p.para(T("eraseAsk"), cx, c.y + 100, c.w - 50, 17, Color("#4a2208"))
+	p.button("erase-no", T("cancel"), cx - 120, c.y + 160, 240, 52, close, "green", {"size": 22})
+	var erase := func():
+		var fresh: Dictionary = main.blank()
+		fresh.lang = P().get("lang", "auto")
+		main.use_profile(fresh)
+		daily_shown = false
+		go_home(false)
+	p.button("erase-yes", T("eraseData"), cx - 100, c.y + 226, 200, 44, erase, "berry", {"size": 17})
+	_card_end(c)
+
+
+func _pop_transfer(pp: Dictionary) -> void:
+	var c := _card(360, 420, T("transfer"), true)
+	var cx: float = main.W / 2
+	p.spr("kr_point", c.x + 58, c.y + 96, 88)
+	p.para(T("transferText"), cx + 40, c.y + 96, c.w - 130, 16, Color("#4a2208"))
+	var copy := func():
+		DisplayServer.clipboard_set(main.export_code())
+		pp.msg = "codeCopied"
+		pp.msg_t = main.now
+	var paste := func():
+		var prof: Dictionary = main.read_code(DisplayServer.clipboard_get())
+		if prof.is_empty():
+			pp.msg = "codeBad"
+			pp.msg_t = main.now
+			return
+		open("codeAsk", {"prof": prof})
+	p.button("code-copy", T("copyCode"), cx - 125, c.y + 168, 250, 54, copy, "green", {"size": 20})
+	p.button("code-paste", T("pasteCode"), cx - 125, c.y + 236, 250, 54, paste, "teal", {"size": 20})
+	if pp.has("msg") and main.now - float(pp.msg_t) < 2.5:
+		p.text(T(pp.msg), cx, c.y + 312, 16, Color("#b0402a") if pp.msg == "codeBad" else Color("#0b5a4c"), "center", 900, c.w - 40)
+	p.button("transfer-ok", T("done"), cx - 90, c.y + c.h - 66, 180, 50, close, "light", {"size": 22})
+	_card_end(c)
+
+
+func _pop_codeAsk(pp: Dictionary) -> void:
+	var c := _card(340, 320, T("transfer"), true)
+	var cx: float = main.W / 2
+	p.para(T("codeAsk"), cx, c.y + 92, c.w - 50, 17, Color("#4a2208"))
+	p.text(T("level", {"n": pp.prof.level}) + "  ·  " + str(int(pp.prof.coins)), cx - 10, c.y + 150, 18, Color("#0b5a4c"), "center", 900)
+	var yes := func():
+		main.use_profile(pp.prof)
+		daily_shown = false
+		go_home(false)
+		open("note", {"title": T("transfer"), "text": T("codeOk"), "spr": "kr_jump"})
+	p.button("code-yes", T("ok"), cx - 110, c.y + 186, 220, 52, yes, "green", {"size": 22})
+	p.button("code-no", T("cancel"), cx - 90, c.y + 250, 180, 46, close, "light", {"size": 18})
+	_card_end(c)
+
+
+## A short message with Krykhta: "to be continued", "progress moved"...
+func _pop_note(pp: Dictionary) -> void:
+	var c := _card(360, 380, pp.title, true)
+	var cx: float = main.W / 2
+	p.spr(pp.get("spr", "kr_wave"), cx, c.y + 110, 130)
+	p.para(pp.text, cx, c.y + 236, c.w - 50, 17, Color("#4a2208"))
+	p.button("note-ok", T("ok"), cx - 90, c.y + c.h - 70, 180, 52, close, "green", {"size": 24})
+	_card_end(c)
+
+
+## After the last chapter or level 100: new chapters are on the way.
+func maybe_soon() -> bool:
+	if P().seen.has("soon"):
+		return false
+	var last_ch: bool = int(P().chapter) >= meta().chapters.size() - 1 and chapter_done()
+	if not last_ch and int(P().level) <= main.LEVELS.size():
+		return false
+	P().seen.soon = 1
+	main.save()
+	open("note", {"title": T("soon"), "text": T("soonText"), "spr": "kr_wave"})
+	return true
 
 
 ## Language list, paged so it works without scrolling: "device language"
@@ -1356,6 +1487,7 @@ func _pop_welcome(_pp: Dictionary) -> void:
 
 # ================================================================ draw root
 func update(dt: float) -> void:
+	main.music("play" if screen == "play" else "home")
 	tick_t += dt
 	if tick_t > 1.0:
 		tick_t = 0.0
@@ -1396,6 +1528,18 @@ func draw_over() -> void:
 	var f: float = main.now - fade_t
 	if f < 0.35:
 		p.ci.draw_rect(Rect2(0, 0, main.W, main.H), Color(0.02, 0.16, 0.13, 1.0 - f / 0.35))
+	if main.show_fps:
+		_draw_fps()
+
+
+## Frame counter for testing on a phone: frames per second, the time our
+## code takes a frame and the screen scale.
+func _draw_fps() -> void:
+	var fps := Engine.get_frames_per_second()
+	var work := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var txt := "%d fps · %.1f ms · ×%.1f" % [fps, work, main.get_viewport().get_final_transform().get_scale().x]
+	p.ci.draw_rect(Rect2(main.W / 2 - 80, 2, 160, 20), Color(0, 0, 0, 0.55))
+	p.text(txt, main.W / 2, 12, 12, Color("#ff9a7a") if fps < 50 else Color("#b8ffb0"), "center", 800)
 
 
 func _draw_banner() -> void:
@@ -1459,6 +1603,8 @@ func _live_icons(x0: float, y0: float, w: float) -> void:
 ## Pop-ups that ask for attention when the player comes home.
 func home_nudges() -> void:
 	if screen != "home" or not pops.is_empty() or not building.is_empty():
+		return
+	if maybe_soon():
 		return
 	if P().race != null and L().race_over():
 		open("race")

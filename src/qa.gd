@@ -66,7 +66,7 @@ func _drag(a: int, b: int) -> void:
 
 
 func _run() -> void:
-	main.P = main._blank()
+	main.P = main.blank()
 	main.live.fill(main.P)
 	main.apply_lang()
 	main.ui.pops.clear()
@@ -148,6 +148,25 @@ func _run() -> void:
 	_press("lang")
 	await _wait(0.6)
 	await _shot("17_lang")
+	main.ui.close()
+	await _wait(0.3)
+	_press("transfer")
+	await _wait(0.6)
+	await _shot("18_transfer")
+	# The code must survive a round trip through the transfer format.
+	var code: String = main.export_code()
+	var back: Dictionary = main.read_code(code)
+	print("QA transfer ", "PASS" if int(back.get("level", -1)) == int(main.P.level) and int(back.coins) == int(main.P.coins) else "FAIL", " ", code.length())
+	print("QA transfer damaged ", "PASS" if main.read_code(code.substr(0, code.length() - 4) + "AAAA").is_empty() else "FAIL")
+	main.ui.close()
+	await _wait(0.3)
+	_press("privacy")
+	await _wait(0.6)
+	await _shot("18_privacy")
+	main.ui.close_all()
+	main.ui.open("note", {"title": main.T("soon"), "text": main.T("soonText"), "spr": "kr_wave"})
+	await _wait(0.6)
+	await _shot("18_soon")
 	# Events, tiers and the new obstacles.
 	main.ui.close_all()
 	var pr: Dictionary = main.P

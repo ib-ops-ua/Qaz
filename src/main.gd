@@ -52,6 +52,17 @@ var sounds: Dictionary = {}
 var players: Array = []
 var timers: Array = []
 var touch: Dictionary = {}
+var remind: Remind
+var show_fps := false
+# Background music: the track that should play, the one playing and its fade.
+var music_streams: Dictionary = {}
+var music_player: AudioStreamPlayer
+var music_want := ""
+var music_name := ""
+var music_vol := 0.0
+const MUSIC_VOL := 0.32
+const VERSION := "4.3"
+const CODE_TAG := "PIKNIK4"
 
 
 func _ready() -> void:
@@ -65,10 +76,18 @@ func _ready() -> void:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
 		players.append(pl)
+	for n in ["home", "play"]:
+		var st = load("res://art/music/%s.ogg" % n)
+		if st != null:
+			st.loop = true
+			music_streams[n] = st
+	music_player = AudioStreamPlayer.new()
+	add_child(music_player)
 	P = _load_profile()
 	live = Live.new(self)
 	live.fill(P)
 	apply_lang()
+	remind = Remind.new(self)
 	board = BoardView.new(self)
 	ui = Ui.new(self)
 	under = _layer(_draw_under)
@@ -120,6 +139,7 @@ func _process(delta: float) -> void:
 	for t in due:
 		timers.erase(t)
 		t.fn.call()
+	_music_step()
 	fx.update(dt)
 	if ui.screen == "play" and not board.st.is_empty():
 		board.update(dt)
@@ -188,7 +208,11 @@ func _notification(what: int) -> void:
 		_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save()
-	elif what == NOTIFICATION_APPLICATION_RESUMED and not P.is_empty() and String(P.get("lang", "auto")) == "auto":
+		if remind != null:
+			remind.schedule(live.reminders(ms_now()))
+	elif what == NOTIFICATION_APPLICATION_RESUMED and remind != null:
+		remind.cancel_all()
+	if what == NOTIFICATION_APPLICATION_RESUMED and not P.is_empty() and String(P.get("lang", "auto")) == "auto":
 		# The phone language may have changed while the game was in the background.
 		apply_lang()
 
@@ -265,8 +289,30 @@ func sound(name: String, rate := 1.0, vol := 0.9) -> void:
 
 
 func buzz(ms: int) -> void:
-	if P.get("sound", true):
+	if P.get("vibro", true):
 		Input.vibrate_handheld(ms)
+
+
+## Says which music track should play; the fade happens in _music_step().
+func music(name: String) -> void:
+	music_want = name
+
+
+func _music_step() -> void:
+	var want := music_want if bool(P.get("music", true)) else ""
+	if want != music_name:
+		# Fade out, then switch.
+		music_vol = maxf(0.0, music_vol - dt / 0.6 * MUSIC_VOL)
+		if music_vol <= 0.0:
+			music_name = want
+			if want != "" and music_streams.has(want):
+				music_player.stream = music_streams[want]
+				music_player.play()
+			else:
+				music_player.stop()
+	elif music_name != "":
+		music_vol = minf(MUSIC_VOL, music_vol + dt / 1.2 * MUSIC_VOL)
+	music_player.volume_db = linear_to_db(maxf(0.0001, music_vol))
 
 
 func ms_now() -> float:
@@ -397,26 +443,74 @@ func task_name(ti: int, k := -1) -> String:
 
 
 # ---------------------------------------------------------------- profile
-func _blank() -> Dictionary:
+func blank() -> Dictionary:
 	return {"v": 4, "level": 1, "coins": int(META.economy.startCoins), "stars": 0, "lost": [], "chapter": 0, "built": [],
-		"tools": [0, 0, 0, 0], "boosts": [0, 0, 0], "seen": {}, "sound": true, "run": null, "tries": 0, "lang": "auto"}
+		"tools": [0, 0, 0, 0], "boosts": [0, 0, 0], "seen": {}, "sound": true, "music": true, "vibro": true, "remind": true,
+		"run": null, "tries": 0, "lang": "auto"}
+
+
+## A profile from saved JSON on top of the defaults; {} if it is not a save.
+func _profile_from(data) -> Dictionary:
+	if not (data is Dictionary and int(data.get("v", 0)) == 4 and int(data.get("level", 0)) >= 1 \
+			and data.get("tools") is Array and data.get("built") is Array):
+		return {}
+	var p := blank()
+	for k in data.keys():
+		p[k] = data[k]
+	for k in ["level", "coins", "stars", "chapter", "tries"]:
+		p[k] = int(p[k])
+	p.built = p.built.map(func(x): return int(x))
+	p.tools = p.tools.map(func(x): return int(x))
+	p.boosts = p.boosts.map(func(x): return int(x))
+	if p.run != null:
+		p.run.st = fix_state(p.run.st)
+	return p
 
 
 func _load_profile() -> Dictionary:
-	var p := _blank()
 	if FileAccess.file_exists(SAVE_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-		if data is Dictionary and int(data.get("v", 0)) == 4:
-			for k in data.keys():
-				p[k] = data[k]
-			for k in ["level", "coins", "stars", "chapter", "tries"]:
-				p[k] = int(p[k])
-			p.built = p.built.map(func(x): return int(x))
-			p.tools = p.tools.map(func(x): return int(x))
-			p.boosts = p.boosts.map(func(x): return int(x))
-			if p.run != null:
-				p.run.st = fix_state(p.run.st)
+		var p := _profile_from(JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)))
+		if not p.is_empty():
+			return p
+	return blank()
+
+
+# ---------------------------------------------------------------- progress transfer
+# The whole save (without a level in progress) as text with a checksum;
+# the HTML client reads and writes the same format.
+static func hash32(s: String) -> String:
+	var h := 0x811c9dc5
+	for i in s.length():
+		h = ((h ^ s.unicode_at(i)) * 0x01000193) & 0xFFFFFFFF
+	return "%08x" % h
+
+
+func export_code() -> String:
+	var p := P.duplicate(true)
+	p.run = null
+	var body := Marshalls.utf8_to_base64(JSON.stringify(p))
+	return CODE_TAG + "-" + hash32(body) + "-" + body
+
+
+## The profile in a code, or {} if the code is damaged.
+func read_code(text: String) -> Dictionary:
+	var s := text.strip_edges().replace(" ", "").replace("\n", "").replace("\r", "").replace("\t", "")
+	var parts := s.split("-")
+	if parts.size() != 3 or parts[0] != CODE_TAG or hash32(parts[2]) != parts[1].to_lower():
+		return {}
+	var p := _profile_from(JSON.parse_string(Marshalls.base64_to_utf8(parts[2])))
+	if not p.is_empty():
+		p.run = null
 	return p
+
+
+func use_profile(p: Dictionary) -> void:
+	P = blank()
+	for k in p.keys():
+		P[k] = p[k]
+	live.fill(P)
+	save()
+	apply_lang()
 
 
 func save() -> void:

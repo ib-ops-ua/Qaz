@@ -168,6 +168,24 @@
     if (L.raceCanStart()) L.raceStart();
   };
 
+  // ---------------------------------------------------------------- reminders
+  // Phone reminders to schedule when the game goes to the background:
+  // when every life is back, and when the next daily gift is waiting
+  // (today at 18:00 if it is still unclaimed, else tomorrow at 10:00).
+  // The Godot client hands this list to a notification plugin.
+  L.reminders = function (now) {
+    const out = [], p = P();
+    if (!p.remind) return out;
+    const back = p.lost.length && !L.infinite() ? Math.max(...p.lost) : 0;
+    if (back > now) out.push({ id: 1, at: back, key: 'notifLives' });
+    if (PK.unlocked('daily')) {
+      const d = new Date(now), evening = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18).getTime();
+      const morning = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 10).getTime();
+      out.push({ id: 2, at: L.dailyReady() && evening > now ? evening : morning, key: 'notifGift' });
+    }
+    return out;
+  };
+
   // ---------------------------------------------------------------- piggy bank
   L.piggyOpen = () => PK.unlocked('piggy');
   L.piggyReady = () => P().piggy >= LIVE.piggy.min;

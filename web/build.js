@@ -22,12 +22,16 @@ const assets = {
   sprites: uri('art/sprites.webp', 'image/webp'),
   scenes: {},
   fonts: {},
-  sfx: {}
+  sfx: {},
+  music: {}
 };
 for (const k of Object.keys(scenes)) assets.scenes[k] = uri('art/scenes/' + k + '.webp', 'image/webp');
 for (const w of ['700', '800', '900']) assets.fonts[w] = uri('art/fonts/Nunito-' + w + '.ttf', 'font/ttf');
 for (const f of fs.readdirSync(path.join(root, 'art/sfx')).filter(n => n.endsWith('.wav')).sort()) assets.sfx[f.replace('.wav', '')] = uri('art/sfx/' + f, 'audio/wav');
 
+for (const m of ['home', 'play']) assets.music[m] = uri('art/music/' + m + '.mp3', 'audio/mpeg');
+// Exact loop lengths: the MP3 decoder may add padding at the end.
+data.musicLen = JSON.parse(read('art/music/loops.json'));
 const code = ['engine', 'base', 'fx', 'board', 'live', 'screens', 'main'].map(n => read('web/' + n + '.js').toString()).join('\n');
 const page = read('web/page.html').toString()
   .replace('/*DATA*/', () => 'window.GAME_DATA=' + JSON.stringify(data) + ';window.GAME_ASSETS=' + JSON.stringify(assets) + ';')

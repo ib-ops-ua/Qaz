@@ -16,6 +16,8 @@
   PK.DATA = DATA;
   PK.META = DATA.meta;
   PK.LEVELS = DATA.levels;
+  PK.MUSIC_LEN = DATA.musicLen || {};
+  PK.VERSION = '4.3';
 
   // ---------------------------------------------------------------- language
   // 70 dictionaries ship with the page. 'auto' follows the browser/device
@@ -82,12 +84,14 @@
   PK.now = 0;           // seconds since start, advanced by the main loop
   PK.dt = 0;
 
+  // Sharpness cap; the main loop lowers it on phones that cannot keep up.
+  PK.maxDPR = 2.5;
   PK.resize = function () {
     const vv = window.visualViewport;
     const w = Math.round(vv ? vv.width : window.innerWidth);
     const h = Math.round(vv ? vv.height : window.innerHeight);
     PK.W = Math.max(280, w); PK.H = Math.max(360, h);
-    PK.DPR = Math.min(2.5, window.devicePixelRatio || 1);
+    PK.DPR = Math.min(PK.maxDPR, window.devicePixelRatio || 1);
     cv.width = Math.round(PK.W * PK.DPR);
     cv.height = Math.round(PK.H * PK.DPR);
     cv.style.width = PK.W + 'px';
@@ -432,7 +436,57 @@
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       audio.decodeAudioData(arr.buffer, buf => { buffers[k] = buf; }, () => {});
     }
+    PK.musicSync();
   };
+  // Background music: one looping track at a time, faded in and out.
+  // PK.music(name) only says which track should play; the switch happens
+  // once the audio is unlocked and the music setting is on.
+  const music = { want: null, name: null, src: null, gain: null, bufs: {}, loading: {} };
+  const MUSIC_VOL = 0.32;
+  function musicBuf(name, cb) {
+    if (music.bufs[name]) { cb(music.bufs[name]); return; }
+    if (music.loading[name] || !ASSETS.music || !ASSETS.music[name]) return;
+    music.loading[name] = true;
+    const bin = atob(ASSETS.music[name].split(',')[1]), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    audio.decodeAudioData(arr.buffer, buf => { music.bufs[name] = buf; music.loading[name] = false; cb(buf); }, () => {});
+  }
+  function musicStop() {
+    if (!music.src) return;
+    const { src, gain } = music, t = audio.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + 0.6);
+    try { src.stop(t + 0.65); } catch (e) {}
+    music.src = null; music.gain = null; music.name = null;
+  }
+  PK.musicSync = function () {
+    if (!audio) return;
+    const want = PK.P.music ? music.want : null;
+    if (want === music.name) return;
+    musicStop();
+    if (!want) return;
+    music.name = want;
+    musicBuf(want, buf => {
+      if (music.name !== want || music.src || !audio) return;
+      const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
+      src.buffer = buf; src.loop = true;
+      const len = (PK.MUSIC_LEN || {})[want];
+      if (len && len < buf.duration) src.loopEnd = len;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(MUSIC_VOL, t + 1.2);
+      src.connect(g); g.connect(audio.destination);
+      src.start();
+      music.src = src; music.gain = g;
+    });
+  };
+  PK.music = function (name) { if (music.want !== name) { music.want = name; PK.musicSync(); } };
+  // A hidden tab or a phone call should not keep the music going.
+  document.addEventListener('visibilitychange', () => {
+    if (!audio) return;
+    try { if (document.hidden) audio.suspend(); else audio.resume(); } catch (e) {}
+  });
+
   PK.sound = function (name, rate, vol) {
     if (!audio || !PK.P.sound || !buffers[name]) return;
     const t = audio.currentTime;
@@ -445,7 +499,7 @@
     src.connect(g); g.connect(audio.destination);
     src.start();
   };
-  PK.buzz = function (ms) { if (PK.P.sound && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
+  PK.buzz = function (ms) { if (PK.P.vibro && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 
   // ---------------------------------------------------------------- profile
   const KEY = 'picnic.hazel.v4';
@@ -453,7 +507,7 @@
   PK.blank = function () {
     return {
       v: 4, level: 1, coins: EC.startCoins, stars: 0, lost: [], chapter: 0, built: [],
-      tools: [0, 0, 0, 0], boosts: [0, 0, 0], seen: {}, sound: true, run: null, tries: 0, best: 0, lang: 'auto'
+      tools: [0, 0, 0, 0], boosts: [0, 0, 0], seen: {}, sound: true, music: true, vibro: true, remind: true, run: null, tries: 0, best: 0, lang: 'auto'
     };
   };
   PK.storage = true;
@@ -470,6 +524,77 @@
   PK.save = function () {
     try { localStorage.setItem(KEY, JSON.stringify(PK.P)); PK.storage = true; } catch (e) { PK.storage = false; }
   };
+  // Progress transfer: the whole save (without a level in progress) as
+  // text with a checksum, so it can be copied on one phone and pasted on
+  // another. The Godot client reads and writes the same format.
+  const CODE_TAG = 'PIKNIK4';
+  PK.hash = function (str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  };
+  PK.exportCode = function () {
+    const p = Object.assign({}, PK.P, { run: null });
+    const bytes = new TextEncoder().encode(JSON.stringify(p));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const body = btoa(bin);
+    return CODE_TAG + '-' + PK.hash(body) + '-' + body;
+  };
+  // Returns the profile in the code, or null if the code is damaged.
+  PK.readCode = function (text) {
+    try {
+      const s = String(text || '').replace(/\s+/g, '');
+      const parts = s.split('-');
+      if (parts.length !== 3 || parts[0] !== CODE_TAG || PK.hash(parts[2]) !== parts[1].toLowerCase()) return null;
+      const bin = atob(parts[2]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const p = JSON.parse(new TextDecoder().decode(bytes));
+      if (!p || p.v !== 4 || !(p.level >= 1) || !Array.isArray(p.tools) || !Array.isArray(p.built)) return null;
+      p.run = null;
+      return p;
+    } catch (e) { return null; }
+  };
+  PK.useProfile = function (p) {
+    PK.P = Object.assign(PK.blank(), p);
+    if (PK.L) PK.L.fill(PK.P);
+    PK.save();
+    PK.applyLang();
+    PK.musicSync();
+  };
+
+  // A plain text box over the canvas, for when the clipboard is not
+  // available (some browsers and embedded pages block it).
+  PK.textBox = function (title, value, onDone) {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(8,30,24,.7);display:flex;align-items:center;justify-content:center;z-index:9;font-family:Nunito,sans-serif';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff6e0;border:3px solid #a2601f;border-radius:18px;padding:16px;width:min(340px,88vw);color:#4a2208;font-weight:800;text-align:center';
+    const h = document.createElement('div');
+    h.textContent = title;
+    const ta = document.createElement('textarea');
+    ta.value = value || '';
+    ta.style.cssText = 'width:100%;height:120px;margin:10px 0;box-sizing:border-box;border-radius:10px;border:2px solid #d9a35a;font:12px monospace;padding:8px';
+    const ok = document.createElement('button');
+    ok.textContent = PK.T('ok');
+    ok.style.cssText = 'background:#3cb54a;color:#fff;border:0;border-radius:14px;padding:10px 30px;font:900 18px Nunito,sans-serif';
+    ok.onclick = () => { const v = ta.value; wrap.remove(); if (onDone) onDone(v); };
+    box.append(h, ta, ok);
+    wrap.append(box);
+    document.body.append(wrap);
+    if (value) { ta.focus(); ta.select(); } else ta.focus();
+  };
+  PK.copyText = function (text, done) {
+    const fallback = () => PK.textBox(PK.T('copyCode'), text, null);
+    try { navigator.clipboard.writeText(text).then(() => done && done(), fallback); } catch (e) { fallback(); }
+  };
+  PK.pasteText = function (done) {
+    const fallback = () => PK.textBox(PK.T('pasteCode'), '', done);
+    try { navigator.clipboard.readText().then(t => (t ? done(t) : fallback()), fallback); } catch (e) { fallback(); }
+  };
+
+  PK.canRemind = () => !!window.PicnicRemind;
+
   PK.P = PK.load();
   PK.applyLang();
   window.addEventListener('languagechange', () => { if (PK.P.lang === 'auto') PK.applyLang(); });

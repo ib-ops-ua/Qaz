@@ -12,6 +12,7 @@
 | `art/scenes/*.webp` | Кадрування оригіналів GPT | Як у джерел |
 | `art/fonts/Nunito-*.ttf` | Nunito © The Nunito Project Authors (пакет @fontsource/nunito) | SIL OFL 1.1, `art/fonts/OFL.txt` |
 | `art/sfx/*.wav` | Синтезовано кодом у `tools/sfx.py` | Проєкт |
+| `art/music/*.ogg`, `*.mp3` | Мелодії й акорди написано та синтезовано кодом у `tools/music.py` (без семплів і чужої музики) | Проєкт |
 | `art/icon.png` | Іконка Крихти, згенерована власником у ChatGPT (`art/source/icon_1024.png`) | Власник проєкту |
 
 Механіки «три в ряд» (бонуси з 4/5 фішок, перешкоди, ходи, зірки за рівні) загальні для жанру. Чужих персонажів, назв, логотипів і графіки в грі немає.

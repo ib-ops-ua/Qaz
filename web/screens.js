@@ -654,6 +654,7 @@
   // Pop-ups that ask for attention when the player comes home.
   S.homeNudges = function () {
     if (S.screen !== 'home' || S.pops.length || S.building) return;
+    if (S.maybeSoon()) return;
     if (P().race && L.raceOver()) { S.open('race'); return; }
     if (L.dailyReady() && !S.dailyShown) { S.dailyShown = true; S.open('daily'); }
   };
@@ -957,6 +958,7 @@
       PK.save();
       S.close();
       PK.sound('coin');
+      if (last) S.maybeSoon();
     }, 'green', { size: 26, pulse: true });
     c.after();
   };
@@ -1128,15 +1130,113 @@
   };
 
   POP.settings = function () {
-    const c = card(340, 400, T('settings'), () => S.close());
+    const c = card(360, 560, T('settings'), () => S.close());
     const cx = PK.W / 2;
-    PK.button('snd', T(P().sound ? 'soundOn' : 'soundOff'), cx - 120, c.y + 64, 240, 52, () => { P().sound = !P().sound; PK.save(); }, 'light', { size: 20 });
-    PK.button('lang', T('language') + ': ' + PK.langName(PK.lang), cx - 120, c.y + 128, 240, 52, () => S.open('lang', { page: -1 }), 'light', { size: 20 });
-    PK.button('help', T('howTo'), cx - 120, c.y + 192, 240, 52, () => S.open('help'), 'light', { size: 20 });
-    PK.text(PK.storage ? T('saved') : T('noStorage'), cx, c.y + 276, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
-    PK.text(T('title') + ' · 4.2', cx, c.y + 300, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
-    PK.button('set-ok', T('done'), cx - 90, c.y + c.h - 70, 180, 50, () => S.close(), 'green', { size: 22 });
+    // Four switches in a 2×2 grid: green plate with a tick when on.
+    const tw = (c.w - 52) / 2, th = 54;
+    // Reminders need a native shell (window.PicnicRemind); a web page cannot send them.
+    const sw = [['sound', 'sound'], ['music', 'music'], ['vibro', 'vibration'], ['remind', 'reminders']].filter(t => t[0] !== 'remind' || PK.canRemind());
+    sw.forEach(([k, label], j) => {
+      const odd = j === sw.length - 1 && sw.length % 2 === 1;
+      const x = odd ? c.x + (c.w - tw) / 2 : c.x + 20 + (j % 2) * (tw + 12), y = c.y + 52 + Math.floor(j / 2) * (th + 10), on = !!P()[k];
+      PK.plate(x, y, tw, th, on ? 'ok' : 'off');
+      PK.text(T(label), x + 14, y + th / 2 + 1, 16, on ? '#0b4a20' : '#5a4a3a', { weight: 900, align: 'left', maxW: tw - 58 });
+      PK.spr(on ? 'check' : 'close', x + tw - 24, y + th / 2, 30, on ? 1 : 0.7);
+      PK.zone('set-' + k, x, y, tw, th, () => {
+        P()[k] = !on; PK.save();
+        if (k === 'music') PK.musicSync();
+        if (k === 'vibro' && !on) PK.buzz(30);
+      });
+    });
+    const bx = cx - 130, bw = 260;
+    let y = c.y + 188;
+    PK.button('lang', T('language') + ': ' + PK.langName(PK.lang), bx, y, bw, 50, () => S.open('lang', { page: -1 }), 'light', { size: 19 });
+    PK.button('help', T('howTo'), bx, y += 60, bw, 50, () => S.open('help'), 'light', { size: 19 });
+    PK.button('transfer', T('transfer'), bx, y += 60, bw, 50, () => S.open('transfer'), 'light', { size: 19 });
+    PK.button('privacy', T('privacy'), bx, y += 60, bw, 50, () => S.open('privacy'), 'light', { size: 19 });
+    PK.text(PK.storage ? T('saved') : T('noStorage'), cx, c.y + 438, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    PK.text(T('title') + ' · ' + PK.VERSION, cx, c.y + 460, 13, '#8a5a2a', { weight: 700, maxW: c.w - 40 });
+    // Five taps on the version show the frame counter (for phone tests).
+    PK.zone('ver', cx - 90, c.y + 448, 180, 26, () => {
+      S.verTaps = (S.verTaps || 0) + 1;
+      if (S.verTaps >= 5) { S.verTaps = 0; PK.showFps = !PK.showFps; }
+    });
+    PK.button('set-ok', T('done'), cx - 90, c.y + c.h - 66, 180, 50, () => S.close(), 'green', { size: 22 });
     c.after();
+  };
+
+  POP.privacy = function () {
+    const c = card(360, 420, T('privacy'), () => S.close());
+    const cx = PK.W / 2;
+    PK.spr('lock', cx, c.y + 78, 58);
+    PK.para(T('privacyText'), cx, c.y + 190, c.w - 50, 16, '#4a2208');
+    PK.button('erase', T('eraseData'), cx - 110, c.y + c.h - 128, 220, 46, () => S.open('erase'), 'berry', { size: 18 });
+    PK.button('priv-ok', T('done'), cx - 90, c.y + c.h - 68, 180, 50, () => S.close(), 'green', { size: 22 });
+    c.after();
+  };
+
+  POP.erase = function () {
+    const c = card(340, 300, T('eraseData'), () => S.close());
+    const cx = PK.W / 2;
+    PK.para(T('eraseAsk'), cx, c.y + 100, c.w - 50, 17, '#4a2208');
+    PK.button('erase-no', T('cancel'), cx - 120, c.y + 160, 240, 52, () => S.close(), 'green', { size: 22 });
+    PK.button('erase-yes', T('eraseData'), cx - 100, c.y + 226, 200, 44, () => {
+      PK.useProfile(Object.assign(PK.blank(), { lang: P().lang }));
+      S.dailyShown = false;
+      S.goHome(false);
+    }, 'berry', { size: 17 });
+    c.after();
+  };
+
+  POP.transfer = function (p) {
+    const c = card(360, 420, T('transfer'), () => S.close());
+    const cx = PK.W / 2;
+    PK.spr('kr_point', c.x + 58, c.y + 96, 88);
+    PK.para(T('transferText'), cx + 40, c.y + 96, c.w - 130, 16, '#4a2208');
+    const say = key => { p.msg = T(key); p.msgT = PK.now; };
+    PK.button('code-copy', T('copyCode'), cx - 125, c.y + 168, 250, 54, () => PK.copyText(PK.exportCode(), () => say('codeCopied')), 'green', { size: 20 });
+    PK.button('code-paste', T('pasteCode'), cx - 125, c.y + 236, 250, 54, () => PK.pasteText(t => {
+      const prof = PK.readCode(t);
+      if (!prof) { say('codeBad'); return; }
+      S.open('codeAsk', { prof });
+    }), 'teal', { size: 20 });
+    if (p.msg && PK.now - p.msgT < 2.5) PK.text(p.msg, cx, c.y + 312, 16, p.msg === T('codeBad') ? '#b0402a' : '#0b5a4c', { weight: 900, maxW: c.w - 40 });
+    PK.button('transfer-ok', T('done'), cx - 90, c.y + c.h - 66, 180, 50, () => S.close(), 'light', { size: 22 });
+    c.after();
+  };
+
+  POP.codeAsk = function (p) {
+    const c = card(340, 320, T('transfer'), () => S.close());
+    const cx = PK.W / 2;
+    PK.para(T('codeAsk'), cx, c.y + 92, c.w - 50, 17, '#4a2208');
+    PK.text(T('level', { n: p.prof.level }) + '  ·  ' + (p.prof.coins | 0), cx - 10, c.y + 150, 18, '#0b5a4c', { weight: 900 });
+    PK.button('code-yes', T('ok'), cx - 110, c.y + 186, 220, 52, () => {
+      PK.useProfile(p.prof);
+      S.dailyShown = false;
+      S.goHome(false);
+      S.open('note', { title: T('transfer'), text: T('codeOk'), spr: 'kr_jump' });
+    }, 'green', { size: 22 });
+    PK.button('code-no', T('cancel'), cx - 90, c.y + 250, 180, 46, () => S.close(), 'light', { size: 18 });
+    c.after();
+  };
+
+  // A short message with Krykhta: "to be continued", "progress moved"...
+  POP.note = function (p) {
+    const c = card(360, 380, p.title, () => S.close());
+    const cx = PK.W / 2;
+    PK.spr(p.spr || 'kr_wave', cx, c.y + 110, 130);
+    PK.para(p.text, cx, c.y + 236, c.w - 50, 17, '#4a2208');
+    PK.button('note-ok', T('ok'), cx - 90, c.y + c.h - 70, 180, 52, () => S.close(), 'green', { size: 24 });
+    c.after();
+  };
+  // After the last chapter or level 100: new chapters are on the way.
+  S.maybeSoon = function () {
+    if (P().seen.soon) return false;
+    const lastCh = P().chapter >= META.chapters.length - 1 && PK.chapterDone();
+    if (!lastCh && P().level <= PK.LEVELS.length) return false;
+    P().seen.soon = 1; PK.save();
+    S.open('note', { title: T('soon'), text: T('soonText'), spr: 'kr_wave' });
+    return true;
   };
 
   // Language list, paged so it works without scrolling: "device language"
@@ -1200,6 +1300,7 @@
 
   // Called every frame before drawing.
   S.update = function (dt) {
+    PK.music(S.screen === 'play' ? 'play' : 'home');
     S.tickT = (S.tickT || 0) + dt;
     if (S.tickT > 1) { S.tickT = 0; L.tick(); S.homeNudges(); }
     if (S.pan && S.pan.target !== undefined) {

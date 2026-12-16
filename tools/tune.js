@@ -7,6 +7,9 @@
 // near level 100; hard levels aim at 40%, very hard ones at 28%.
 // A second, much clumsier bot guards against spikes: it must still win
 // a fair share (the target minus 30 points, at least 15%) of its games.
+// Hard and very hard levels that the good bot still clears in fewer
+// moves than the floor get tougher baskets instead: every fourth single
+// basket (or cream layer) becomes a double one, up to six rounds.
 // Run: node tools/tune.js   (rewrites data/levels.json)
 'use strict';
 const fs = require('fs');
@@ -35,12 +38,28 @@ function needed(lv, skill, q) {
   return { need: used[Math.min(SEEDS - 1, Math.max(0, Math.ceil(q * SEEDS) - 1))], used };
 }
 
+// Turns every fourth single basket into a double one, or, when none are
+// left, every third single cream layer into a double one; false if there
+// is nothing left to toughen.
+function harden(lv) {
+  let k = 0;
+  lv.grid = lv.grid.map(r => r.replace(/b/g, () => (k++ % 4 === 0 ? 'B' : 'b')));
+  if (k > 0) return true;
+  if (!lv.cream) return false;
+  lv.cream = lv.cream.map(r => r.replace(/1/g, () => (k++ % 3 === 0 ? '2' : '1')));
+  return k > 0;
+}
+
 const report = [];
 for (const lv of data.levels) {
-  const q = target(lv);
-  const a = needed(lv, SKILL, q), b = needed(lv, 0.2, Math.max(0.15, q - 0.3));
+  const q = target(lv), floor = lv.id <= 10 ? 18 : 14;
+  let a, b;
+  for (let round = 0; ; round++) {
+    a = needed(lv, SKILL, q); b = needed(lv, 0.2, Math.max(0.15, q - 0.3));
+    if (!lv.tier || a.need >= floor || round >= 6 || !harden(lv)) break;
+  }
   const used = a.used, need = Math.max(a.need, b.need);
-  lv.moves = Math.max(lv.id <= 10 ? 18 : 14, Math.min(45, need));
+  lv.moves = Math.max(floor, Math.min(45, need));
   lv.tuned = used[Math.floor(SEEDS * 0.75)];
   report.push(lv.id + (lv.tier ? lv.tier[0] : '') + ':' + lv.moves);
 }

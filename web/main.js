@@ -11,24 +11,54 @@
   const PK = window.PK, S = PK.S, B = PK.B, FX = PK.FX, ctx = PK.ctx;
   let last = 0, ready = false;
 
+  // Slow phones: if frames take longer than ~28 ms for three seconds in a
+  // row, draw at a lower pixel density (2.5 → 2 → 1.5). Our own code takes
+  // about a millisecond a frame; the cost is filling the big canvas.
+  const pace = { sum: 0, n: 0 };
+  function adapt(gap) {
+    if (document.hidden || gap > 0.25) { pace.sum = 0; pace.n = 0; return; }
+    pace.sum += gap; pace.n++;
+    if (pace.sum < 3) return;
+    const avg = pace.sum / pace.n;
+    pace.sum = 0; pace.n = 0;
+    if (avg > 0.028 && PK.maxDPR > 1.5 && Math.min(PK.maxDPR, window.devicePixelRatio || 1) > 1.5) {
+      PK.maxDPR -= 0.5;
+      PK.resize();
+    }
+  }
+
   function frame(ts) {
     const t = ts / 1000;
+    if (last && ready) adapt(t - last);
     PK.dt = last ? Math.min(0.05, Math.max(0, t - last)) : 0.016;
     last = t;
     PK.now += PK.dt;
     requestAnimationFrame(frame);
     if (!ready) return;
+    const t0 = performance.now();
     try {
       FX.update(PK.dt);
       if (S.screen === 'play') B.update(PK.dt);
       S.update(PK.dt);
       ctx.setTransform(PK.DPR, 0, 0, PK.DPR, 0, 0);
       S.draw();
+      if (PK.showFps) fps(performance.now() - t0);
     } catch (err) {
       // Keep the loop alive; report once per message.
       if (!frame.seen) frame.seen = {};
       if (!frame.seen[err.message]) { frame.seen[err.message] = 1; console.error(err); }
     }
+  }
+
+  // Frame counter for testing on a phone (five taps on the version in
+  // the settings): frames per second and the time our code takes a frame.
+  const meter = { n: 0, t: 0, fps: 0, work: 0, sum: 0 };
+  function fps(workMs) {
+    meter.n++; meter.sum += workMs; meter.t += PK.dt;
+    if (meter.t >= 0.5) { meter.fps = meter.n / meter.t; meter.work = meter.sum / meter.n; meter.n = 0; meter.t = 0; meter.sum = 0; }
+    const txt = Math.round(meter.fps) + ' fps · ' + meter.work.toFixed(1) + ' ms · ×' + PK.DPR.toFixed(1);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(PK.W / 2 - 80, 2, 160, 20);
+    PK.text(txt, PK.W / 2, 12, 12, meter.fps < 50 ? '#ff9a7a' : '#b8ffb0', { weight: 800 });
   }
 
   function hit(x, y) {

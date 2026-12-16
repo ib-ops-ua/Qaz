@@ -293,6 +293,30 @@ func race_claim() -> Dictionary:
 	return {"place": place, "prize": prize}
 
 
+# ---------------------------------------------------------------- reminders
+## Phone reminders to schedule when the game goes to the background:
+## when every life is back, and when the next daily gift is waiting
+## (today at 18:00 if it is still unclaimed, else tomorrow at 10:00).
+func reminders(now: float) -> Array:
+	var out: Array = []
+	var p := P()
+	if not bool(p.get("remind", true)):
+		return out
+	if not p.lost.is_empty() and not infinite():
+		var back := 0.0
+		for x in p.lost:
+			back = maxf(back, float(x))
+		if back > now:
+			out.append({"id": 1, "at": back, "key": "notifLives"})
+	if unlocked("daily"):
+		var off := _tz_offset() * 1000.0
+		var day0 := floorf((now + off) / 86400000.0) * 86400000.0 - off
+		var evening := day0 + 18.0 * 3600000.0
+		var morning := day0 + 34.0 * 3600000.0
+		out.append({"id": 2, "at": evening if daily_ready() and evening > now else morning, "key": "notifGift"})
+	return out
+
+
 func tick() -> void:
 	if race_can_start():
 		race_start()
